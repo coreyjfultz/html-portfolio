@@ -20,6 +20,7 @@ button { width: 100%; margin-top: 16px; padding: 14px; font-size: 17px; font-wei
 button:active { background: var(--primary-hover); }
 button:disabled { opacity: .6; }
 button.ghost { background: transparent; color: var(--primary); border: 1px solid var(--line); }
+.hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .msg { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; }
 .msg.err { color: var(--err); }
 .found { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }

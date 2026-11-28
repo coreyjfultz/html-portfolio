@@ -59,7 +59,9 @@
       return;
     }
     const origin = normalize(input.value);
-    if (!origin) return show('Type the address like app.yourcompany.com', 'err');
+    if (!origin) return show(/^[^.:/]+(\s+[^.:/]+)*$/.test(input.value.trim())
+      ? 'That looks like a name. Enter your company\u2019s web address instead, like app.yourcompany.com. Your office can tell you what it is.'
+      : 'Type the web address, like app.yourcompany.com', 'err');
     if (origin.startsWith('http://')) {
       let insecure = false;
       try { insecure = !(await native('allowsInsecure')).value; } catch (e) { insecure = true; }

@@ -10,11 +10,12 @@
 <main class="wrap">
   <img class="logo" src="icon.svg" alt="">
   <h1>Covenant Systems</h1>
-  <p class="sub">Enter your company's Covenant Systems address. Your office can tell you what it is.</p>
+  <p class="sub">Enter the <b>web address</b> of your company's Covenant Systems (not the company name). Your office can tell you what it is.</p>
 
   <form id="f" novalidate>
-    <label for="addr">Company address</label>
+    <label for="addr">Web address</label>
     <input id="addr" type="url" inputmode="url" autocomplete="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="app.yourcompany.com" required>
+    <p class="hint">Looks like <i>app.yourcompany.com</i> or <i>something.trycloudflare.com</i>.</p>
     <p id="msg" class="msg" role="alert"></p>
     <div id="found" class="found" hidden>
       <img id="flogo" alt="">
