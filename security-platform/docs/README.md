@@ -37,7 +37,9 @@ A separate Windows program (an `.exe` built with Electron or similar) would only
 - it would need a paid code-signing certificate, or Windows would show "unknown publisher" warnings;
 - it wouldn't work offline either, because everything lives on your server.
 
-The installed web app updates itself the moment the server is updated. App Store / Play Store versions are possible later if a customer or IT department requires them (see [02](02-install-devices.md#do-we-need-app-store-or-windows-exe-versions)).
+The installed web app updates itself the moment the server is updated.
+
+There is also a **SecureOps app for Android and iPhone**, handed out directly by link rather than through the stores, with the phone's own notifications ([02](02-install-devices.md#the-secureops-app-android-and-iphone)). Publishing it is covered in [`mobile/README.md`](../mobile/README.md).
 
 ## Handbooks by job
 

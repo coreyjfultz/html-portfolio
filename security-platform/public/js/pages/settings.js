@@ -2,6 +2,7 @@ import { html, raw, mount, $, $$, dataTable, promptForm, toast, badge, loading, 
 import { GET, PUT, POST, R, api } from '../api.js';
 import { ROLES, ROLE_INFO, G, PERMISSIONS, CUSTOMER_ACCESS, isPrivilegedRole } from '../schema.js';
 import { state, refresh } from '../app.js';
+import { inApp, appInfo, changeCompany } from '../native.js';
 
 const SETTINGS = [
   ['company_name', 'Company name'], ['company_phone', 'Phone'], ['company_email', 'Email'], ['company_license', 'License #'],
@@ -331,11 +332,22 @@ export async function account(view) {
         <div class="field"><label for="cur">Current password</label><input id="cur" type="password" name="current" autocomplete="current-password"></div>
         <div class="field"><label for="np">New password (8+ characters)</label><input id="np" type="password" name="password" autocomplete="new-password"></div>
         <div><button class="btn primary">Update password</button></div></form></div></div>
-      <div class="card"><div class="card-head"><h2>Install the app</h2></div><div class="card-body">
+      ${inApp ? html`<div class="card"><div class="card-head"><h2>This phone</h2></div><div class="card-body" data-thisphone>
+        <p>You're using the SecureOps app${state.settings.company_name ? html` for <b>${state.settings.company_name}</b>` : ''}.</p>
+        <p class="small muted" data-appver></p>
+        <p class="small">Work for a different company, or typed the wrong address? Change it here. You'll sign in again.</p>
+        <button class="btn" data-change-company>Change company</button></div></div>`
+      : html`<div class="card"><div class="card-head"><h2>Install the app</h2></div><div class="card-body">
         <p><b>iPhone / iPad:</b> open this site in Safari → Share → <i>Add to Home Screen</i>.</p>
         <p><b>Android:</b> open in Chrome → ⋮ menu → <i>Install app</i>.</p>
         <p><b>Windows / Mac:</b> in Chrome or Edge, click the install icon in the address bar.</p>
-        <p class="muted small">It then opens full-screen like a regular app, with its own icon.</p></div></div></div>`);
+        <p class="muted small">It then opens full-screen like a regular app, with its own icon.</p></div></div>`}</div>`);
+  if (inApp) {
+    appInfo().then(i => { const el = $('[data-appver]', view); if (el) el.textContent = `Company address: ${location.host} · App version ${i.version || '?'} (${i.platform || ''})`; });
+    $('[data-change-company]', view).addEventListener('click', async () => {
+      if (await confirmDialog('Change company? You’ll go back to the app’s first screen and sign in again.', { okLabel: 'Change company' })) changeCompany();
+    });
+  }
   $('[data-pw]', view).addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;

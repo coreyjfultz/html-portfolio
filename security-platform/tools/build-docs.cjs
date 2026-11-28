@@ -38,6 +38,7 @@ function target(href) {
   if (/^[a-z]+:/i.test(href)) return null;
   const [f, a = ''] = href.split('#');
   if (!f) return { self: true, anchor: a };
+  if (f.includes('/')) return { plain: true }; // a file elsewhere in the repository: shown as text
   const g = byFile[path.basename(f)];
   return g ? { guide: g, anchor: a } : null;
 }
@@ -117,15 +118,15 @@ td code, th code { font-size: 8pt; }
 
 function guideHtml(g, mode) {
   // mode 'single': links to other guides point at their PDF files; 'manual': everything is in one file.
-  let html = execFileSync('pandoc', ['-f', 'gfm', '-t', 'html5'], { input: g.md, maxBuffer: 64 << 20 }).toString();
+  let html = execFileSync('pandoc', ['-f', 'gfm', '-t', 'html5', '--wrap=none'], { input: g.md, maxBuffer: 64 << 20 }).toString();
   // Pull out the title and the first paragraph (shown as the lead under the title).
   html = html.replace(/<h1[^>]*>[\s\S]*?<\/h1>\s*/, '');
   let lead = '';
   html = html.replace(/^\s*<p>([\s\S]*?)<\/p>/, (_, p) => { lead = p; return ''; });
   const pre = mode === 'manual' ? `g${g.num}-` : '';
-  const fix = h => h.replace(/ id="([^"]+)"/g, (_, id) => ` id="${pre}${id}"`).replace(/href="([^"]+)"/g, (m, href) => {
+  const fix = h => h.replace(/<a href="([^"]+)">([\s\S]*?)<\/a>/g, (m, href, text) => target(href.replace(/&amp;/g, '&'))?.plain ? text : m).replace(/ id="([^"]+)"/g, (_, id) => ` id="${pre}${id}"`).replace(/href="([^"]+)"/g, (m, href) => {
     const t = target(href.replace(/&amp;/g, '&'));
-    if (!t) return m;
+    if (!t || t.plain) return m;
     if (t.self) return `href="#${pre}${t.anchor}"`;
     if (mode === 'manual') return `href="#${t.anchor ? `g${t.guide.num}-${t.anchor}` : `g${t.guide.num}`}"`;
     return `href="${encodeURI(t.guide.name)}.pdf${t.anchor ? '#' + t.anchor : ''}"`;
@@ -229,7 +230,8 @@ function runs(xs, g, fmt = {}) {
       case 'Link': {
         const href = x.c[2][0], t = target(href);
         const children = runs(x.c[1], g, { ...fmt, color: BRAND, link: true });
-        if (t && t.self) { const b = g.bookmarks[t.anchor]; out.push(b ? new InternalHyperlink({ anchor: b, children }) : children[0]); }
+        if (t && t.plain) out.push(...children);
+        else if (t && t.self) { const b = g.bookmarks[t.anchor]; out.push(b ? new InternalHyperlink({ anchor: b, children }) : children[0]); }
         else if (t) { const b = t.anchor && t.guide.bookmarks[t.anchor]; out.push(new ExternalHyperlink({ link: encodeURI(t.guide.name) + '.docx' + (b ? '#' + b : ''), children })); }
         else out.push(new ExternalHyperlink({ link: href, children }));
         break;

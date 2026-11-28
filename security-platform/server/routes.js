@@ -22,6 +22,7 @@ import { registerVehicleCheckRoutes } from './vehiclechecks.js';
 import { registerSurveyRoutes } from './surveys.js';
 import { registerChatRoutes } from './chat.js';
 import { registerPushRoutes } from './push.js';
+import { registerNativeRoutes } from './native.js';
 import { registerTimeOffRoutes, timeOffEvents, holidayEvents } from './timeoff.js';
 import { registerHrRoutes } from './hr.js';
 import { registerPayRoutes } from './pay.js';
@@ -457,6 +458,7 @@ export function buildRoutes() {
   // ------------------------------------------------------------ team chat & push notifications
   registerChatRoutes(r);
   registerPushRoutes(r);
+  registerNativeRoutes(r);
 
   // ------------------------------------------------------------ time off
   registerTimeOffRoutes(r);

@@ -455,6 +455,14 @@ function migrate(db) {
       PRIMARY KEY (user_id, year)
     );
     -- Devices that get push notifications
+    -- Phones with the SecureOps app (Android / iPhone): their Firebase messaging token.
+    CREATE TABLE IF NOT EXISTS push_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token TEXT NOT NULL UNIQUE, platform TEXT NOT NULL DEFAULT 'android', app_version TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      last_seen TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

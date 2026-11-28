@@ -13,6 +13,8 @@ services:
       COOKIE_SECURE: "1"
     volumes:
       - secureops-data:/data
+      # Phone-app notifications (see mobile/README.md): the app publisher's Firebase key.
+      # - ./firebase-service-account.json:/config/firebase.json:ro
     expose:
       - "3000"
 

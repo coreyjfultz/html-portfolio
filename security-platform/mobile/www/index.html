@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SecureOps</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="wrap">
+  <img class="logo" src="icon.svg" alt="">
+  <h1>SecureOps</h1>
+  <p class="sub">Enter your company's SecureOps address. Your office can tell you what it is.</p>
+
+  <form id="f" novalidate>
+    <label for="addr">Company address</label>
+    <input id="addr" type="url" inputmode="url" autocomplete="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="app.yourcompany.com" required>
+    <p id="msg" class="msg" role="alert"></p>
+    <div id="found" class="found" hidden>
+      <img id="flogo" alt="">
+      <div><b id="fname"></b><span id="furl"></span></div>
+    </div>
+    <button id="go" type="submit">Continue</button>
+  </form>
+
+  <p class="foot">You'll sign in with the email and password your company gave you. You can change companies later from <b>My account</b>.</p>
+</main>
+<script src="connect.js"></script>
+</body>
+</html>

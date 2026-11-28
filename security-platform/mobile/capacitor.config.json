@@ -1,0 +1,22 @@
+{
+  "appId": "app.secureops.mobile",
+  "appName": "SecureOps",
+  "webDir": "www",
+  "backgroundColor": "#0f1b2d",
+  "appendUserAgent": "SecureOpsApp/1.0",
+  "server": {
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "FirebaseMessaging": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

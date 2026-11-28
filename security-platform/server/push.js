@@ -6,6 +6,7 @@ import { G } from '../public/js/schema.js';
 import { getSettings } from './db.js';
 import { HttpError } from './resources.js';
 import { encrypt, decrypt } from './security.js';
+import { sendNative } from './native.js';
 
 // Only the browsers' real push services, so this can never be used to make the server call
 // arbitrary addresses.
@@ -46,8 +47,11 @@ function vapidHeader(db, endpoint) {
 /** Wake up the given users' devices. Failures are quiet; dead subscriptions are removed. */
 // `note` (optional) is what the phone should show; the service worker fetches it after the
 // (empty) push arrives. Without a note the push is treated as a chat message.
-export function notifyPush(db, userIds, note) {
+// `appNote` is what the SecureOps phone app shows when there's no `note` (chat messages: the
+// browser fetches those itself, the app needs the text up front).
+export function notifyPush(db, userIds, note, appNote) {
   if (!userIds?.length) return;
+  sendNative(db, userIds, note || appNote).catch(() => {});
   if (note) {
     const ins = db.prepare('INSERT INTO push_notes (user_id, title, body, url, tag) VALUES (?,?,?,?,?)');
     for (const uid of userIds) ins.run(uid, String(note.title).slice(0, 120), String(note.body || '').slice(0, 240), note.url || '/', note.tag || null);

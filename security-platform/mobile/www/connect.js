@@ -1,0 +1,74 @@
+// First-launch screen: find the company's SecureOps server, then hand the address to the
+// native side, which remembers it and reopens the app on that server.
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const form = $('f'), input = $('addr'), msg = $('msg'), go = $('go');
+  let checked = null;
+
+  const native = (method, options) => window.Capacitor && window.Capacitor.nativePromise
+    ? window.Capacitor.nativePromise('Company', method, options || {})
+    : Promise.reject(new Error('Open this screen inside the SecureOps app.'));
+
+  // "app.acme.com", "https://app.acme.com/", "app.acme.com/portal" → "https://app.acme.com"
+  function normalize(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return null;
+    if (!/^[a-z]+:\/\//i.test(s)) s = 'https://' + s;
+    let u;
+    try { u = new URL(s); } catch (e) { return null; }
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.') && u.hostname !== 'localhost') return null;
+    return u.origin;
+  }
+
+  async function check(origin) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(origin + '/api/public/app-info', { signal: ctl.signal, cache: 'no-store' });
+      if (!r.ok) throw new Error('bad status');
+      const info = await r.json();
+      if (!info || info.app !== 'secureops') throw new Error('not secureops');
+      return info;
+    } finally { clearTimeout(t); }
+  }
+
+  function show(text, kind) { msg.textContent = text || ''; msg.className = 'msg ' + (kind || ''); }
+
+  input.addEventListener('input', () => { checked = null; $('found').hidden = true; go.textContent = 'Continue'; show(''); });
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (checked) {
+      go.disabled = true; go.textContent = 'Opening…';
+      try { await native('set', { url: checked }); }
+      catch (err) { show(err.message, 'err'); go.disabled = false; go.textContent = 'Open'; }
+      return;
+    }
+    const origin = normalize(input.value);
+    if (!origin) return show('Type the address like app.yourcompany.com', 'err');
+    if (origin.startsWith('http://')) {
+      let insecure = false;
+      try { insecure = !(await native('allowsInsecure')).value; } catch (e) { insecure = true; }
+      if (insecure) return show('The address must start with https:// (a secure connection).', 'err');
+    }
+    go.disabled = true; go.textContent = 'Checking…'; show('');
+    try {
+      const info = await check(origin);
+      checked = origin;
+      $('fname').textContent = info.company || 'SecureOps';
+      $('furl').textContent = origin.replace(/^https?:\/\//, '');
+      const logo = $('flogo');
+      logo.hidden = !info.logo;
+      if (info.logo) logo.src = origin + '/api/public/logo';
+      $('found').hidden = false;
+      go.textContent = 'Open ' + (info.company || 'SecureOps');
+    } catch (err) {
+      show(err.name === 'AbortError' ? 'That address didn’t answer. Check it and your internet connection.' : 'No SecureOps server was found at that address. Check the spelling with your office.', 'err');
+      go.textContent = 'Continue';
+    } finally { go.disabled = false; }
+  });
+
+  // Pre-fill the last company (after "Change company").
+  native('get').then(r => { if (r && r.last) input.value = r.last.replace(/^https:\/\//, ''); }).catch(() => {});
+})();

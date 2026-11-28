@@ -3,6 +3,7 @@ import { api, GET, POST } from './api.js';
 import { G, ROLE_INFO, applyRoles, isFieldRole, customerAccess } from './schema.js';
 import { installDialer } from './dial.js';
 import { startChat, stopChat } from './chat-live.js';
+import { startApp, appSignOut, inApp, changeCompany } from './native.js';
 
 export const state = { user: null, settings: {}, company: '' };
 export const can = {
@@ -153,7 +154,9 @@ function renderLogin() {
       <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required></div>
       <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
       <button class="btn primary" type="submit">Sign in</button>
-    </form></div></div>`);
+    </form>
+    ${inApp ? html`<p class="small muted" style="margin:16px 0 0;text-align:center">${location.host} · <a href="#" data-change-company>Change company</a></p>` : ''}</div></div>`);
+  $('[data-change-company]')?.addEventListener('click', e => { e.preventDefault(); changeCompany(); });
   const form = $('[data-login]');
   form.email.focus();
   form.addEventListener('submit', async e => {
@@ -215,11 +218,12 @@ function renderShell() {
     </div></div>`);
   $('[data-menu]').addEventListener('click', () => $('.app').classList.toggle('nav-open'));
   $('.app').addEventListener('click', e => { if (e.target.classList.contains('app')) $('.app').classList.remove('nav-open'); });
-  $('[data-logout]').addEventListener('click', async () => { stopChat(); await POST('/api/auth/logout'); state.user = null; location.hash = '#/'; boot(); });
+  $('[data-logout]').addEventListener('click', async () => { stopChat(); await appSignOut(); await POST('/api/auth/logout'); state.user = null; location.hash = '#/'; boot(); });
   setupSearch();
   window.onhashchange = route;
   route();
   startChat(state.user);
+  startApp();
   import('./call.js').then(m => m.initCalls(state.user)).catch(() => {});
 }
 

@@ -120,7 +120,9 @@ export function postMessage(db, c, user, { body, photo }) {
   publish(members, { type: 'message', channel_id: c.id, title: channelTitle(db, c, { id: 0 }), message: msg });
   // Push to everyone else who isn't muted (their phone shows it if the app isn't open).
   const muted = new Set(db.prepare('SELECT user_id FROM chat_members WHERE channel_id = ? AND muted = 1').all(c.id).map(r => r.user_id));
-  notifyPush(db, members.filter(u => u !== user.id && !muted.has(u)));
+  const title = channelTitle(db, c, { id: 0 });
+  notifyPush(db, members.filter(u => u !== user.id && !muted.has(u)), null,
+    { title: c.kind === 'direct' || !title ? user.name : `${user.name} · ${title}`, body: text ? text.slice(0, 200) : '📷 Photo', url: `/#/chat/${c.id}`, tag: `chat-${c.id}` });
   return msg;
 }
 

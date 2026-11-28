@@ -1,0 +1,28 @@
+:root {
+  --bg: #f4f6fb; --card: #fff; --text: #0f172a; --muted: #64748b; --line: #d6dce8;
+  --primary: #1d4ed8; --primary-hover: #1e40af; --err: #b91c1c; --soft: #eff6ff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b1220; --card: #111a2e; --text: #e5e9f2; --muted: #94a3b8; --line: #26324a; --primary: #4f8df5; --primary-hover: #6aa0f7; --err: #f87171; --soft: #13213d; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+.wrap { max-width: 420px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 56px) 24px calc(env(safe-area-inset-bottom) + 24px); }
+.logo { width: 64px; height: 64px; display: block; margin-bottom: 18px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+.sub { color: var(--muted); margin: 0 0 28px; }
+label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+input { width: 100%; font-size: 17px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+input:focus { outline: 2px solid var(--primary); outline-offset: -1px; border-color: var(--primary); }
+button { width: 100%; margin-top: 16px; padding: 14px; font-size: 17px; font-weight: 600; border: 0; border-radius: 10px; background: var(--primary); color: #fff; }
+button:active { background: var(--primary-hover); }
+button:disabled { opacity: .6; }
+button.ghost { background: transparent; color: var(--primary); border: 1px solid var(--line); }
+.msg { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; }
+.msg.err { color: var(--err); }
+.found { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+.found img { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #fff; }
+.found b { display: block; }
+.found span { display: block; font-size: 13px; color: var(--muted); }
+.foot { margin-top: 28px; font-size: 13px; color: var(--muted); }

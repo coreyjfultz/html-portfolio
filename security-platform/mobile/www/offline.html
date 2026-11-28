@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SecureOps</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="wrap">
+  <img class="logo" src="icon.svg" alt="">
+  <h1>Can't reach your company</h1>
+  <p class="sub">SecureOps couldn't connect to <b id="where">your company's server</b>. Check that you have internet (Wi-Fi or mobile data), then try again.</p>
+  <button id="retry" type="button">Try again</button>
+  <button id="change" type="button" class="ghost">Change company</button>
+  <p class="foot">Still not working? The server may be down for maintenance. Call your office.</p>
+</main>
+<script>
+(function () {
+  var cap = window.Capacitor;
+  var call = function (m) { return cap && cap.nativePromise ? cap.nativePromise('Company', m, {}) : Promise.reject(); };
+  call('get').then(function (r) { if (r && r.url) document.getElementById('where').textContent = r.url.replace(/^https?:\/\//, ''); }).catch(function () {});
+  document.getElementById('retry').onclick = function () { call('reload').catch(function () { history.back(); }); };
+  document.getElementById('change').onclick = function () { call('reset'); };
+})();
+</script>
+</body>
+</html>

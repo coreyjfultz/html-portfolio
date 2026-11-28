@@ -2,6 +2,7 @@
 // page append messages as they arrive, and pops a small notice elsewhere in the app.
 import { toast } from './ui.js';
 import { GET, POST, api } from './api.js';
+import { inApp, appPushState, enableAppPush, disableAppPush } from './native.js';
 
 let source = null;
 let myId = null;
@@ -42,12 +43,14 @@ export function stopChat() { source?.close(); source = null; }
 // ---------------------------------------------------------------- push notifications on this device
 const urlB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 export async function pushState() {
+  if (inApp) return appPushState();
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
   const reg = await navigator.serviceWorker.ready;
   return (await reg.pushManager.getSubscription()) ? 'on' : 'off';
 }
 export async function enablePush() {
+  if (inApp) return enableAppPush();
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('Notifications were not allowed. You can turn them on in the browser’s site settings.');
   const reg = await navigator.serviceWorker.ready;
@@ -56,6 +59,7 @@ export async function enablePush() {
   await POST('/api/push/subscribe', { endpoint: sub.endpoint, user_agent: navigator.userAgent });
 }
 export async function disablePush() {
+  if (inApp) return disableAppPush();
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   if (sub) { await api('DELETE', `/api/push/subscribe?endpoint=${encodeURIComponent(sub.endpoint)}`); await sub.unsubscribe(); }

@@ -138,15 +138,29 @@ Edge: `edge://apps` → the app's **⋯ → Uninstall**. Chrome: `chrome://apps`
 
 ---
 
+## The SecureOps app (Android and iPhone)
+
+Besides installing from the browser, there's a **SecureOps app** you can install like any other app. It does the same things, plus notifications through the phone's own notification system.
+
+- **Android:** the company gives you a download link (an `.apk` file). Tap it → **Download** → open it → allow installing from this source (once) → **Install**. Android may show an "unknown app" warning the first time; that's expected for apps not from the Play Store.
+- **iPhone:** the company sends you an install link (Apple only allows this through the company's Apple developer account; see below).
+- **First launch:** type your **company address** (e.g. `app.yourcompany.com`; the office will tell you). The app shows your company's name; tap **Open**, then sign in as usual.
+- Allow **notifications**, **camera**, **location** and **microphone** when asked (same reasons as [above](#what-the-app-asks-permission-for-and-why)). Turn on notifications in **Team chat → Turn on**.
+- **Wrong company or a new job?** **Change company** is on the sign-in screen and under **My account → This phone**.
+
+How the app is built, signed and handed out (Android without the Play Store, iPhone options, notifications setup) is in [`mobile/README.md`](../mobile/README.md), for whoever publishes the app.
+
 ## Do we need App Store or Windows .exe versions?
 
-**Not today.** The installed web app already covers:
+**Not for daily use.** The installed web app already covers:
 
 - home-screen / Start-menu icons;
 - full-screen windows;
 - notifications (iPhone 16.4+, Android, Windows, Mac);
 - camera, location and microphone;
 - instant updates.
+
+The SecureOps phone app (above) is there for people who prefer a real app, and for companies whose phones only allow installed apps.
 
 Reasons you might want store versions later:
 
@@ -156,4 +170,4 @@ Reasons you might want store versions later:
 | iPhone techs need in-app calls to **ring like a phone call** with the app closed | Only a native iOS app can use Apple's CallKit |
 | Tracking a tech's location **continuously in the background** | Web apps can't; today the app uses the vehicle GPS tracker instead |
 
-Store apps cost developer accounts (Apple $99/year, Google $25 once), review time, and ongoing maintenance for each platform. A Windows `.exe` would need a code-signing certificate (often $200–500/year) to avoid security warnings. None of that is needed to run the business on SecureOps as it is.
+Store apps cost developer accounts (Apple $99/year, Google $25 once), review time, and ongoing maintenance for each platform. A Windows `.exe` would need a code-signing certificate (often $200–500/year) to avoid security warnings.
