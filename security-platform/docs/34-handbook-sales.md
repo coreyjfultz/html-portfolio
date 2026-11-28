@@ -14,7 +14,7 @@ Lead → Site survey → Bid sent → Accepted → Installation → Active
 | Step | You do | The app does automatically |
 |---|---|---|
 | **Lead** | Add the customer (or they sign up in the portal / request equipment). | Portal sign-ups and equipment requests arrive as leads / draft quotes. |
-| **Site survey** | Book an **Estimate** service call for yourself; visit; take **survey photos** with markup and notes. | Booking the estimate moves them to *Site survey*. |
+| **Site survey** | Book an **Estimate** service call; visit; take **survey photos** with markup and notes. | Booking the estimate moves them to *Site survey*. |
 | **Bid sent** | Build the **proposal** (items with product photos, labor, monthly fee and how often it's billed, survey photos), **Send**. | Sending moves them to *Bid sent*; you see when they **view** it. |
 | **Accepted** | Answer questions; the customer **signs** online. | Signing moves them to *Accepted*, creates the install job with materials, the deposit invoice and the recurring charge. |
 | **Installation / Active** | Hand over to the office for scheduling. | Install scheduled → *Installation*; completed → *Active*. |

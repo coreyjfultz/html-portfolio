@@ -67,6 +67,15 @@ Step-by-step guides written for each person's job: their day, what they can and 
 | **Twilio** | The phone/texting company the app uses for texts and the company phone line. |
 | **Stripe** | The payment company for card and bank (ACH) payments. |
 
+## PDF and Word copies
+
+Every guide is also available ready to print or share, and ready to edit:
+
+- **`docs/pdf/`**: one PDF per guide, plus **SecureOps Complete Manual.pdf** (everything in one file, with a contents page).
+- **`docs/word/`**: one Word document per guide (`.docx`; opens in Microsoft Word, Google Docs, Pages and LibreOffice).
+
+They're made from these pages by `node tools/build-docs.cjs`. If you edit a Word copy, keep your edited file under its own name; rebuilding replaces the files in `docs/word/`.
+
 ## Keeping these documents current
 
 These documents live with the code (`security-platform/docs`). When a feature changes, update the matching document in the same change. GitHub shows them formatted; any Markdown viewer, Word, or Google Docs can open them, and they print or export to PDF.
