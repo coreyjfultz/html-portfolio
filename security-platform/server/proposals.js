@@ -8,6 +8,7 @@ import { HttpError, registerHooks, create, get, list, round2, nowLocal, todayLoc
 import { decodeImage, saveImage } from './media.js';
 import { audit } from './security.js';
 import { queue, sendEmail, sendSms, appUrl } from './notify.js';
+import { buildProposalPdf, saveDocument, readDocument, pdfFileName } from './proposalpdf.js';
 
 const raw = (db, id) => db.prepare('SELECT * FROM proposals WHERE id = ?').get(Number(id));
 
@@ -141,13 +142,29 @@ export function sendForSignature(db, id, user, { email = true, sms = false, mess
   return { url };
 }
 
+/** "Sign in person": open the signing screen on the salesperson's device, no email needed. */
+export function openInPerson(db, id, user) {
+  const p = raw(db, id);
+  if (!p) throw new HttpError(404, 'Not found');
+  if (locked(p)) throw new HttpError(409, `Already ${p.status}`);
+  const items = db.prepare('SELECT COUNT(*) AS n FROM proposal_items WHERE proposal_id = ?').get(id).n;
+  if (!items && !(p.monthly_amount > 0)) throw new HttpError(400, 'Add at least one line item or a monthly fee first');
+  const token = ensureToken(db, p);
+  db.prepare(`UPDATE proposals SET status = CASE WHEN status IN ('draft','expired','sent') THEN 'viewed' ELSE status END, viewed_at = COALESCE(viewed_at, ?),
+    valid_until = CASE WHEN valid_until < ? THEN ? ELSE valid_until END WHERE id = ?`)
+    .run(nowLocal(), todayLocal(), addDays(todayLocal(), Number(getSettings(db).proposal_valid_days) || 30), id);
+  setStage(db, p.customer_id, 'bid', { forwardOnly: true, user, reason: `Proposal P-${p.number} presented in person` });
+  audit(db, user, 'open for in-person signing', 'proposals', p.id);
+  return { url: `/sign/${token}?in_person=1&back=${encodeURIComponent(`/#/proposals/${p.id}`)}` };
+}
+
 export function markViewed(db, p) {
   if (p.status === 'sent' || (p.status === 'draft' && p.public_token)) {
     db.prepare("UPDATE proposals SET status = 'viewed', viewed_at = COALESCE(viewed_at, ?) WHERE id = ?").run(nowLocal(), p.id);
   }
 }
 
-export function sign(db, token, { name, title, email, image, agree }, { ip, agent }) {
+export function sign(db, token, { name, title, email, image, agree, in_person }, { ip, agent, staff }) {
   return tx(db, () => {
     const p = byToken(db, token);
     if (p.status === 'signed') throw new HttpError(409, 'This document has already been signed');
@@ -159,10 +176,13 @@ export function sign(db, token, { name, title, email, image, agree }, { ip, agen
     const img = decodeImage(image, { maxBytes: 1024 * 1024, allowed: ['image/png'] });
     const doc = documentContent(db, p.id);
     const key = saveImage('signatures', img);
+    // Signed on a logged-in employee's device after "Sign in person": record who presented it.
+    const inPerson = !!(in_person && staff);
     db.prepare(`UPDATE proposals SET status = 'signed', signed_by = ?, signed_title = ?, signed_email = ?, signed_at = ?, signed_ip = ?, signed_agent = ?,
-      doc_hash = ?, signature_key = ? WHERE id = ?`)
-      .run(signer.slice(0, 120), String(title || '').slice(0, 120) || null, String(email || '').slice(0, 200) || null, nowLocal(), ip || null, String(agent || '').slice(0, 300), hashDoc(doc), key, p.id);
-    audit(db, { name: `${signer} (customer)` }, 'signed', 'proposals', p.id, `from ${ip}`);
+      doc_hash = ?, signature_key = ?, signed_method = ?, signed_in_person_with = ? WHERE id = ?`)
+      .run(signer.slice(0, 120), String(title || '').slice(0, 120) || null, String(email || '').slice(0, 200) || null, nowLocal(), ip || null, String(agent || '').slice(0, 300), hashDoc(doc), key,
+        inPerson ? 'in person' : 'link', inPerson ? staff.name : null, p.id);
+    audit(db, { name: `${signer} (customer)` }, 'signed', 'proposals', p.id, inPerson ? `in person with ${staff.name}, from ${ip}` : `from ${ip}`);
     const results = afterSigned(db, p.id);
     queue(() => signedEmails(db, p.id));
     return results;
@@ -211,19 +231,39 @@ function afterSigned(db, id) {
   return out;
 }
 
+/** The signed PDF: made once, right after signing, then always the same file. */
+export async function signedPdf(db, id) {
+  const p = raw(db, id);
+  if (!p) throw new HttpError(404, 'Not found');
+  if (p.status === 'signed') {
+    const kept = readDocument(p.signed_pdf_key);
+    if (kept) return { buf: kept, name: pdfFileName(p, p) };
+    const buf = await buildProposalPdf(db, documentContent(db, id), p);
+    db.prepare('UPDATE proposals SET signed_pdf_key = ? WHERE id = ?').run(saveDocument(buf), id);
+    return { buf, name: pdfFileName(p, p) };
+  }
+  // Not signed yet: a fresh preview with blank signature lines.
+  return { buf: await buildProposalPdf(db, documentContent(db, id), p), name: pdfFileName(p, p) };
+}
+
 async function signedEmails(db, id) {
   const p = raw(db, id);
   const s = getSettings(db);
   const c = db.prepare('SELECT name, contact_name, email FROM customers WHERE id = ?').get(p.customer_id);
   const url = signingUrl(db, p.public_token);
   const related = { type: 'proposal', id };
+  let attachments;
+  try {
+    const pdf = await signedPdf(db, id);
+    attachments = [{ filename: pdf.name, content: pdf.buf, contentType: 'application/pdf' }];
+  } catch (e) { console.error('signed PDF', e); }
   await sendEmail(db, {
-    to: p.signed_email || c.email, related,
+    to: p.signed_email || c.email, related, attachments,
     subject: `Signed copy: ${p.title}`,
-    text: `Hi ${p.signed_by},\n\nThank you! Your signed ${p.kind} "${p.title}" (P-${p.number}) is saved. You can view or print it any time here:\n\n${url}\n\n${p.deposit_percent > 0 ? `A deposit invoice has been created; you can pay it from your customer portal.\n\n` : ''}We'll be in touch to schedule.\n\n${s.company_name}\n${s.company_phone || ''}`,
+    text: `Hi ${p.signed_by},\n\nThank you! Your signed ${p.kind} "${p.title}" (P-${p.number}) is attached as a PDF. You can also view or print it any time here:\n\n${url}\n\n${p.deposit_percent > 0 ? `A deposit invoice has been created; you can pay it from your customer portal.\n\n` : ''}We'll be in touch to schedule.\n\n${s.company_name}\n${s.company_phone || ''}`,
   });
   if (s.company_email) {
-    await sendEmail(db, { to: s.company_email, related, subject: `✅ Signed: P-${p.number} ${p.title} (${c.name})`, text: `${p.signed_by} signed P-${p.number} "${p.title}" for ${c.name} at ${p.signed_at}.\n\nOne-time total: $${(p.total || 0).toFixed(2)}${p.monthly_amount ? `\nMonthly: $${p.monthly_amount.toFixed(2)}` : ''}\n\n${appUrl(db)}/#/proposals/${p.id}` });
+    await sendEmail(db, { to: s.company_email, related, attachments, subject: `✅ Signed: P-${p.number} ${p.title} (${c.name})`, text: `${p.signed_by} signed${p.signed_method === 'in person' ? ` in person with ${p.signed_in_person_with}` : ''} P-${p.number} "${p.title}" for ${c.name} at ${p.signed_at}.\n\nOne-time total: $${(p.total || 0).toFixed(2)}${p.monthly_amount ? `\nMonthly: $${p.monthly_amount.toFixed(2)}` : ''}\n\n${appUrl(db)}/#/proposals/${p.id}` });
   }
 }
 

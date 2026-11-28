@@ -172,7 +172,9 @@ The person putting the quote together can take pictures on the site visit of **w
 - **Send** emails the customer a private link to review and sign (it needs email set up). Status goes *Draft → Sent*, and *Viewed* the first time they open it.
 - The customer reads it on any phone or computer, types their **name**, **title** and **email**, ticks that they agree, and **signs with a finger or mouse**. They can also **decline** with a reason; the office is emailed.
 - The signature records **name, title, email, date and time, IP address, device**, and a **SHA-256 fingerprint of the exact document**. Any later change would no longer match the fingerprint. A **signed document is locked**: it can't be edited or deleted.
-- Both sides get an email with a link to the signed copy.
+- Both sides get an email with the **signed PDF attached** and a link to the signed copy. The PDF is made once at signing and kept (and backed up), so everyone has the same file: the document, the signature and an **electronic signature record** (signer, time, how it was signed, IP address, device, fingerprint).
+- **✍️ Sign in person** (sales, owners, administrators): opens the signing screen on your own phone or tablet to hand to the customer, without emailing a link first. It's recorded as *in person, presented by* you, and the customer gets the signed PDF at the email they enter. Afterwards, **Back to the proposal**.
+- **📄 Signed PDF** / **PDF** on the proposal page: the signed copy, or an unsigned copy with blank signature lines. The customer can download theirs from their signing link.
 - **Duplicate** makes an editable copy (for a revised quote).
 
 > Electronic signatures captured this way follow the U.S. ESIGN Act / UETA principles (intent, consent, identity, record integrity). Have your attorney confirm your terms and any state-specific requirements.

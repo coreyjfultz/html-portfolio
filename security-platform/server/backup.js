@@ -31,7 +31,7 @@ import { decrypt } from './security.js';
 import { s3Client } from './s3.js';
 
 export const DEFAULT_BACKUP_DIR = path.join(DATA_DIR, 'backups');
-export const FILE_DIRS = ['photos', 'signatures', 'branding', 'invoices', 'hrdocs', 'library'];
+export const FILE_DIRS = ['photos', 'signatures', 'branding', 'invoices', 'hrdocs', 'library', 'documents'];
 const MAGIC = 'SOBAK1';
 const NAME_RE = /^secureops-(\d{4}-\d{2}-\d{2})_(\d{6})(?:-\d+)?\.sobak$/;
 const KDF = { N: 32768, r: 8, p: 1 };

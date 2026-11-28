@@ -3,13 +3,19 @@ import { html, mount, $, signaturePad, toast } from './ui.js';
 import { renderDocument } from './doc.js';
 
 const token = location.pathname.split('/').pop();
+// "Sign in person": opened by a salesperson on their own phone/tablet and handed to the customer.
+const params = new URLSearchParams(location.search);
+const inPerson = params.get('in_person') === '1';
+const back = (params.get('back') || '').startsWith('/#/') ? params.get('back') : '';
 const root = document.getElementById('root');
 const call = async (method, url, body) => {
-  const res = await fetch(url, { method, headers: { 'X-Requested-With': 'SecureOps', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(url, { method, credentials: 'same-origin', headers: { 'X-Requested-With': 'SecureOps', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 };
+
+const canSignNow = d => ['sent', 'viewed', 'draft'].includes(d.status);
 
 async function load() {
   let d;
@@ -17,14 +23,18 @@ async function load() {
   catch (e) { mount(root, html`<div class="public-card"><h2>Link not available</h2><p>${e.message}</p></div>`); return; }
   document.title = `${d.title} — ${d.company.name}`;
   const status = {
-    signed: html`<div class="banner good">✅ Signed by ${d.signed?.by}. Thank you! Keep this link to view or print your signed copy any time.</div>`,
+    signed: inPerson
+      ? html`<div class="banner good">✅ Signed by ${d.signed?.by}. Thank you! A PDF copy is on its way by email. Please hand the device back.</div>`
+      : html`<div class="banner good">✅ Signed by ${d.signed?.by}. Thank you! A PDF copy was emailed to you; you can also download it here or keep this link.</div>`,
     declined: html`<div class="banner">You declined this ${d.kind}. If that was a mistake, please contact ${d.company.name}${d.company.phone ? ` at ${d.company.phone}` : ''}.</div>`,
     expired: html`<div class="banner warn">This offer has expired. Please contact ${d.company.name}${d.company.phone ? ` at ${d.company.phone}` : ''} for an updated version.</div>`,
   }[d.status] || '';
-  const canSign = ['sent', 'viewed', 'draft'].includes(d.status);
+  const canSign = canSignNow(d);
   mount(root, html`
     ${status}
-    <div class="public-actions no-print"><button class="btn" data-print>Print / save PDF</button></div>
+    ${inPerson && canSignNow(d) ? html`<div class="banner no-print">✍️ Signing in person. Read the document, then sign at the bottom.</div>` : ''}
+    <div class="public-actions no-print">${d.status === 'signed' ? html`<a class="btn primary" href="/api/public/proposals/${token}/pdf">Download signed PDF</a>` : ''}<button class="btn" data-print>Print</button>
+      ${inPerson && back && d.status === 'signed' ? html`<a class="btn" href="${back}">Back to the proposal</a>` : ''}</div>
     ${renderDocument(d, { signatureUrl: d.signed ? `/api/public/proposals/${token}/signature` : null, logoUrl: d.company.logo ? '/api/public/logo' : null, photoUrl: (kind, id) => `/api/public/proposals/${token}/${kind}-photo/${id}` })}
     ${canSign ? html`<section class="public-card sign-card no-print" id="sign">
       <h2>Accept & sign</h2>
@@ -55,7 +65,7 @@ async function load() {
     if (!$('[data-agree]').checked) return fail('Please tick the box to agree.');
     $('[data-sign]').disabled = true;
     try {
-      await call('POST', `/api/public/proposals/${token}/sign`, { name: $('#s_name').value, title: $('#s_title').value, email: $('#s_email').value, image: pad.toDataURL(), agree: true });
+      await call('POST', `/api/public/proposals/${token}/sign`, { name: $('#s_name').value, title: $('#s_title').value, email: $('#s_email').value, image: pad.toDataURL(), agree: true, in_person: inPerson });
       window.scrollTo(0, 0);
       load();
     } catch (e) { fail(e.message); $('[data-sign]').disabled = false; }

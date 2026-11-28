@@ -83,7 +83,7 @@ export async function sendEmail(db, { to, subject, text, html, icalEvent, attach
     const t = await getTransport(cfg);
     const name = getSettings(db).company_name;
     await t.sendMail({ from: { name, address: cfg.from }, to, subject, text, html: html || emailHtml(db, text), icalEvent, attachments });
-    log(db, { channel: 'email', to, subject, body: text, status: 'sent', related });
+    log(db, { channel: 'email', to, subject, body: attachments?.length ? `${text}\n\n[Attached: ${attachments.map(x => x.filename).join(', ')}]` : text, status: 'sent', related });
     return true;
   } catch (e) {
     log(db, { channel: 'email', to, subject, body: text, status: 'failed', error: e.message, related });

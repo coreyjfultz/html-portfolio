@@ -120,7 +120,11 @@ Who sees them: sales, owners, administrators; accounting can view. They're inter
 1. **Send:** the customer gets an email with a private link. Status: *Draft → Sent*. The customer moves to *Bid sent*.
 2. When they open it: **Viewed** (you can see the date).
 3. They read it on any phone or computer, enter **name, title, email**, tick that they agree, and **sign with a finger or mouse**. Or **Decline** with a reason (the office is emailed).
-4. Both sides get an email with a link to the signed copy.
+4. Both sides get an email with the **signed PDF attached** (and a link to the signed copy).
+
+**At the customer's table: ✍️ Sign in person.** On the proposal, tap **Sign in person** (no need to send it first) and hand your phone or tablet to the customer. They read it, enter their name and the **email for their signed copy**, and sign with a finger. Then *Please hand the device back* appears, with **Back to the proposal**. The signature record says *In person, presented by [you]*, and the signed PDF is emailed to the address they entered.
+
+**PDF:** **📄 Signed PDF** on a signed proposal opens the PDF that was emailed: the document, the signature and an *electronic signature record* (signer, time, in person or link, IP address, device, fingerprint). On an unsigned proposal, **PDF** gives a copy with blank signature lines. The customer can also download theirs from their signing link. (In the phone app, PDFs open best from a computer's browser.)
 
 The signature records name, title, email, date/time, IP address, device and a **SHA-256 fingerprint of the exact document** (items, prices, photos shown, terms). A **signed proposal is locked**: no edits, and the survey photos shown on it can't be changed or removed. Need a change after signing? **Duplicate**, change, and have them sign the new one.
 

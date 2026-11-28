@@ -11,7 +11,8 @@ import { ingest, processInvoice, receive, saveReview, parseInboundEmail, filePat
 import { aiConfigured } from './extract.js';
 import { callToEvent, buildCalendar } from './calendar.js';
 import { decodeImage, saveImage, sendImage, removeImage } from './media.js';
-import { sendForSignature, duplicate, publicView, byToken, markViewed, sign, decline, signingUrl } from './proposals.js';
+import { sendForSignature, duplicate, publicView, byToken, markViewed, sign, decline, signingUrl, openInPerson, signedPdf } from './proposals.js';
+import { sendPdf } from './proposalpdf.js';
 import { registerPortalRoutes, invite as portalInvite } from './portal.js';
 import { registerTruckStockRoutes } from './truckstock.js';
 import { registerTimeClockRoutes } from './timeclock.js';
@@ -600,6 +601,12 @@ ${s.company_name}` }));
   r('POST', '/api/proposals/:id/send', G.sales, ({ db, params, body, user }) =>
     sendForSignature(db, params.id, user, { email: body.email !== false, sms: !!body.sms, message: String(body.message || '').slice(0, 2000) }));
 
+  r('POST', '/api/proposals/:id/in-person', G.sales, ({ db, params, user }) => openInPerson(db, Number(params.id), user));
+  r('GET', '/api/proposals/:id/pdf', G.salesOrBilling, async ({ db, params, query, res }) => {
+    const { buf, name } = await signedPdf(db, Number(params.id));
+    sendPdf(res, buf, name, { download: query.download === '1' });
+    return undefined;
+  });
   r('POST', '/api/proposals/:id/duplicate', G.sales, ({ db, params, user }) => duplicate(db, params.id, user));
 
   r('GET', '/api/proposals/:id/document', G.salesOrBilling, ({ db, params }) => {
@@ -621,12 +628,19 @@ ${s.company_name}` }));
     markViewed(db, p);
     return publicView(db, db.prepare('SELECT * FROM proposals WHERE id = ?').get(p.id));
   });
-  r('POST', '/api/public/proposals/:token/sign', null, ({ db, params, body, ip, req }) => {
-    sign(db, params.token, body, { ip, agent: req.headers['user-agent'] });
+  r('POST', '/api/public/proposals/:token/sign', null, ({ db, params, body, ip, req, user }) => {
+    sign(db, params.token, body, { ip, agent: req.headers['user-agent'], staff: user && G.sales.includes(user.role) ? user : null });
     return publicView(db, byToken(db, params.token));
   });
   r('GET', '/api/public/proposals/:token/item-photo/:itemId', null, ({ db, params, res }) => sendProposalItemPhoto(db, byToken(db, params.token).id, params.itemId, res));
   r('GET', '/api/public/proposals/:token/survey-photo/:photoId', null, ({ db, params, res }) => sendProposalSurveyPhoto(db, byToken(db, params.token).id, params.photoId, res));
+  r('GET', '/api/public/proposals/:token/pdf', null, async ({ db, params, res }) => {
+    const p = byToken(db, params.token);
+    if (p.status !== 'signed') throw new HttpError(404, 'Not signed yet');
+    const { buf, name } = await signedPdf(db, p.id);
+    sendPdf(res, buf, name, { download: true });
+    return undefined;
+  });
   r('POST', '/api/public/proposals/:token/decline', null, ({ db, params, body }) => decline(db, params.token, body.reason));
   r('GET', '/api/public/proposals/:token/signature', null, ({ db, params, res }) => {
     const p = byToken(db, params.token);

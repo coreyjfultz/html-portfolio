@@ -66,13 +66,15 @@ export async function detail(view, [id]) {
       <div class="actions">
         ${editable ? html`<button class="btn" data-edit>Edit details</button>` : ''}
         ${can.sales() ? html`<button class="btn" data-dup>Duplicate</button>` : ''}
-        <button class="btn" data-print>Print / PDF</button>
-        ${doc.link && !['signed', 'declined'].includes(doc.status) ? html`<button class="btn" data-copy>Copy signing link</button><a class="btn" href="${doc.link}" target="_blank" rel="noopener">Sign in person</a>` : ''}
+        ${p.status === 'signed' ? html`<a class="btn" href="/api/proposals/${id}/pdf" target="_blank" rel="noopener">📄 Signed PDF</a>` : html`<a class="btn" href="/api/proposals/${id}/pdf" target="_blank" rel="noopener">PDF</a>`}
+        <button class="btn" data-print>Print</button>
+        ${doc.link && !['signed', 'declined'].includes(doc.status) ? html`<button class="btn" data-copy>Copy signing link</button>` : ''}
+        ${editable ? html`<button class="btn" data-inperson title="Open the signing screen on this phone or tablet and hand it to the customer">✍️ Sign in person</button>` : ''}
         ${editable ? html`<button class="btn primary" data-send>${p.sent_at ? 'Resend for signature' : 'Send for signature'}</button>` : ''}
       </div></div>
     ${p.status === 'signed' ? html`<div class="card no-print" style="margin-bottom:16px"><div class="card-head"><h2>✅ Signed — what happened next</h2></div><div class="card-body grid g3">
       <dl class="dl small"><dt>Signed by</dt><dd>${p.signed_by}${p.signed_title ? `, ${p.signed_title}` : ''}</dd><dt>When</dt><dd>${fmtDateTime(p.signed_at)}</dd>
-        <dt>Email</dt><dd>${p.signed_email || '—'}</dd><dt>From IP</dt><dd>${p.signed_ip || '—'}</dd></dl>
+        <dt>Email</dt><dd>${p.signed_email || '—'}</dd><dt>How</dt><dd>${p.signed_method === 'in person' ? `In person with ${p.signed_in_person_with}` : 'Signing link'}</dd><dt>From IP</dt><dd>${p.signed_ip || '—'}</dd></dl>
       <dl class="dl small"><dt>Fingerprint</dt><dd class="mono" style="font-size:11px;word-break:break-all">${p.doc_hash}</dd>
         <dt>Integrity</dt><dd>${doc.signed && doc.signed.hash === p.doc_hash ? html`<span class="badge good">matches signed version</span>` : html`<span class="badge bad">changed since signing</span>`}</dd></dl>
       <div class="stack" style="gap:8px">${p.service_call_id ? html`<a class="btn sm" href="#/calls/${p.service_call_id}">Installation job created → schedule it</a>` : ''}
@@ -105,6 +107,10 @@ export async function detail(view, [id]) {
   import('../survey-photos.js').then(m => R.list('locations', { customer_id: p.customer_id }).then(sites => m.surveyGallery($('[data-survey]', view), { customerId: p.customer_id, proposalId: Number(id), locked: p.status === 'signed', canEdit: can.sales() && p.status !== 'declined', sites, onChange: reload })));
 
   $('[data-print]', view).addEventListener('click', () => window.print());
+  $('[data-inperson]', view)?.addEventListener('click', async () => {
+    if (!(await confirmDialog(html`This opens the signing screen on this device. Hand it to <b>${p.customer_id_label}</b> to read and sign. A signed PDF copy is emailed to the address they enter.`, { okLabel: 'Open signing screen' }))) return;
+    try { const r = await POST(`/api/proposals/${id}/in-person`); location.href = r.url; } catch (e) { toast(e.message, 'error'); }
+  });
   $('[data-copy]', view)?.addEventListener('click', () => navigator.clipboard?.writeText(doc.link).then(() => toast('Signing link copied. Paste it into a text or email.')));
   const editDetails = () => openForm('proposals', { record: p, onSaved: reload, onDeleted: () => { location.hash = '#/proposals'; } });
   $('[data-edit]', view)?.addEventListener('click', editDetails);

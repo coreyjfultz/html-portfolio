@@ -240,7 +240,7 @@ In Xcode → App target → *General*: **Version** (e.g. 1.0.1, matching Android
 
 | Limit | Workaround |
 |---|---|
-| **Downloads** (CSV exports, backups) don't save from inside the app. | Do those from a computer's browser (they're office tasks). |
+| **Downloads** (CSV exports, backups, PDFs) don't save from inside the app. | Do those from a computer's browser (they're office tasks). Customers get signed PDFs by email. |
 | iPhone: the app needs the internet to start (no offline copy of the screens). | Same as the browser version: Covenant Systems always works live against the server. |
 | No notifications until Firebase is set up. | Section 5. |
 | Android: Google's developer verification for apps outside Play is being phased in. | Register as a developer with Google when it applies to the U.S., or publish on Play. |
