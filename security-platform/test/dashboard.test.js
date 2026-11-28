@@ -116,3 +116,11 @@ test('jobs map: the office sees every job with its position; techs only their ow
   assert.deepEqual(t.technicians, []);
   assert.equal((await hr.get('/api/jobs-map')).status, 403);
 });
+
+test('open emergencies show in Needs attention for the office and techs, not accounting', async () => {
+  const r = await owner.post('/api/r/service_calls', { customer_id: (await owner.get(`/api/r/service_calls/${ids.c1}`)).data.customer_id, title: 'Panel in alarm', priority: 'emergency', technician_id: ids.t1, scheduled_start: `${today}T18:00`, duration_hours: 1, allow_conflict: true });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok((await owner.get('/api/dashboard')).data.emergencies >= 1);
+  assert.ok((await tech.get('/api/dashboard')).data.emergencies >= 1, 'the assigned tech sees it');
+  assert.equal((await acct.get('/api/dashboard')).data.emergencies, 0);
+});

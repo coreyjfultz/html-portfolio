@@ -24,6 +24,7 @@ import { registerChatRoutes } from './chat.js';
 import { registerPushRoutes } from './push.js';
 import { registerNativeRoutes } from './native.js';
 import { registerDashboardRoutes } from './dashboards.js';
+import { templateFor } from '../public/js/dashboard-cards.js';
 import { registerTimeOffRoutes, timeOffEvents, holidayEvents } from './timeoff.js';
 import { registerHrRoutes } from './hr.js';
 import { registerPayRoutes } from './pay.js';
@@ -322,7 +323,9 @@ export function buildRoutes() {
       todayCalls,
       openCalls: db.prepare(`SELECT COUNT(*) AS n FROM service_calls t WHERE status NOT IN ('completed','cancelled') ${callWhere}`).get().n,
       unassignedCalls: db.prepare(`SELECT COUNT(*) AS n FROM service_calls WHERE status NOT IN ('completed','cancelled') AND technician_id IS NULL`).get().n,
-      emergencies: db.prepare(`SELECT COUNT(*) AS n FROM service_calls t WHERE status NOT IN ('completed','cancelled') AND priority = 'emergency' ${callWhere}`).get().n,
+      // Emergencies are for the people who dispatch and work jobs, not for accounting.
+      emergencies: templateFor(user.role) === 'accounting' ? 0
+        : db.prepare(`SELECT COUNT(*) AS n FROM service_calls t WHERE status NOT IN ('completed','cancelled') AND priority = 'emergency' ${callWhere}`).get().n,
       customers: db.prepare(`SELECT type, COUNT(*) AS n FROM customers WHERE status = 'active' GROUP BY type`).all(),
       maintenance: scoped(db, user, maintenanceDue(db, 30)),
       lowStock: db.prepare(`SELECT i.id, i.name, i.sku, i.reorder_level, COALESCE(SUM(s.qty),0) AS total_qty

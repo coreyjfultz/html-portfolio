@@ -46,7 +46,7 @@ The first screen. It's made of **cards**, and **everyone chooses their own** wit
 
 | Card | What it shows |
 |---|---|
-| **Needs attention** | Open **emergency** calls and **time-off requests** waiting for you. Always first, and only appears when there's something. It can't be turned off. |
+| **Needs attention** | Open **emergency** calls (not shown to accounting) and **time-off requests** waiting for you. Always first, and only appears when there's something. It can't be turned off. |
 | Time clock | Clock in or out; your hours today and this week. |
 | My tasks | Your tasks due today or overdue, with checkboxes. |
 | Alerts | Things to act on: truck count differences, missing tools, vehicle problems, clock-ins away from the office, voicemails, failed backups, low survey scores… **Open** goes to it, **Dismiss** once handled. |
