@@ -220,7 +220,7 @@ function renderShell() {
           <a href="#/chat" class="btn ghost chat-btn" aria-label="Team chat" title="Team chat">${icon('message-circle')}<span class="nav-badge" data-chat-badge hidden></span></a>
           <a href="#/account" class="row" style="color:inherit" title="My account">
             <span class="uname small">${state.user.name}<br><span class="muted">${ROLE_INFO[role]?.label || role}</span></span><span class="avatar">${initials(state.user.name)}</span></a>
-          <button class="btn ghost sm" data-logout title="Sign out">Sign out</button>
+          <button class="btn ghost sm signout" data-logout title="Sign out" aria-label="Sign out">${icon('log-out')}<span class="lbl">Sign out</span></button>
         </div>
       </header>
       <main class="view" id="view"></main>

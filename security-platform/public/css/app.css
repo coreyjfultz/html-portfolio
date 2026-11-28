@@ -896,3 +896,38 @@ img.doc-item-img { border: 1px solid #e5e7eb; background: #fff; }
 .lay-row .check-row { flex: 1; align-items: flex-start; }
 .lay-desc { display: block; }
 .lay-move { display: flex; gap: 2px; flex: none; }
+
+/* ---- Phone screen edges (status bar, notch, navigation bar) ----
+   The phone app draws edge to edge. Capacitor passes the safe areas through env() on newer
+   Android WebViews and as --safe-area-inset-* variables on older ones; iOS uses env(). */
+:root {
+  --sa-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --sa-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+.topbar { padding-top: calc(10px + var(--sa-top)); padding-right: calc(28px + var(--sa-right)); }
+.sidebar { padding-top: var(--sa-top); padding-bottom: var(--sa-bottom); }
+.toasts { bottom: calc(20px + var(--sa-bottom)); right: calc(20px + var(--sa-right)); }
+.login-wrap { padding: calc(20px + var(--sa-top)) 20px calc(20px + var(--sa-bottom)); }
+.p-top { padding-top: calc(12px + var(--sa-top)); }
+.signout .ico-svg { display: none; }
+@media (max-width: 860px) {
+  .topbar { gap: 8px; padding: calc(8px + var(--sa-top)) calc(12px + var(--sa-right)) 8px calc(12px + var(--sa-left)); }
+  .user-menu { gap: 4px; }
+  .view { padding-left: calc(16px + var(--sa-left)); padding-right: calc(16px + var(--sa-right)); padding-bottom: calc(80px + var(--sa-bottom)); }
+  .modal { padding-top: var(--sa-top); }
+  .modal-foot { padding-bottom: calc(14px + var(--sa-bottom)); }
+  .chat { height: calc(100dvh - 96px - var(--sa-top) - var(--sa-bottom)); }
+}
+@media (max-width: 640px) {
+  .p-nav { padding-bottom: var(--sa-bottom); }
+  .p-main { padding-bottom: calc(90px + var(--sa-bottom)); }
+}
+@media (max-width: 520px) {
+  .signout .lbl { display: none; }
+  .signout .ico-svg { display: inline-block; }
+  .search { min-width: 0; }
+}
+/* Solid strip behind the phone's navigation buttons, so they never sit on top of text. */
+body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: var(--sa-bottom); background: var(--surface); z-index: 150; pointer-events: none; }
