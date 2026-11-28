@@ -7,6 +7,8 @@ const cap = window.Capacitor;
 export const inApp = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() && cap.nativePromise);
 export const platform = inApp ? cap.getPlatform() : 'web';
 const call = (plugin, method, options = {}) => cap.nativePromise(plugin, method, options);
+/** Call one of the app's own plugins (only inside the app). */
+export const callNative = (plugin, method, options = {}) => inApp ? call(plugin, method, options) : Promise.reject(new Error('Not in the app'));
 const TOKEN_KEY = 'so_app_push_token';
 const saved = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
 const remember = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* private mode */ } };

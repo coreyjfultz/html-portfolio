@@ -58,7 +58,7 @@
       <tr><td>Work records</td><td>Service calls, schedules, notes, tasks, time-clock punches, time-off requests, team chat messages, in-app call history (not recordings), training records.</td></tr>
       <tr><td>Customer records (entered by the company)</td><td>Names, addresses, phone numbers, email addresses, site details, systems on file, alarm and access codes (encrypted), monitoring accounts, proposals, signatures, invoices and payment history.</td></tr>
       <tr><td>Photos and files</td><td>Job photos, site survey photos, equipment label photos, inspection reports, documents posted by the company.</td></tr>
-      <tr><td>Location</td><td>Your device's location at the moment you clock in or clock out (see below). Optional vehicle GPS positions if the company connects a vehicle tracking provider.</td></tr>
+      <tr><td>Location</td><td>Your device's location at the moment you clock in or clock out. If your employer turns it on, your device's location while you are clocked in (see below). Optional vehicle GPS positions if the company connects a vehicle tracking provider.</td></tr>
       <tr><td>Device and technical information</td><td>Sign-in sessions, IP address, browser or device type, notification tokens, and an activity log of changes and sensitive actions (such as revealing a stored code).</td></tr>
       <tr><td>Payment information</td><td>Payments are processed by Stripe. Card and bank account numbers go directly to Stripe and are never stored in Covenant Systems; the Service keeps only a reference, the last four digits and the payment status.</td></tr>
     </table></div>
@@ -66,7 +66,7 @@
     <h2 id="phone">4. Phone permissions</h2>
     <p>The Covenant Systems app and web app ask for these permissions only when you use the feature that needs them. You can turn each one off in your phone's settings; the related feature will not work while it is off.</p>
     <ul>
-      <li><b>Location:</b> used only at the moment you clock in or clock out, to record where the punch happened (office, job site, or elsewhere). The app does not track your location in the background or between punches.</li>
+      <li><b>Location:</b> used at the moment you clock in or clock out, to record where the punch happened (office, job site, or elsewhere). If your employer turns on <i>location while on the clock</i>, you are shown their policy first, and the app then shares your device's location with your employer while you are clocked in, including in the background, with a notice on your device (Android notification or iPhone location indicator) the whole time. It stops when you clock out and nothing is collected while you are off the clock. Your employer chooses how long this history is kept (30 days by default), and only their owners and administrators can see it.</li>
       <li><b>Camera and photos:</b> used when you take or attach job photos, site survey photos or label photos.</li>
       <li><b>Microphone:</b> used only during in-app calls with your team. Calls are not recorded by the Service.</li>
       <li><b>Notifications:</b> used to tell you about new jobs, messages, tasks, approvals and calls. On phones, notifications are delivered through Apple's and Google's notification services (Firebase Cloud Messaging), so a notification's title and short text pass through those services to reach your device.</li>

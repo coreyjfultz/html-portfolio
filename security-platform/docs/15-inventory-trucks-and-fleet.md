@@ -157,6 +157,65 @@ To put customers and sites on the map, choose *Find addresses on the map with*: 
 
 **Menu → Live map** (owners/admins): every truck (colored by technician, with speed and last update), **today's jobs** and the **office**. The **team panel** lists each technician: clocked in or not, current job, next job, **drive time** to it, and **whether they'll make it on time** (late ones highlighted).
 
+### Phone location while on the clock (optional)
+
+Instead of (or as well as) truck trackers, the **Covenant app** can share each person's **phone location while they're clocked in**. No hardware or monthly fee. It's **off** until an owner turns it on.
+
+**Turning it on:** *Settings → Tracking & maps → Phone location while on the clock*:
+
+| Setting | Default | Notes |
+|---|---|---|
+| Share people's phone location while they're on the clock | off | |
+| Roles it applies to | Technician | Tick any roles (custom roles too). Owners are never tracked. |
+| Send a location about every (seconds) | 60 | 30–600. The phone also sends more often while driving. |
+| Alert the owner when a phone on the clock hasn't reported for (minutes) | 15 | |
+| Delete location history after (days) | 30 | Deleted automatically. |
+| Location policy | standard wording | What people read and accept. Changing it asks everyone to accept again. |
+
+**Before you turn it on:** give everyone the policy in writing and check your state's rules. Some states (for example New York, Connecticut and Delaware) require written notice of electronic monitoring, and New York also requires a signed acknowledgment. The in-app acceptance (with name, date and time in the Activity log) helps, but have your attorney review the wording. [Sample policy](#sample-location-policy) below.
+
+**What the employee sees:**
+
+1. The first time they clock in after it's turned on, the **policy** appears. **I understand — clock in** records their acceptance (once, and again if the wording changes). **Not now** cancels the clock-in.
+2. The phone asks to allow location: choose **While using the app** (Android: *Allow only while using the app*).
+3. While clocked in, the clock card says *📍 Sharing your location until you clock out*. **Android** shows a permanent notification (*"on the clock: sharing your location until you clock out"*); **iPhone** shows the blue location indicator.
+4. **Clock out** stops it straight away. The server refuses anything sent off the clock.
+
+| On | Sharing in the background? |
+|---|---|
+| **Android app** (version 1.1 or later) | Yes: screen off, phone in a pocket, other apps open. |
+| **iPhone app** (once installed from the App Store / TestFlight) | Yes, with the blue indicator. If they swipe the app away it stops until they open it again (the office is alerted). |
+| **Phone or computer browser** | Only while the page is open. |
+| Older Android app (1.0) | Only while the app is open. Install 1.1. |
+
+**What the office sees** (owners and administrators only), **Menu → Live map**:
+
+- **On the clock** panel: everyone being tracked, *Sharing* / *Not updating* / *Location off*, how long ago, phone battery and model.
+- Their pins on the map (initials; grey if not updating). Technician cards use the phone for the **drive time and arrival estimate** when there's no truck GPS (or the phone is newer).
+- **Route**: the day's path with start, hourly marks and last position; pick another day (as far back as history is kept). **Viewing a route is recorded in the Activity log.**
+- **Alerts** (Dashboard → Alerts): *"[name] is on the clock but isn't sharing a location"* and *"[name]'s location hasn't updated in N minutes"*. Usually a dead battery, no signal, location turned off, or they clocked in from a computer.
+
+**Mixing with truck GPS:** both show on the map. The truck says where the truck is; the phone says where the person is.
+
+#### Sample location policy
+
+This is the standard wording the app shows (adapt it in Settings; have your attorney review it):
+
+> **Location sharing while on the clock**
+>
+> While this feature is on, the company app shares your phone's location with the company while you are clocked in, about once a minute and more often while you are driving.
+>
+> - It starts when you clock in and stops when you clock out. Nothing is collected while you are off the clock.
+> - While it is sharing, your phone shows a notice (Android: a "sharing your location" notification; iPhone: the location indicator).
+> - It is used to dispatch the closest technician, give customers accurate arrival times, keep you safe when working alone, and check time and travel records.
+> - Only owners and administrators can see it. Viewing someone's route is recorded in the activity log.
+> - Location history is deleted automatically after the number of days set by the company (30 days unless you are told otherwise).
+> - If you turn location off or leave your phone behind while on the clock, the office is told so they can check on you.
+>
+> Questions about this policy: ask your supervisor or HR.
+
+Many companies also add a line on company-owned vs personal phones and, where the law requires, a signed paper copy kept in the personnel file.
+
 ## Drive-time checks when scheduling
 
 With *Block booking a tech where they can't get there in time* **On** (default), booking or moving a job checks the drive from the tech's **previous job** (and to their **next** one), plus *Extra minutes between jobs* (default 10). If it doesn't fit, owners/admins can **Book anyway**.

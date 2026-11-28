@@ -2,6 +2,7 @@
 import { html, mount, $, $$, fmtDate, fmtTime, num, badge, dataTable, promptForm, loading, toast, todayStr, addDays, confirmDialog } from '../ui.js';
 import { GET, POST, PUT, api } from '../api.js';
 import { can, state, refresh } from '../app.js';
+import { acceptPolicy, startSharing, stopSharing, sharingNote } from '../tracking.js';
 
 const FLAG = { office: ['At office', 'good'], 'job site': ['At job site', 'good'], away: ['Away from office', 'bad'], 'no location': ['No location', 'warn'], manual: ['Manual', 'info'], 'no office set': ['Office not set', ''] };
 const flagBadge = (f, where) => f ? html`${badge(FLAG[f]?.[0] || f, FLAG[f]?.[1] ?? '')}${where && f === 'job site' ? html`<div class="small muted">${where}</div>` : ''}` : '';
@@ -19,18 +20,29 @@ export function getPosition(timeout = 12000) {
 
 /** Compact clock in/out card used on the dashboard, My Day and the Time clock page. */
 export async function clockWidget(el, { onChange, big = false } = {}) {
-  const me = await GET('/api/timeclock/me');
+  const [me, track] = await Promise.all([GET('/api/timeclock/me'), GET('/api/tracking/me').catch(() => null)]);
   const since = me.open ? me.open.clock_in : null;
   mount(el, html`<div class="clock-card ${me.open ? 'on' : ''} ${big ? 'big' : ''}">
     <div><div class="clock-state">${me.open ? html`On the clock since <b>${fmtTime(since)}</b>` : 'Off the clock'}</div>
       <div class="small muted">Today ${hrs(me.today_hours)} · this week ${hrs(me.week_hours)}</div></div>
-    <button class="btn ${me.open ? '' : 'primary'} ${big ? 'lg' : ''}" data-punch>${me.open ? 'Clock out' : 'Clock in'}</button></div>`);
+    <button class="btn ${me.open ? '' : 'primary'} ${big ? 'lg' : ''}" data-punch>${me.open ? 'Clock out' : 'Clock in'}</button></div>
+    ${sharingNote(track)}`);
   $('[data-punch]', el).addEventListener('click', async e => {
     const btn = e.currentTarget;
     btn.disabled = true; btn.textContent = 'Getting location…';
+    // Location while on the clock: read and accept the company's policy first (once).
+    if (!me.open && track?.tracked && !track.acknowledged && !(await acceptPolicy(track))) { clockWidget(el, { onChange, big }); return; }
     const pos = await getPosition();
     try {
-      const r = await POST(`/api/timeclock/${me.open ? 'out' : 'in'}`, pos || {});
+      let r;
+      try { r = await POST(`/api/timeclock/${me.open ? 'out' : 'in'}`, pos || {}); } catch (err) {
+        // The policy changed since this screen loaded.
+        if (err.code !== 'tracking_ack_required') throw err;
+        const fresh = await GET('/api/tracking/me');
+        if (!(await acceptPolicy(fresh))) { clockWidget(el, { onChange, big }); return; }
+        r = await POST('/api/timeclock/in', pos || {});
+      }
+      if (me.open) stopSharing(); else startSharing();
       const where = { office: 'at the office', 'job site': `at ${r.where}`, away: 'away from the office — the owner has been notified', 'no location': 'without a location — the owner has been notified' }[r.flag] || '';
       toast(`${me.open ? 'Clocked out' : 'Clocked in'}${where ? ` ${where}` : ''}`, ['away', 'no location'].includes(r.flag) ? 'error' : '');
     } catch (err) { toast(err.message, 'error'); }

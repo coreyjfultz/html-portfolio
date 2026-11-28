@@ -931,3 +931,12 @@ img.doc-item-img { border: 1px solid #e5e7eb; background: #fff; }
 }
 /* Solid strip behind the phone's navigation buttons, so they never sit on top of text. */
 body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: var(--sa-bottom); background: var(--surface); z-index: 150; pointer-events: none; }
+
+/* Location while on the clock */
+.policy-text { white-space: pre-wrap; font-size: 14px; line-height: 1.55; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; max-height: 50vh; overflow-y: auto; }
+.sharing-note { margin-top: 8px; color: var(--text-2); }
+.sharing-note .muted { display: block; }
+.map-pin .pin.person { border-radius: 50% 50% 50% 4px; }
+.map-pin .pin.person.stale { filter: grayscale(1); opacity: .6; }
+.route-map { height: 55vh; min-height: 320px; border-radius: 10px; }
+.route-stop { font: 600 11px/1 Inter, sans-serif; color: #fff; background: #0f172a; border-radius: 6px; padding: 3px 6px; white-space: nowrap; }

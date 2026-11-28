@@ -158,7 +158,8 @@ Can't cover your shift? Tell the office **before** it starts so they can change 
 - Your **recent punches** are on the Time clock page.
 - Hours over **40 in a week** are overtime.
 - **Mistakes** (forgot to clock out, clocked in late): message the office/HR the same day. They correct it with a reason, and the change is kept with their name. You can't edit punches yourself.
-- Location is checked **only at each punch**. Truck GPS (if the company has it) is separate.
+- Location is checked **at each punch**. Truck GPS (if the company has it) is separate.
+- **If your company turned on location while on the clock:** the first time, you'll read the location policy and tap **I understand — clock in**, then allow location **while using the app**. While you're clocked in, the app shares your phone's location (Android shows a notification, iPhone the location indicator), even with the screen off. It **stops when you clock out**; nothing is collected off the clock. Only owners and administrators see it. Keep the app installed and location on; if it's off, the office gets an alert and may call to check on you.
 
 ---
 
@@ -225,5 +226,6 @@ If your company turned it on, **My pay & benefits** links to the payroll site (p
 | No *+ Service call* button | Normal: the office creates and schedules jobs. |
 | Wrong part count on my truck | Add missing parts to the jobs they were used on; your weekly count corrects the rest. |
 | Forgot to clock out | Message the office/HR today. |
+| "Sharing your location" notification | Your company shares your location while you're clocked in. It goes away when you clock out. |
 | Notifications stopped | Open the app from the Home Screen icon; Team chat → Turn on; check phone notification settings. |
 | App acting strange | Close it completely and reopen. |

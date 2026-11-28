@@ -61,6 +61,8 @@ export const DEFAULT_SETTINGS = {
   voice_voicemail: 'Sorry, we could not reach anyone right now. Please leave your name, number and address after the tone and we will call you right back.',
   voice_whisper: '1', voice_grant_hours: '24', oncall_notify: '1',
   tracking_provider: 'none', samsara_token: '', tracking_feed_url: '', tracking_feed_token: '', tracking_token: '', tracking_poll_minutes: '2',
+  // Phone location while on the clock (off unless the owner turns it on)
+  phone_tracking: '0', phone_tracking_roles: 'technician', phone_tracking_every: '60', phone_tracking_keep_days: '30', phone_tracking_stale_min: '15', phone_tracking_policy: '',
   geocoder: 'off', google_maps_key: '', routing: 'estimate', osrm_url: 'https://router.project-osrm.org', avg_speed_mph: '30',
   travel_check: 'on', travel_buffer_min: '10', map_tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   stripe_secret: '', stripe_webhook_secret: '', stripe_ach: '1',
@@ -257,6 +259,33 @@ function migrate(db) {
       created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
     );
     CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, clock_in);
+    -- Phone location while on the clock (optional; see server/phonetrack.js).
+    CREATE TABLE IF NOT EXISTS phone_positions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      entry_id INTEGER,
+      lat REAL NOT NULL, lng REAL NOT NULL, acc REAL, speed REAL, heading REAL, battery REAL,
+      at TEXT NOT NULL,
+      received_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_phone_pos ON phone_positions(user_id, at);
+    CREATE TABLE IF NOT EXISTS phone_track_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      entry_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      device TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      last_seen TEXT, revoked_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS phone_track_acks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      policy_hash TEXT NOT NULL,
+      device TEXT,
+      acknowledged_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+  
     -- Calls through the company phone number (Twilio): inbound routing and click-to-call.
     CREATE TABLE IF NOT EXISTS phone_calls (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

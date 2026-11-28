@@ -481,7 +481,7 @@ export function settingsCards(s, cards) {
     return html`<div class="field"><label for="st_${k}">${label}</label><input id="st_${k}" name="${k}" type="${type || 'text'}" value="${s[k] ?? ''}" ${type === 'number' ? raw('step="any"') : ''} placeholder="${typeof opts === 'string' ? opts : ''}" autocomplete="off"></div>`;
   };
   return html`<div class="grid g2">${cards.map(c => html`<div class="card ${c.wide ? 'span2' : ''}" ${c.wide ? raw('style="grid-column:1/-1"') : ''}><div class="card-head"><h2>${c.title}</h2></div><div class="card-body">
-    ${c.intro || ''}<form class="stack" data-settings style="gap:12px">${c.fields.map(field)}
+    ${c.intro || ''}<form class="stack" data-settings style="gap:12px">${c.fields.map(field)}${c.inForm || ''}
     ${c.note ? html`<p class="small muted" style="margin:0">${c.note}</p>` : ''}
     <div><button class="btn primary" type="submit">Save</button></div></form>${c.extra || ''}</div></div>`)}</div>`;
 }

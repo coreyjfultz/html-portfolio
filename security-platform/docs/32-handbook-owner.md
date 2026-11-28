@@ -58,7 +58,7 @@ Turn off alerts you don't want in the related settings (e.g. *Also alert on cloc
 | Which jobs lose money? | Reports → **Job profitability** (billed vs parts, labor, expenses; margin). |
 | Who owes us? | Reports → **Accounts receivable** (aging: current, 30, 60, 90+). |
 | Who's overloaded / who has room? | Reports → **Technician workload**; Dispatch board. |
-| Where are the trucks? | **Live map** (with GPS tracking connected). |
+| Where are the trucks / the techs? | **Live map**: trucks (with GPS tracking connected) and people on the clock (with phone location turned on); **Route** shows a person's day. |
 | Are customers happy? | **Customer ratings** (by technician, on-time %), alerts for low scores. |
 | What's due for maintenance / inspection? | **Maintenance Due** (cameras, alarm tests, fire inspections, extinguishers, vehicles). |
 | How's the sales pipeline? | **Pipeline** board (leads, surveys, bids out, accepted). |
@@ -124,6 +124,7 @@ If you suspect a break-in: follow [19 → If you suspect a break-in or a leak](1
 | Sales tax rate, payment terms, labor rate | Defaults on every proposal and invoice. Confirm tax with your accountant. |
 | **Field rules** | Which job completion rules apply (photos, parts, signature, serials), whether technicians may create service calls (off: the office books every job), vehicle check frequency, count day, office location and radius for the time clock. |
 | **Phone & on-call** | Business hours, after-hours routing, on-call rotation, voicemail. |
+| **Phone location while on the clock** (optional) | Who is tracked while clocked in, how often, how long it's kept, and the policy they accept. Check your state's notice rules first ([15](15-inventory-trucks-and-fleet.md#phone-location-while-on-the-clock-optional)). |
 | **HR & time off** | Allowances, holidays, who approves. |
 | Payments (Stripe), QuickBooks | How you get paid and how the books stay in sync. |
 | Help assistant (Claude API) | Optional; answers employees' how-to questions from your own library. |

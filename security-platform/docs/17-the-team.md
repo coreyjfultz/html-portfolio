@@ -10,7 +10,9 @@ Everything for the people side of the company: the time clock and timesheets, ti
 
 ### Clocking in and out
 
-Tap **Clock in** at the start of the day and **Clock out** at the end (and around unpaid breaks, if that's company policy). The phone asks for **location** the first time; each punch records where you were **at that moment only**. The app does not track you in between.
+Tap **Clock in** at the start of the day and **Clock out** at the end (and around unpaid breaks, if that's company policy). The phone asks for **location** the first time; each punch records where you were **at that moment**. Unless your company turned on location while on the clock (below), the app does not track you in between.
+
+**Location while on the clock (optional):** if the owner turned it on for your role, you accept the company's location policy once, and the app then shares your phone's location **while you're clocked in** (with a notice on the phone) until you clock out ([15](15-inventory-trucks-and-fleet.md#phone-location-while-on-the-clock-optional)).
 
 What happens with the location:
 

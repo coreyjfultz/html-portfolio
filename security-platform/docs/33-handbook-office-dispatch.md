@@ -42,7 +42,7 @@ Customers can also **request service** in the portal; those arrive as new servic
 - **Calendar:** month view; filter by technician; double-click a day to book.
 - **Dispatch board:** a week, a row per tech. **Drag** a job to move or reassign (the same checks apply); double-click an empty cell to add. Unscheduled jobs wait below.
 - **Jobs map:** today's or this week's jobs as pins by technician, plus unscheduled jobs, to group nearby work ([13](13-service-calls-and-scheduling.md#the-jobs-map)).
-- **Live map** (with GPS connected): where each truck is; useful for squeezing in an urgent call.
+- **Live map** (owners/admins): where each truck is (with GPS connected) and each tech on the clock (with phone location turned on); useful for squeezing in an urgent call. An alert says when a tech's phone stops reporting.
 - **Drive times:** the travel check uses real drive times (with routing set up) plus the extra minutes between jobs from Settings.
 - **Tasks with blocked time** (training, meetings) block booking; plain tasks just show on the calendar.
 

@@ -17,6 +17,7 @@ import { registerTruckStockRoutes } from './truckstock.js';
 import { registerTimeClockRoutes } from './timeclock.js';
 import { registerPhoneRoutes, onCallFeedEvents } from './phone.js';
 import { registerTrackingRoutes } from './tracking.js';
+import { registerPhoneTrackRoutes } from './phonetrack.js';
 import { registerInspectionRoutes } from './inspections.js';
 import { registerVehicleCheckRoutes } from './vehiclechecks.js';
 import { registerSurveyRoutes } from './surveys.js';
@@ -475,6 +476,7 @@ export function buildRoutes() {
 
   // ------------------------------------------------------------ vehicle tracking, maps, travel time
   registerTrackingRoutes(r);
+  registerPhoneTrackRoutes(r);
 
   // ------------------------------------------------------------ fire inspection reports
   registerInspectionRoutes(r);

@@ -566,6 +566,33 @@ db.prepare("UPDATE service_calls SET signature_waived = 1, signature_waived_by =
   }
 }
 
+// Phone location while on the clock: on in the demo, with today's route for each tech on the clock.
+{
+  db.prepare("UPDATE settings SET value = '1' WHERE key = 'phone_tracking'").run();
+  const { trackingConfig } = await import('./phonetrack.js');
+  const hash = trackingConfig(db).policyHash;
+  const office = { lat: 39.9242, lng: -83.8088 };
+  const stops = db.prepare('SELECT lat, lng FROM customers WHERE lat IS NOT NULL ORDER BY id LIMIT 12').all();
+  const open = db.prepare("SELECT e.id, e.user_id, e.clock_in FROM time_entries e JOIN users u ON u.id = e.user_id WHERE e.clock_out IS NULL AND u.role = 'technician'").all();
+  const ins = db.prepare('INSERT INTO phone_positions (user_id, entry_id, lat, lng, acc, speed, battery, at) VALUES (?,?,?,?,?,?,?,?)');
+  const p2 = n => String(n).padStart(2, '0');
+  const stamp = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  open.forEach((e, i) => {
+    db.prepare('INSERT INTO phone_track_acks (user_id, policy_hash, device) VALUES (?,?,?)').run(e.user_id, hash, 'android app');
+    db.prepare("INSERT INTO phone_track_tokens (user_id, entry_id, token_hash, device) VALUES (?,?,?,?)").run(e.user_id, e.id, `demo-${e.id}`, i % 2 ? 'iPhone' : 'Samsung SM-S921U');
+    // Office → two customers → a third, with stops; a point every 2 minutes until a minute ago.
+    const path = [office, stops[(i * 3) % stops.length] || office, stops[(i * 3 + 1) % stops.length] || office, stops[(i * 3 + 2) % stops.length] || office].filter(Boolean);
+    const start = new Date(e.clock_in).getTime(), end = Date.now() - 60e3;
+    const n = Math.max(2, Math.floor((end - start) / 120e3));
+    for (let k = 0; k <= n; k++) {
+      const f = k / n * (path.length - 1), seg = Math.min(path.length - 2, Math.floor(f)), t = Math.min(1, Math.max(0, (f - seg) * 1.6 - 0.3));
+      const a = path[seg], b = path[seg + 1];
+      ins.run(e.user_id, e.id, a.lat + (b.lat - a.lat) * t + (Math.random() - .5) * 0.0004, a.lng + (b.lng - a.lng) * t + (Math.random() - .5) * 0.0004, 8 + Math.random() * 10,
+        t > 0 && t < 1 ? 11 + Math.random() * 8 : 0, Math.max(20, 96 - k * 0.15), stamp(new Date(start + (end - start) * k / n)));
+    }
+  });
+}
+
 // A demo customer-portal login (Tom & Linda Becker)
 db.prepare('INSERT INTO portal_users (customer_id, name, email, password_hash, email_verified) VALUES (?,?,?,?,1)')
   .run(1, 'Tom Becker', 'becker@example.com', hashPassword('demo1234'));

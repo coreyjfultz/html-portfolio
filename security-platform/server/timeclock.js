@@ -7,6 +7,7 @@ import { getSettings, tx } from './db.js';
 import { HttpError, nowLocal, todayLocal, addDays, round2 } from './resources.js';
 import { audit } from './security.js';
 import { raiseAlert } from './alerts.js';
+import { requireTrackingAck, revokePhoneTracking } from './phonetrack.js';
 
 const MANAGE = G.manage;
 const OFFICE = G.timesheets; // owners, admins, accounting, HR
@@ -69,6 +70,7 @@ function alertIfNeeded(db, user, kind, c, pos, entryId) {
 
 export function clockIn(db, user, body) {
   if (openEntry(db, user.id)) throw new HttpError(409, 'You are already clocked in');
+  requireTrackingAck(db, user);
   const pos = readPos(body);
   const c = classify(db, user, pos);
   const id = Number(db.prepare(`INSERT INTO time_entries (user_id, technician_id, clock_in, in_lat, in_lng, in_acc, in_dist, in_flag, in_where, note)
@@ -85,6 +87,7 @@ export function clockOut(db, user, body) {
   db.prepare(`UPDATE time_entries SET clock_out = ?, out_lat = ?, out_lng = ?, out_acc = ?, out_dist = ?, out_flag = ?, out_where = ?,
     note = COALESCE(?, note) WHERE id = ?`).run(nowLocal(), pos?.lat ?? null, pos?.lng ?? null, pos?.accuracy ?? null, c.dist, c.flag, c.where, String(body.note || '').slice(0, 300) || null, e.id);
   alertIfNeeded(db, user, 'out', c, pos, e.id);
+  revokePhoneTracking(db, user.id); // location sharing ends with the shift
   return { id: e.id, flag: c.flag, hours: round2(hours({ ...e, clock_out: nowLocal() })) };
 }
 
@@ -182,10 +185,13 @@ export function registerTimeClockRoutes(r) {
     const reason = String(body.reason || '').trim();
     if (!reason) throw new HttpError(400, 'Give a reason for the change');
     db.prepare('UPDATE time_entries SET clock_in = ?, clock_out = ?, edited_by = ?, edit_reason = ? WHERE id = ?').run(cin, cout, user.name, reason.slice(0, 300), e.id);
+    if (cout && !e.clock_out) revokePhoneTracking(db, e.user_id);
     audit(db, user, 'edit time entry', 'time_entries', e.id, `${e.clock_in}–${e.clock_out || 'open'} → ${cin}–${cout || 'open'}: ${reason}`);
     return { ok: true };
   });
   r('DELETE', '/api/timeclock/entries/:id', MANAGE, ({ db, user, params }) => {
+    const e = db.prepare('SELECT user_id, clock_out FROM time_entries WHERE id = ?').get(Number(params.id));
+    if (e && !e.clock_out) revokePhoneTracking(db, e.user_id);
     tx(db, () => db.prepare('DELETE FROM time_entries WHERE id = ?').run(Number(params.id)));
     audit(db, user, 'delete time entry', 'time_entries', Number(params.id));
     return { ok: true };

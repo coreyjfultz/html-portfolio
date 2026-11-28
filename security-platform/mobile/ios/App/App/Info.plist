@@ -71,9 +71,12 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Covenant Systems uses the microphone for in-app calls with your team.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Covenant Systems records where you are only at the moment you clock in or out.</string>
+	<string>Covenant Systems records where you are when you clock in or out. If your company turned on location while on the clock, it also shares your location while you are clocked in, and stops when you clock out.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Covenant Systems shares your location only while you are clocked in, if your company turned that on. It stops when you clock out.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>location</string>
 		<string>remote-notification</string>
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

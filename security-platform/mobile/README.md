@@ -145,6 +145,8 @@ Remember: most changes are server changes and **don't need an app update**.
 
 Upload `app-release.aab` in the Play Console (create the app with ID `com.covenantsys.app`; let Google manage the app signing key; your `.jks` becomes the *upload* key). Play needs a privacy policy URL, the data-safety form, screenshots, and a review. Then updates are automatic for everyone.
 
+**Location while on the clock:** the app uses a *foreground service* of type `location` (with a permanent notification) and only "while in use" location permission; it does **not** ask for "all the time" (background) location. In the Play Console, fill in the **foreground service** declaration (type: location; purpose: shares the employee's location with their employer while they're clocked in, started by the user clocking in, stopped at clock-out; a short video of clock-in → notification → clock-out helps) and, in the data-safety form, declare **precise location**, collected, shared with the employer (the company running the server), for app functionality.
+
 ---
 
 ## 5. Notifications in the app (Firebase)
@@ -242,6 +244,7 @@ In Xcode → App target → *General*: **Version** (e.g. 1.0.1, matching Android
 | iPhone: the app needs the internet to start (no offline copy of the screens). | Same as the browser version: Covenant Systems always works live against the server. |
 | No notifications until Firebase is set up. | Section 5. |
 | Android: Google's developer verification for apps outside Play is being phased in. | Register as a developer with Google when it applies to the U.S., or publish on Play. |
+| iPhone: location while on the clock stops if the person swipes the app away. | It starts again when they open the app; the office is alerted in between. App Store review: explain in the notes that location is shared only while the employee is clocked in, with the location indicator showing (Background Modes → Location updates is on for this). |
 
 ---
 

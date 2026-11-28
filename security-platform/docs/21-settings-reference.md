@@ -190,6 +190,17 @@ Guide: [18](18-phone-texting-and-twilio.md).
 | Google Maps API key 🔒 | — |
 | OSRM server | `https://router.project-osrm.org` |
 | Average speed for estimates (mph) | 30 |
+
+**Phone location while on the clock** ([15](15-inventory-trucks-and-fleet.md#phone-location-while-on-the-clock-optional))
+
+| Setting | Default |
+|---|---|
+| Share people's phone location while they're on the clock | off |
+| Roles it applies to | Technician |
+| Send a location about every (seconds) | 60 |
+| Alert the owner when a phone on the clock hasn't reported for (minutes) | 15 |
+| Delete location history after (days) | 30 |
+| Location policy people accept | standard wording |
 | Map tiles URL | OpenStreetMap |
 | Block booking a tech where they can't get there in time | On |
 | Extra minutes between jobs | 10 |

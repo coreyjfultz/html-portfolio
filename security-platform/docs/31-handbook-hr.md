@@ -22,6 +22,10 @@ Your menu: Dashboard, Time clock, Tasks, Team chat, Time off, Our team, My pay &
 
 - A "missed" punch shows as an open shift (clocked in, never out).
 
+### Location while on the clock (if turned on)
+
+If the owner turned on *phone location while on the clock*, each person in a tracked role accepts the **location policy** in the app before their first tracked clock-in (again if the wording changes); the acceptance is in the **Activity log** (*accept location policy*). Where your state requires written notice or a signed acknowledgment (e.g. New York), also keep a **signed copy** in the personnel file. HR can't see locations unless HR is also an administrator. Details: [15](15-inventory-trucks-and-fleet.md#phone-location-while-on-the-clock-optional).
+
 ### Reading timesheets
 
 **Time clock** page (you, owners, admins and accounting see everyone):

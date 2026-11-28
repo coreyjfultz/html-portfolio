@@ -12,6 +12,7 @@ import { HttpError, registerHooks, nowLocal, todayLocal } from './resources.js';
 import { decrypt } from './security.js';
 import { audit } from './security.js';
 import { distanceM, officePoint } from './timeclock.js';
+import { phonesByTechnician, trackedPeople, trackingConfig, DEFAULT_POLICY } from './phonetrack.js';
 
 const MANAGE = G.manage;
 const secret = (db, k, env) => process.env[env] || (() => { const v = getSettings(db)[k]; try { return v ? decrypt(v) : ''; } catch { return ''; } })();
@@ -242,6 +243,7 @@ export async function teamStatus(db) {
   const now = nowLocal();
   const nowMin = toMin(now);
   const vans = positions(db);
+  const phones = phonesByTechnician(db);
   const techs = db.prepare('SELECT id, name, color, phone FROM technicians WHERE active = 1 ORDER BY name').all();
   const out = [];
   for (const t of techs) {
@@ -249,20 +251,23 @@ export async function teamStatus(db) {
       FROM service_calls sc JOIN customers c ON c.id = sc.customer_id WHERE sc.technician_id = ? AND substr(sc.scheduled_start,1,10) = ? AND sc.status <> 'cancelled'
       ORDER BY sc.scheduled_start`).all(t.id, todayLocal()).map(j => ({ ...j, point: jobPoint(db, j) }));
     const van = vans.find(v => v.technician_id === t.id) || null;
+    const phone = phones.get(t.id) || null;
+    // Where they are: the truck's GPS, or their phone if that's newer (or there's no truck GPS).
+    const here = van?.lat != null && !(phone && new Date(phone.at) > new Date(van.recorded_at || 0)) ? van : phone;
     const clock = db.prepare('SELECT clock_in, in_flag FROM time_entries WHERE technician_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1').get(t.id) || null;
     const current = jobs.find(j => ['en route', 'in progress'].includes(j.status)) || null;
     const next = jobs.find(j => j !== current && !['completed', 'in progress'].includes(j.status) && toMin(j.scheduled_start) >= nowMin - 60) || null;
     let eta = null;
     const target = current?.status === 'en route' ? current : next;
-    if (van?.lat != null && target?.point) {
-      const r = await routeMinutes(db, { lat: van.lat, lng: van.lng }, target.point);
+    if (here?.lat != null && target?.point) {
+      const r = await routeMinutes(db, { lat: here.lat, lng: here.lng }, target.point);
       // If they're still on a job, they leave when it ends.
       const busyUntil = current?.status === 'in progress' ? toMin(current.scheduled_start) + Math.max(0.25, Number(current.duration_hours) || 1) * 60 : nowMin;
       const arrive = Math.max(nowMin, busyUntil) + r.minutes;
       const late = arrive - toMin(target.scheduled_start);
       eta = { job_id: target.id, minutes: r.minutes, source: r.source, arrive: hhmm(arrive), late_minutes: Math.max(0, late), risk: late > 0 ? 'late' : late > -10 ? 'tight' : 'ok' };
     }
-    out.push({ technician_id: t.id, name: t.name, color: t.color, phone: t.phone, vehicle: van, clock, jobs: jobs.length, done: jobs.filter(j => j.status === 'completed').length,
+    out.push({ technician_id: t.id, name: t.name, color: t.color, phone: t.phone, vehicle: van, location: phone, clock, jobs: jobs.length, done: jobs.filter(j => j.status === 'completed').length,
       current: current && { id: current.id, number: current.number, customer: current.customer, status: current.status },
       next: next && { id: next.id, number: next.number, customer: next.customer, scheduled_start: next.scheduled_start, point: next.point }, eta });
   }
@@ -275,12 +280,12 @@ export function registerTrackingRoutes(r) {
     const jobs = db.prepare(`SELECT sc.id, sc.number, sc.title, sc.status, sc.scheduled_start, sc.customer_id, sc.site_id, sc.technician_id, c.name AS customer, t.color, t.name AS tech_name
       FROM service_calls sc JOIN customers c ON c.id = sc.customer_id LEFT JOIN technicians t ON t.id = sc.technician_id
       WHERE substr(sc.scheduled_start,1,10) = ? AND sc.status <> 'cancelled'`).all(todayLocal()).map(j => ({ ...j, point: jobPoint(db, j) }));
-    return { vehicles: positions(db), team: await teamStatus(db), jobs, office: officePoint(s), tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, provider: s.tracking_provider, last_poll: lastPoll };
+    return { vehicles: positions(db), team: await teamStatus(db), people: trackedPeople(db), phone_tracking: trackingConfig(db).on, jobs, office: officePoint(s), tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, provider: s.tracking_provider, last_poll: lastPoll };
   });
   r('POST', '/api/tracking/refresh', MANAGE, async ({ db }) => pollPositions(db));
   r('GET', '/api/tracking/setup', MANAGE, ({ db }) => {
     const s = getSettings(db);
-    return { provider: s.tracking_provider, tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, last_poll: lastPoll, push_url: `/api/inbound/tracking/${s.tracking_token}`, providers: PROVIDERS,
+    return { default_policy: DEFAULT_POLICY, provider: s.tracking_provider, tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, last_poll: lastPoll, push_url: `/api/inbound/tracking/${s.tracking_token}`, providers: PROVIDERS,
       missing_coords: db.prepare("SELECT (SELECT COUNT(*) FROM customers WHERE lat IS NULL) + (SELECT COUNT(*) FROM locations WHERE lat IS NULL) AS n").get().n };
   });
   r('POST', '/api/geocode', G.staff, async ({ db, body }) => geocode(db, body.address));

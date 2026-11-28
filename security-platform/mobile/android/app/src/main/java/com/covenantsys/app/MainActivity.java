@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(CompanyPlugin.class);
+        registerPlugin(TrackerPlugin.class);
         String url = CompanyPlugin.savedUrl(this);
         if (url != null) {
             try {

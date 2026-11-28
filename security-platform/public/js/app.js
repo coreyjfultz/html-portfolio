@@ -4,6 +4,7 @@ import { G, ROLE_INFO, applyRoles, isFieldRole, customerAccess } from './schema.
 import { installDialer } from './dial.js';
 import { startChat, stopChat } from './chat-live.js';
 import { startApp, appSignOut, inApp, changeCompany } from './native.js';
+import { resumeSharing, stopSharing } from './tracking.js';
 
 export const state = { user: null, settings: {}, company: '' };
 export const can = {
@@ -227,12 +228,13 @@ function renderShell() {
     </div></div>`);
   $('[data-menu]').addEventListener('click', () => $('.app').classList.toggle('nav-open'));
   $('.app').addEventListener('click', e => { if (e.target.classList.contains('app')) $('.app').classList.remove('nav-open'); });
-  $('[data-logout]').addEventListener('click', async () => { stopChat(); await appSignOut(); await POST('/api/auth/logout'); state.user = null; location.hash = '#/'; boot(); });
+  $('[data-logout]').addEventListener('click', async () => { stopChat(); await stopSharing(); await appSignOut(); await POST('/api/auth/logout'); state.user = null; location.hash = '#/'; boot(); });
   setupSearch();
   window.onhashchange = route;
   route();
   startChat(state.user);
   startApp();
+  resumeSharing();
   import('./call.js').then(m => m.initCalls(state.user)).catch(() => {});
 }
 

@@ -24,6 +24,13 @@
 
         </activity>
 
+        <!-- Location while on the clock (only if the company turns it on). Started from the app
+             at clock-in, with a permanent "sharing your location" notification; stops at clock-out. -->
+        <service
+            android:name=".TrackerService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -43,9 +50,13 @@
     <!-- In-app calls between team members -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Time clock: where you are at the moment you clock in or out (never in the background) -->
+    <!-- Time clock: where you are when you clock in or out. If the company turns on location while
+         on the clock, also while clocked in, through a visible foreground service (no
+         "all the time" background location permission is used). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Job, chat and time-off notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
