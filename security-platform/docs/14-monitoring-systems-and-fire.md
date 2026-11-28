@@ -73,7 +73,7 @@ Each account has:
 
 ### Putting an account on test
 
-From the account or from the job on a tech's phone: **Put on test** → how long (30 minutes, 1, 2, 4, 8, 24 or 48 hours; default 2 hours) and a reason → the account shows **On test until 3:45 PM** everywhere (including the office dashboard). **Take off test** ends it; otherwise it **ends automatically** when the time is up and the account returns to its previous status.
+From the account or from the job on a tech's phone: **Put on test** → how long (30 minutes, 1, 2, 4, 8, 24 or 48 hours; default 2 hours) and a reason → the account shows **On test until 3:45 PM** everywhere. The dashboard of owners, administrators and technicians sums it up in one line (*5 accounts on test. Next to come off: … View all*), however many there are; **Monitoring → On test** lists them all. **Take off test** ends it; otherwise it **ends automatically** when the time is up and the account returns to its previous status.
 
 > ⚠️ Remember the station must also be told (call the operator line). The app reminds you of this.
 

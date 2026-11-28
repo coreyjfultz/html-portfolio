@@ -1,10 +1,13 @@
-import { html, mount, $, money, money0, fmtDate, fmtTime, badge, typeBadge, relDays, dataTable, loading } from '../ui.js';
+import { html, mount, $, money, money0, fmtDate, fmtTime, fmtDateTime, badge, typeBadge, relDays, dataTable, loading } from '../ui.js';
 import { GET } from '../api.js';
 import { state, can } from '../app.js';
 
 export async function render(view) {
   loading(view);
-  const [d, onTest, alerts] = await Promise.all([GET('/api/dashboard'), GET('/api/monitoring-on-test').catch(() => []), can.staff() ? GET('/api/alerts').catch(() => []) : Promise.resolve([])]);
+  // Accounts on test matter to the people dispatching and doing the work: owners, administrators
+  // (operations admin) and technicians (who only see their own customers' accounts).
+  const showTests = can.manage() || can.tech();
+  const [d, onTest, alerts] = await Promise.all([GET('/api/dashboard'), showTests ? GET('/api/monitoring-on-test').catch(() => []) : Promise.resolve([]), can.staff() ? GET('/api/alerts').catch(() => []) : Promise.resolve([])]);
   if (d.no_customers) return simpleDashboard(view);
   const { alertRow, wireAlerts } = alerts.length ? await import('./truckstock.js') : {};
   const outToday = can.staff() ? await GET('/api/time-off/out', { from: new Date().toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10) }).catch(() => []) : [];
@@ -24,7 +27,7 @@ export async function render(view) {
         ${office && !d.monthlyBilled ? html`<a class="btn primary" href="#/invoices?billing=1">Run monthly billing</a>` : ''}
       </div></div>
 
-    ${onTest.length ? html`<div class="banner warn">🧪 ${onTest.length} monitoring account${onTest.length > 1 ? 's are' : ' is'} on test: ${onTest.map((a, i) => html`${i ? ', ' : ''}<a href="#/monitoring/${a.id}">${a.customer} (${a.account_number}) until ${fmtTime(a.test_until)}</a>`)}</div>` : ''}
+    ${testsBanner(onTest)}
     ${d.emergencies ? html`<div class="err-box">🚨 ${d.emergencies} open emergency call${d.emergencies > 1 ? 's' : ''}. <a href="#/calls?priority=emergency">View</a></div>` : ''}
 
     <div class="card" style="margin-bottom:16px"><div class="card-body" data-clock></div></div>
@@ -107,4 +110,19 @@ function simpleDashboard(view) {
   import('./timeclock.js').then(m => m.clockWidget($('[data-clock]', view)));
   import('./tasks.js').then(m => m.myTasksCard($('[data-mytasks]', view)));
   GET('/api/org/me').then(o => { const b = $('[data-approvals]', view); if (b && o.pending_time_off) { b.innerHTML = `🌴 ${o.pending_time_off} time-off request${o.pending_time_off > 1 ? 's' : ''} waiting for your approval. <a href="#/time-off">Review</a>`; b.classList.remove('hidden'); } }).catch(() => {});
+}
+
+// One line however many accounts are on test: the count, the next one to come off test, and a link
+// to the full list (Monitoring, filtered to "On test").
+function testsBanner(onTest) {
+  if (!onTest.length) return '';
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const until = a => (String(a.test_until || '').slice(0, 10) === today ? fmtTime(a.test_until) : fmtDateTime(a.test_until));
+  const next = onTest[0]; // sorted by when the test ends
+  const label = a => `${a.customer}${a.account_number ? ` (${a.account_number})` : ''}`;
+  if (onTest.length === 1) {
+    return html`<div class="banner warn">🧪 <a href="#/monitoring/${next.id}">${label(next)}</a> is on test until ${until(next)}.</div>`;
+  }
+  return html`<div class="banner warn">🧪 <b>${onTest.length} accounts on test.</b> Next to come off: <a href="#/monitoring/${next.id}">${label(next)}</a> at ${until(next)}. <a href="#/monitoring?status=on%20test">View all</a></div>`;
 }

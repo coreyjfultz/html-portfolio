@@ -43,7 +43,7 @@ The menu only shows what your **role** allows ([11](11-roles-and-permissions.md)
 The first screen for office staff. From top to bottom:
 
 1. **Greeting and quick buttons:** *+ Service call*, *+ Customer*, and **Run monthly billing** when this month's recurring invoices haven't been made yet.
-2. **Warnings:** monitoring accounts currently **on test** (with when the test ends) and any open **emergency** calls.
+2. **Warnings:** monitoring accounts currently **on test**, as one line: how many, the next one to come off test, and **View all** (the Monitoring list filtered to *On test*). Shown to owners, administrators (and custom roles with *Operations admin*) and to technicians, who see only their own customers' accounts; not to accounting, sales or HR. Plus any open **emergency** calls.
 3. **Time clock:** clock in or out right from the dashboard.
 4. **Time-off approvals:** "🌴 2 time-off requests waiting for your approval" if you're someone's supervisor (or an owner/admin/HR).
 5. **My tasks:** your tasks due today or overdue, with checkboxes.

@@ -62,7 +62,7 @@ Details: [15](15-inventory-trucks-and-fleet.md).
 ## 5. During jobs
 
 - **Job chat:** answer techs' questions on the job thread; photos come through there too.
-- **Monitoring tests:** techs put an account **on test** from the job (with an end time) and call the central station. You see every account on test on the dashboard. Make sure tests are taken off when work is done.
+- **Monitoring tests:** techs put an account **on test** from the job (with an end time) and call the central station. The dashboard shows how many accounts are on test and which comes off next; **View all** lists them. Make sure tests are taken off when work is done.
 - **Customer won't be on site** (after-hours commercial): pre-approve **no signature** on the job before the tech goes (owner/admin).
 - **Tech can't complete:** the app tells them what's missing (photos, parts, signature, serials, label photos). If there's a real reason, owner/admin can complete it with a reason.
 - **Tech access:** a tech needs to look at a customer not on their schedule? Customer → **Tech access** → tech, hours, reason.
