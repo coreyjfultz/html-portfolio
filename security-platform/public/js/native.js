@@ -1,4 +1,4 @@
-// When SecureOps runs inside the Android / iPhone app (security-platform/mobile), the app adds a
+// When Covenant Systems runs inside the Android / iPhone app (security-platform/mobile), the app adds a
 // small native bridge (window.Capacitor). This module uses it for notifications and for
 // "Change company"; in a normal browser everything here is switched off.
 import { GET, POST, api } from './api.js';
@@ -32,7 +32,7 @@ export async function appPushState() {
 }
 export async function enableAppPush() {
   const p = await call('FirebaseMessaging', 'requestPermissions');
-  if (p.receive !== 'granted') throw new Error('Notifications were not allowed. Turn them on in your phone’s Settings → Apps → SecureOps → Notifications.');
+  if (p.receive !== 'granted') throw new Error('Notifications were not allowed. Turn them on in your phone’s Settings → Apps → Covenant Systems → Notifications.');
   const { token } = await call('FirebaseMessaging', 'getToken');
   await register(token);
 }

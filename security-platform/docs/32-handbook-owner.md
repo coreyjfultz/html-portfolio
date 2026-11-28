@@ -1,6 +1,6 @@
 # Owner handbook
 
-For the owner (the **Owner / Global admin** role). You can do everything in SecureOps. This handbook covers what only you can do, the alerts that come to you, how to keep an eye on the business, and a daily / weekly / monthly / yearly routine. The other handbooks explain each job in detail: [technician](30-handbook-technician.md), [HR](31-handbook-hr.md), [office/dispatch](33-handbook-office-dispatch.md), [sales](34-handbook-sales.md), [accounting](35-handbook-accounting.md).
+For the owner (the **Owner / Global admin** role). You can do everything in Covenant Systems. This handbook covers what only you can do, the alerts that come to you, how to keep an eye on the business, and a daily / weekly / monthly / yearly routine. The other handbooks explain each job in detail: [technician](30-handbook-technician.md), [HR](31-handbook-hr.md), [office/dispatch](33-handbook-office-dispatch.md), [sales](34-handbook-sales.md), [accounting](35-handbook-accounting.md).
 
 ---
 

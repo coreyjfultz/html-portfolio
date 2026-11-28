@@ -1,4 +1,4 @@
-# HTTPS for SecureOps. Caddy gets and renews the certificate automatically.
+# HTTPS for Covenant Systems. Caddy gets and renews the certificate automatically.
 {$DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"

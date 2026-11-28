@@ -295,7 +295,7 @@ export function buildRoutes() {
     audit(db, user, 'remove icon', 'settings', null);
     return { ok: true };
   });
-  // Public. Without a company icon, the SecureOps shield.
+  // Public. Without a company icon, the Covenant Systems shield.
   r('GET', '/api/public/icon', null, ({ db, res }) => {
     const key = getSettings(db).icon_key;
     if (!key) { res.writeHead(302, { Location: '/icons/icon-512.png', 'Cache-Control': 'no-cache' }); res.end(); return undefined; }
@@ -771,8 +771,8 @@ ${s.company_name}` }));
   r('POST', '/api/notifications/test', MANAGE, async ({ db, body }) => {
     const company = getSettings(db).company_name;
     const ok = body.channel === 'sms'
-      ? await sendSms(db, { to: body.to, body: `${company}: test text from SecureOps. It works!` })
-      : await sendEmail(db, { to: body.to, subject: 'SecureOps test email', text: `This is a test email from ${company}. Email is working.` });
+      ? await sendSms(db, { to: body.to, body: `${company}: test text from Covenant Systems. It works!` })
+      : await sendEmail(db, { to: body.to, subject: 'Covenant Systems test email', text: `This is a test email from ${company}. Email is working.` });
     const last = db.prepare('SELECT status, error FROM notifications ORDER BY id DESC LIMIT 1').get();
     if (ok !== true) throw new HttpError(400, last?.error || 'Not sent');
     return { ok: true };

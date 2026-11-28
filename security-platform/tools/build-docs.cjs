@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the printable / editable versions of the documentation:
-//   docs/pdf/*.pdf     one PDF per guide, plus "SecureOps Complete Manual.pdf"
+//   docs/pdf/*.pdf     one PDF per guide, plus "Covenant Systems Complete Manual.pdf"
 //   docs/word/*.docx   one Word document per guide (edit these in Word / Google Docs)
 //
 // The Markdown files in docs/ stay the source. After changing a guide, run:
@@ -132,7 +132,7 @@ function guideHtml(g, mode) {
     return `href="${encodeURI(t.guide.name)}.pdf${t.anchor ? '#' + t.anchor : ''}"`;
   }).replace(/<ul>(\s*<li><input type="checkbox")/g, '<ul class="task-list">$1');
   return `<section class="guide" id="g${g.num}">
-    <div class="masthead">${logoSvg}<span class="co">SecureOps</span><span class="kind">${g.kind}</span></div>
+    <div class="masthead">${logoSvg}<span class="co">Covenant Systems</span><span class="kind">${g.kind}</span></div>
     <h1>${g.title}</h1>${lead ? `<p class="lead">${fix(lead)}</p>` : ''}
     <div class="updated">Updated ${UPDATED}</div>
     ${fix(html)}
@@ -140,7 +140,7 @@ function guideHtml(g, mode) {
 }
 const page = body => `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body>${body}</body></html>`;
 const footer = label => `<div style="width:100%;font-family:Inter,sans-serif;font-size:7.5pt;color:#94a3b8;padding:0 0.8in;display:flex;justify-content:space-between">
-  <span>SecureOps · ${label.replace(/&/g, '&amp;')}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+  <span>Covenant Systems · ${label.replace(/&/g, '&amp;')}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
 
 async function buildPdfs() {
   fs.mkdirSync(OUT_PDF, { recursive: true });
@@ -157,10 +157,10 @@ async function buildPdfs() {
   };
   for (const g of guides) await print(page(guideHtml(g, 'single')), path.join(OUT_PDF, g.name + '.pdf'), g.title);
   // The complete manual: cover, contents, every guide.
-  const sections = [['Getting started', g => Number(g.num) < 10], ['Using SecureOps', g => Number(g.num) >= 10 && Number(g.num) < 30], ['Handbooks by job', g => Number(g.num) >= 30]];
+  const sections = [['Getting started', g => Number(g.num) < 10], ['Using Covenant Systems', g => Number(g.num) >= 10 && Number(g.num) < 30], ['Handbooks by job', g => Number(g.num) >= 30]];
   const toc = sections.map(([label, f]) => `<div class="sec">${label}</div>` + guides.filter(f).map(g => `<a href="#g${g.num}"><b>${g.num}</b><span>${g.title}</span></a>`).join('')).join('');
-  await print(page(`<div class="cover">${logoSvg}<div class="t">SecureOps<br>Complete Manual</div><div class="s">Installation, every feature, and a handbook for each job in the company.</div><div class="bar"></div><div class="d">Updated ${UPDATED}</div></div>
-    <div class="toc"><h1>Contents</h1>${toc}</div>${guides.map(g => guideHtml(g, 'manual')).join('')}`), path.join(OUT_PDF, 'SecureOps Complete Manual.pdf'), 'Complete Manual');
+  await print(page(`<div class="cover">${logoSvg}<div class="t">Covenant Systems<br>Complete Manual</div><div class="s">Installation, every feature, and a handbook for each job in the company.</div><div class="bar"></div><div class="d">Updated ${UPDATED}</div></div>
+    <div class="toc"><h1>Contents</h1>${toc}</div>${guides.map(g => guideHtml(g, 'manual')).join('')}`), path.join(OUT_PDF, 'Covenant Systems Complete Manual.pdf'), 'Complete Manual');
   await browser.close();
   // Chromium writes links to other files as absolute file:// URLs; make them relative "open that PDF" links.
   execFileSync('python3', ['-I', '-c', RELINK, OUT_PDF], { stdio: 'inherit' });
@@ -330,7 +330,7 @@ function wordDoc(g) {
   const leadBlock = all[h1i >= 0 ? h1i : 0]?.t === 'Para' ? all.splice(h1i >= 0 ? h1i : 0, 1)[0] : null;
   const opening = [
     new Paragraph({ spacing: { after: 200, line: 420, lineRule: 'atLeast' }, border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: BRAND, space: 8 } }, tabStops: [{ type: TabStopType.RIGHT, position: TEXT_W }],
-      children: [new ImageRun({ type: 'png', data: logoPng, transformation: { width: 26, height: 26 } }), new TextRun({ text: '  SecureOps', font: FONT, bold: true, size: 26, color: NAVY }),
+      children: [new ImageRun({ type: 'png', data: logoPng, transformation: { width: 26, height: 26 } }), new TextRun({ text: '  Covenant Systems', font: FONT, bold: true, size: 26, color: NAVY }),
         new TextRun({ text: '\t' + g.kind.toUpperCase(), font: FONT, bold: true, size: 16, color: BRAND, characterSpacing: 30 })] }),
     new Paragraph({ style: 'Title', spacing: { before: 280, after: 120 }, children: [new TextRun({ text: g.title })] }),
     ...(leadBlock ? [new Paragraph({ style: 'Lead', children: runs(leadBlock.c, g, { size: 24, color: '475569' }) })] : []),
@@ -339,7 +339,7 @@ function wordDoc(g) {
   void titleBlock;
   const bullet = (lvl, ch) => ({ level: lvl, format: LevelFormat.BULLET, text: ch, alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 360 * (lvl + 1) + 360, hanging: 300 } }, run: { color: BRAND } } });
   return new Document({
-    creator: 'SecureOps', title: `SecureOps — ${g.title}`, description: g.kind,
+    creator: 'Covenant Systems', title: `Covenant Systems — ${g.title}`, description: g.kind,
     styles: {
       default: { document: { run: { font: FONT, size: 22, color: INK }, paragraph: { spacing: { after: 120, line: 288 } } } },
       paragraphStyles: [
@@ -359,7 +359,7 @@ function wordDoc(g) {
     ] },
     sections: [{
       properties: { page: { size: { width: PAGE_W, height: 15840 }, margin: { top: 1200, bottom: 1200, left: MARGIN, right: MARGIN, header: 560, footer: 560 } } },
-      headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `SecureOps · ${g.title}`, font: FONT, size: 16, color: '94A3B8' })] })] }) },
+      headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `Covenant Systems · ${g.title}`, font: FONT, size: 16, color: '94A3B8' })] })] }) },
       footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES].map(c => new TextRun({ font: FONT, size: 16, color: '94A3B8', children: [c] })) })] }) },
       children: [...opening, ...blocks(all, g)],
     }],

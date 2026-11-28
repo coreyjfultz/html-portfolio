@@ -1,12 +1,12 @@
-# SecureOps documentation
+# Covenant Systems documentation
 
-SecureOps is one system for the whole company: customers, sales, jobs, scheduling, fire inspections, alarm monitoring records, inventory, trucks, billing, the team (time clock, time off, chat, calls, tasks) and the company phone line. It runs on one server you control and is used from any phone, tablet or computer through the web browser, where it can also be **installed like an app**.
+Covenant Systems is one system for the whole company: customers, sales, jobs, scheduling, fire inspections, alarm monitoring records, inventory, trucks, billing, the team (time clock, time off, chat, calls, tasks) and the company phone line. It runs on one server you control and is used from any phone, tablet or computer through the web browser, where it can also be **installed like an app**.
 
 ## Which document do I need?
 
 | I want to… | Read |
 |---|---|
-| Put SecureOps on a server for the first time | [01 — Installing the server](01-install-server.md) |
+| Put Covenant Systems on a server for the first time | [01 — Installing the server](01-install-server.md) |
 | Install it on iPhones, Android phones, Windows PCs and Macs | [02 — Installing on phones and computers](02-install-devices.md) |
 | Set everything up after installing, in the right order | [03 — First-time setup checklist](03-first-time-setup.md) |
 | Learn the screens, the menu, the dashboard, My Day and search | [10 — Getting around](10-getting-around.md) |
@@ -25,7 +25,7 @@ SecureOps is one system for the whole company: customers, sales, jobs, schedulin
 
 ## Is there a Windows .exe, or an App Store / Play Store app?
 
-**No, and you don't need one.** SecureOps is a *Progressive Web App*: the same website installs as an app.
+**No, and you don't need one.** Covenant Systems is a *Progressive Web App*: the same website installs as an app.
 
 - **Windows and Mac:** open the site in Microsoft Edge or Google Chrome and click **Install** in the address bar. You get a Start-menu / Dock icon, its own window without browser tabs, a taskbar pin and notifications. To the person using it, it looks and behaves like an installed program.
 - **iPhone / iPad:** Safari → Share → **Add to Home Screen**.
@@ -39,7 +39,7 @@ A separate Windows program (an `.exe` built with Electron or similar) would only
 
 The installed web app updates itself the moment the server is updated.
 
-There is also a **SecureOps app for Android and iPhone**, handed out directly by link rather than through the stores, with the phone's own notifications ([02](02-install-devices.md#the-secureops-app-android-and-iphone)). Publishing it is covered in [`mobile/README.md`](../mobile/README.md).
+There is also a **Covenant Systems app for Android and iPhone**, handed out directly by link rather than through the stores, with the phone's own notifications ([02](02-install-devices.md#the-covenant-systems-app-android-and-iphone)). Publishing it is covered in [`mobile/README.md`](../mobile/README.md).
 
 ## Handbooks by job
 
@@ -73,7 +73,7 @@ Step-by-step guides written for each person's job: their day, what they can and 
 
 Every guide is also available ready to print or share, and ready to edit:
 
-- **`docs/pdf/`**: one PDF per guide, plus **SecureOps Complete Manual.pdf** (everything in one file, with a contents page).
+- **`docs/pdf/`**: one PDF per guide, plus **Covenant Systems Complete Manual.pdf** (everything in one file, with a contents page).
 - **`docs/word/`**: one Word document per guide (`.docx`; opens in Microsoft Word, Google Docs, Pages and LibreOffice).
 
 They're made from these pages by `node tools/build-docs.cjs`. If you edit a Word copy, keep your edited file under its own name; rebuilding replaces the files in `docs/word/`.

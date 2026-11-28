@@ -30,7 +30,7 @@ self.addEventListener('push', e => {
     if (note?.title) return self.registration.showNotification(note.title, { body: note.body || '', tag: note.tag || 'note', renotify: true, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { url: note.url || '/' } });
     let u = null;
     try { u = await (await fetch('/api/chat/unread', { credentials: 'same-origin', headers: { 'X-Requested-With': 'SecureOps' } })).json(); } catch { /* offline */ }
-    if (!u?.total) return self.registration.showNotification('SecureOps', { body: 'You have a new message', tag: 'chat', icon: '/icons/icon-192.png', data: { url: '/#/chat' } });
+    if (!u?.total) return self.registration.showNotification('Covenant Systems', { body: 'You have a new message', tag: 'chat', icon: '/icons/icon-192.png', data: { url: '/#/chat' } });
     const l = u.latest;
     return self.registration.showNotification(l ? `${l.from} · ${l.title}` : 'New message', {
       body: `${l?.text || ''}${u.total > 1 ? `  (+${u.total - 1} more)` : ''}`.trim(), tag: 'chat', renotify: true,

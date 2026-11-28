@@ -1,9 +1,9 @@
 {
-  "appId": "app.secureops.mobile",
-  "appName": "SecureOps",
+  "appId": "com.covenantsys.app",
+  "appName": "Covenant Systems",
   "webDir": "www",
   "backgroundColor": "#0f1b2d",
-  "appendUserAgent": "SecureOpsApp/1.0",
+  "appendUserAgent": "CovenantApp/1.0",
   "server": {
     "androidScheme": "https",
     "errorPath": "offline.html"

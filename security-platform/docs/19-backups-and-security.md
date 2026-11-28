@@ -1,6 +1,6 @@
 # 19 — Backups and security
 
-Part 1 explains SecureOps backups: what's saved, where, how to set up the off-site copy, and how to restore after a mistake, a broken server or a break-in. Part 2 explains the security features and good habits. **Backups are owner-only.**
+Part 1 explains Covenant Systems backups: what's saved, where, how to set up the off-site copy, and how to restore after a mistake, a broken server or a break-in. Part 2 explains the security features and good habits. **Backups are owner-only.**
 
 ---
 
@@ -71,7 +71,7 @@ Use storage at a **different company** from your server host. **Backblaze B2** i
    - if your account offers per-capability keys, leave out **deleteFiles**.
 
    Copy the **keyID** and **applicationKey**; the key is shown **once**.
-6. In SecureOps, *Off-site copy*:
+6. In Covenant Systems, *Off-site copy*:
 
    | Field | Enter |
    |---|---|
@@ -153,7 +153,7 @@ The previous data is kept in the data volume in a `before-restore-…` folder, i
 
 You need: the **off-site storage details** (endpoint, bucket, folder, key ID, secret) and the **backup password**.
 
-1. Install SecureOps on the new server ([01](01-install-server.md)) up to Step 8, but **don't create an owner account**.
+1. Install Covenant Systems on the new server ([01](01-install-server.md)) up to Step 8, but **don't create an owner account**.
 2. Add to `.env`:
    ```
    BACKUP_PASSPHRASE=<the backup password>
@@ -196,7 +196,7 @@ Nightly backups can lose up to a day of work. **Litestream** (optional) streams 
 
 # Part 2 — Security
 
-## What SecureOps does to protect data
+## What Covenant Systems does to protect data
 
 | Protection | Details |
 |---|---|
@@ -211,7 +211,7 @@ Nightly backups can lose up to a day of work. **Litestream** (optional) streams 
 | **Customer documents** | Invoice, agreement, survey and inspection links use long random keys and show only that document. |
 | **Uploads** | Only real images, PDFs and CSVs are accepted; files are served with strict security headers. |
 | **Outside services** | Webhooks from Twilio, Stripe and others are verified with their signatures; secrets (tokens, keys) are encrypted in the database and never sent back to the browser. |
-| **Card / bank data** | Never touches SecureOps; Stripe handles it. |
+| **Card / bank data** | Never touches Covenant Systems; Stripe handles it. |
 | **Backups** | Encrypted; off-site copies locked against deletion. |
 
 ## Stored passwords and codes
@@ -233,7 +233,7 @@ Camera admin/viewer passwords, alarm master/installer codes, fire panel codes, g
 2. **Two owners**, so the company is never locked out.
 3. **Strong, unique passwords** in a password manager, plus **two-factor sign-in** on every outside account: hosting, domain/DNS, GitHub, Twilio, Stripe, Backblaze, QuickBooks, the company email.
 4. **Remove access the day someone leaves:** *Settings → Users & logins → Edit → untick Active*. Also remove them from outside accounts.
-5. **Keep the server updated:** automatic security updates are on ([01](01-install-server.md#step-4--secure-and-update-the-server)); update SecureOps when new versions come out.
+5. **Keep the server updated:** automatic security updates are on ([01](01-install-server.md#step-4--secure-and-update-the-server)); update Covenant Systems when new versions come out.
 6. **Watch the backup banner** on Settings → Backup & data, and act on backup alerts.
 7. **Give the smallest role** that does the job ([11](11-roles-and-permissions.md#good-practice)).
 8. Never put customer codes or passwords in chat messages, task notes or the help assistant; use the systems on file.
@@ -243,7 +243,7 @@ Camera admin/viewer passwords, alarm master/installer codes, fire panel codes, g
 1. **Don't panic, don't wipe anything yet**: evidence matters.
 2. **Change passwords:** owners and admins first; deactivate any account you don't recognize (*Settings → Users & logins*).
 3. Review the **Activity log** for unusual sign-ins, reveals, exports or deletes.
-4. **Rotate outside keys** that live in SecureOps: Twilio Auth Token, Stripe secret key and webhook secret, off-site storage key, Google Maps / Samsara tokens, the Anthropic API key. Enter the new ones in Settings.
+4. **Rotate outside keys** that live in Covenant Systems: Twilio Auth Token, Stripe secret key and webhook secret, off-site storage key, Google Maps / Samsara tokens, the Anthropic API key. Enter the new ones in Settings.
 5. If data was changed or deleted, **restore** (a customer, or everything) from a backup before the incident. Off-site copies are locked, so they're intact.
 6. If the **server itself** is compromised, build a new server and restore from off-site ([above](#on-a-brand-new-server-the-old-one-is-gone-or-compromised)), with new keys.
 7. Check with your attorney/insurer about **notification duties** if customer data may have been exposed (state breach-notification laws), and tell affected customers' central station if alarm codes may have leaked so codes can be changed.

@@ -659,7 +659,7 @@ export const RESOURCES = {
     fields: [
       { name: 'title', label: 'Title', type: 'text', required: true, list: true, full: true },
       { name: 'kind', label: 'Type', type: 'select', options: ['video', 'manual', 'article', 'link'], optionLabels: { video: 'Video', manual: 'Manual (PDF)', article: 'How-to article', link: 'Web link' }, default: 'video', list: true },
-      { name: 'category', label: 'Category', type: 'select', options: ['alarm panels', 'cameras & NVRs', 'fire alarm', 'sprinkler & suppression', 'extinguishers', 'access control', 'networking', 'wiring & tools', 'safety', 'company policies', 'using SecureOps', 'other'], default: 'other', list: true },
+      { name: 'category', label: 'Category', type: 'select', options: ['alarm panels', 'cameras & NVRs', 'fire alarm', 'sprinkler & suppression', 'extinguishers', 'access control', 'networking', 'wiring & tools', 'safety', 'company policies', 'using Covenant Systems', 'other'], default: 'other', list: true },
       { name: 'manufacturer', label: 'Manufacturer', type: 'text', list: true },
       { name: 'model', label: 'Model(s)', type: 'text' },
       { name: 'url', label: 'Video or web link', type: 'text', full: true, help: 'YouTube and Vimeo videos play right in the app. For a manual, upload the PDF after saving.' },

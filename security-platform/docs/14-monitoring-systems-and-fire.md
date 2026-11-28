@@ -69,7 +69,7 @@ Each account has:
 
 ### "Confirmed with station"
 
-**Today the station connection is manual.** Changing an account, zones or the call list in SecureOps does **not** change anything at the central station by itself; someone must call the station or use its dealer portal. To keep everyone honest, each account, zone and call-list change shows **not confirmed with station** until someone clicks **Confirmed with station** after doing it there.
+**Today the station connection is manual.** Changing an account, zones or the call list in Covenant Systems does **not** change anything at the central station by itself; someone must call the station or use its dealer portal. To keep everyone honest, each account, zone and call-list change shows **not confirmed with station** until someone clicks **Confirmed with station** after doing it there.
 
 ### Putting an account on test
 

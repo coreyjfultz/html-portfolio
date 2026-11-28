@@ -188,7 +188,7 @@ export function truckCountReminders(db, now = new Date()) {
       const sent = db.prepare("SELECT 1 FROM notifications WHERE related_type = 'truck_count' AND related_id = ? AND created_at >= ?").get(v.vehicle_id, todayLocal().replace('T', ' '));
       if (sent) continue;
       const tech = db.prepare('SELECT name, phone, email FROM technicians WHERE id = ?').get(v.technician_id);
-      const text = `Weekly truck count is due for ${v.unit_name}. Open SecureOps → My day → Weekly truck count. It takes about 10 minutes.`;
+      const text = `Weekly truck count is due for ${v.unit_name}. Open Covenant Systems → My day → Weekly truck count. It takes about 10 minutes.`;
       const related = { type: 'truck_count', id: v.vehicle_id };
       queue(async () => {
         if (tech?.phone) await sendSms(db, { to: tech.phone, body: text, related });

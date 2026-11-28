@@ -15,7 +15,7 @@ import { distanceM, officePoint } from './timeclock.js';
 
 const MANAGE = G.manage;
 const secret = (db, k, env) => process.env[env] || (() => { const v = getSettings(db)[k]; try { return v ? decrypt(v) : ''; } catch { return ''; } })();
-const UA = 'SecureOps field-service app (self-hosted)';
+const UA = 'Covenant Systems field-service app (self-hosted)';
 
 // ---------------------------------------------------------------- GPS providers
 export const PROVIDERS = {

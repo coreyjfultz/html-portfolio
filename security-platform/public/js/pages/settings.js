@@ -35,10 +35,10 @@ export async function render(view, _, query) {
       <div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Logo</h2><div class="small muted">Shown on invoices, proposals, the customer portal and the app. PNG or JPG, ideally wide and on a transparent or white background.</div></div></div>
         <div class="card-body row" style="gap:16px">${state.logo ? html`<img src="/api/public/logo?v=${state.logo}" alt="Current logo" style="max-height:64px;max-width:220px;background:#fff;padding:6px;border:1px solid var(--border);border-radius:8px">` : html`<span class="muted">No logo yet</span>`}
           <button class="btn" data-logo>Upload logo</button>${state.logo ? html`<button class="btn ghost danger" data-nologo>Remove</button>` : ''}</div></div>
-      <div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Company icon</h2><div class="small muted">A square version of your brand: the browser tab, the icon when someone adds SecureOps to a phone's home screen, the menu, the customer portal and the SecureOps phone app. Made from your logo automatically; upload a square image to use your own.</div></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Company icon</h2><div class="small muted">A square version of your brand: the browser tab, the icon when someone adds Covenant Systems to a phone's home screen, the menu, the customer portal and the Covenant Systems phone app. Made from your logo automatically; upload a square image to use your own.</div></div></div>
         <div class="card-body row" style="gap:16px;flex-wrap:wrap">
           <img class="brand-icon" src="/api/public/icon?v=${state.icon || 'default'}" alt="Current icon" style="width:72px;height:72px;border:1px solid var(--border)">
-          <div class="small muted" style="min-width:160px">${state.icon ? 'Your company icon' : 'The SecureOps shield (no company icon yet)'}</div>
+          <div class="small muted" style="min-width:160px">${state.icon ? 'Your company icon' : 'The Covenant Systems shield (no company icon yet)'}</div>
           <button class="btn" data-icon>Upload square icon</button>
           ${state.logo ? html`<button class="btn ghost" data-iconlogo>Make from logo</button>` : ''}
           <button class="btn ghost" data-iconinitials>Use initials</button>
@@ -165,7 +165,7 @@ export async function render(view, _, query) {
       <div class="card"><div class="card-head"><h2>How it works</h2></div><div class="card-body small">
         <p>• Every technician gets an <b>email invite</b> when a job is booked, moved or cancelled, so it lands in their Outlook or Gmail calendar right away.</p>
         <p>• Anyone can also <b>subscribe</b> to a live calendar feed (below, or the “Sync to Outlook / Google” button on the Calendar page).</p>
-        <p class="muted">Feeds are read-only: make changes in SecureOps and they flow out to the calendars.</p></div></div>
+        <p class="muted">Feeds are read-only: make changes in Covenant Systems and they flow out to the calendars.</p></div></div>
       <div class="card" style="grid-column:1/-1"><div class="card-head"><h2>Calendar feeds</h2></div><div class="card-body flush">${dataTable({
         rows: [...(f.central ? [{ id: 'central', name: 'Central — all technicians', url: f.central }] : []), ...f.technicians],
         columns: [{ label: 'Calendar', render: r => html`${r.color ? html`<span class="dot" style="background:${r.color}"></span> ` : ''}<b>${r.name}</b>` },
@@ -411,7 +411,7 @@ async function logoColor(src) {
 
 /** Initials ("Demo Security & Fire" → "DS") in white on the given color. */
 function initialsIcon(name, color, size = 512) {
-  const words = String(name || 'SecureOps').split(/\s+/).filter(w => /^[A-Za-z0-9]/.test(w) && !/^(and|of|the|inc\.?|llc|co\.?)$/i.test(w));
+  const words = String(name || 'Covenant Systems').split(/\s+/).filter(w => /^[A-Za-z0-9]/.test(w) && !/^(and|of|the|inc\.?|llc|co\.?)$/i.test(w));
   const letters = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || 'S').slice(0, 2)).toUpperCase();
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -440,7 +440,7 @@ export async function account(view) {
         <div class="field"><label for="np">New password (8+ characters)</label><input id="np" type="password" name="password" autocomplete="new-password"></div>
         <div><button class="btn primary">Update password</button></div></form></div></div>
       ${inApp ? html`<div class="card"><div class="card-head"><h2>This phone</h2></div><div class="card-body" data-thisphone>
-        <p>You're using the SecureOps app${state.settings.company_name ? html` for <b>${state.settings.company_name}</b>` : ''}.</p>
+        <p>You're using the Covenant Systems app${state.settings.company_name ? html` for <b>${state.settings.company_name}</b>` : ''}.</p>
         <p class="small muted" data-appver></p>
         <p class="small">Work for a different company, or typed the wrong address? Change it here. You'll sign in again.</p>
         ${appPlatform === 'android' ? html`<p class="small" style="margin-top:14px">Put an icon with your company's name and logo on your home screen (it opens this app).</p>
@@ -454,7 +454,7 @@ export async function account(view) {
   if (inApp) {
     appInfo().then(i => { const el = $('[data-appver]', view); if (el) el.textContent = `Company address: ${location.host} · App version ${i.version || '?'} (${i.platform || ''})`; });
     $('[data-shortcut]', view)?.addEventListener('click', async () => {
-      try { await addHomeShortcut(state.settings.company_name || 'SecureOps'); toast('Confirm on the next screen to add it'); } catch (e) { toast(e.message, 'error'); }
+      try { await addHomeShortcut(state.settings.company_name || 'Covenant Systems'); toast('Confirm on the next screen to add it'); } catch (e) { toast(e.message, 'error'); }
     });
     $('[data-change-company]', view).addEventListener('click', async () => {
       if (await confirmDialog('Change company? You’ll go back to the app’s first screen and sign in again.', { okLabel: 'Change company' })) changeCompany();

@@ -81,10 +81,10 @@ function tell(db, userId, note, email) {
 }
 function announceAssigned(db, task, actor) {
   if (!task.assigned_to || task.assigned_to === actor?.id) return;
-  const from = actor?.name || 'SecureOps';
+  const from = actor?.name || 'Covenant Systems';
   const due = task.due_date ? ` (due ${task.due_date})` : '';
   tell(db, task.assigned_to, { title: `New task from ${from}`, body: `${task.title}${due}`, url: '/#/tasks', tag: `task-${task.id}` },
-    { subject: `New task: ${task.title}`, text: `${from} gave you a task${due}:\n\n${task.title}${task.notes ? `\n\n${task.notes}` : ''}${task.location ? `\n\nWhere: ${task.location}` : ''}\n\nOpen SecureOps → Tasks to mark it done.`, taskId: task.id });
+    { subject: `New task: ${task.title}`, text: `${from} gave you a task${due}:\n\n${task.title}${task.notes ? `\n\n${task.notes}` : ''}${task.location ? `\n\nWhere: ${task.location}` : ''}\n\nOpen Covenant Systems → Tasks to mark it done.`, taskId: task.id });
 }
 
 // ---- Recurring generation ----

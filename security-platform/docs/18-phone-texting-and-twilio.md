@@ -1,6 +1,6 @@
 # 18 — Phone, texting and Twilio
 
-SecureOps uses **Twilio** (twilio.com), a phone and texting service for businesses, for:
+Covenant Systems uses **Twilio** (twilio.com), a phone and texting service for businesses, for:
 
 | Feature | What it does |
 |---|---|
@@ -23,7 +23,7 @@ Everything works without Twilio, minus these features. Plan **one to three weeks
 4. **Upgrade** the account: **Admin → Account billing → Upgrade**, and add the company card. Trial accounts can only text and call numbers you've verified, and add "Sent from a Twilio trial account" to every text, so the real setup needs an upgraded account. Turn on **auto-recharge** (e.g. recharge $20 when the balance drops under $10) so service never stops.
 5. Turn on **two-factor authentication**: **User settings → Two-factor authentication**.
 
-**Your keys:** on the **Console home page**, under *Account Info*: the **Account SID** (starts with `AC`) and **Auth Token** (click *Show*). SecureOps needs both. Treat the Auth Token like a password.
+**Your keys:** on the **Console home page**, under *Account Info*: the **Account SID** (starts with `AC`) and **Auth Token** (click *Show*). Covenant Systems needs both. Treat the Auth Token like a password.
 
 ---
 
@@ -71,7 +71,7 @@ US carriers **block business texts from unregistered numbers**. Registration is 
 
 ---
 
-## Part 4 — Connect texting to SecureOps
+## Part 4 — Connect texting to Covenant Systems
 
 *Settings → Texts & email → Text messages (Twilio):*
 
@@ -119,13 +119,13 @@ Each customer's own preference (email, text, both, neither) is on their record (
 
 The box at the top says **connected** when everything needed is in place, or lists what's missing.
 
-### Point the Twilio number at SecureOps
+### Point the Twilio number at Covenant Systems
 
 1. Copy the **webhook address** shown in that box (it looks like `https://app.yourcompany.com/api/inbound/voice/<private key>/incoming`).
 2. In Twilio: **Phone Numbers → Manage → Active numbers →** your number → **Voice configuration**:
    - **Configure with:** Webhook…
    - **A call comes in:** *Webhook*, paste the address, **HTTP POST**.
-   - **Call status changes:** paste the *status* address shown in SecureOps.
+   - **Call status changes:** paste the *status* address shown in Covenant Systems.
 3. **Save configuration** in Twilio.
 
 Every request from Twilio is checked against your Auth Token, so nobody else can fake calls into the app. If the address ever leaks, click **Make a new link** and paste the new one into Twilio.
@@ -179,7 +179,7 @@ Technicians can only call numbers on file for customers on their schedule; the o
 
 ### Direct numbers per technician (optional)
 
-Buy an extra Twilio number per tech (Part 2), point its *A call comes in* webhook at the same SecureOps address, and enter it on the tech: **Technicians → Edit → Direct business number**. Calls to it ring that tech directly (then voicemail), and their click-to-call calls show that number.
+Buy an extra Twilio number per tech (Part 2), point its *A call comes in* webhook at the same Covenant Systems address, and enter it on the tech: **Technicians → Edit → Direct business number**. Calls to it ring that tech directly (then voicemail), and their click-to-call calls show that number.
 
 ---
 
@@ -236,7 +236,7 @@ A small company typically spends **$20–60 a month**.
 | Test text fails | Account SID / token correct? Number in `+1…` form? Account upgraded (not trial)? Look at **Recent messages** and Twilio **Monitor → Logs → Messaging** for the error code. |
 | Texts "sent" but not received | A2P 10DLC not approved yet, or the number isn't in the campaign's Messaging Service (error 30034/30007). The customer may have replied STOP. |
 | Calls don't reach the app (Twilio says "application error") | Public web address set? Webhook pasted exactly, **HTTP POST**? Server reachable over HTTPS? Twilio's **Monitor → Logs → Calls** shows the request and response. |
-| "403" in Twilio's call logs | The Auth Token in SecureOps doesn't match Twilio's (it was regenerated?). Re-enter it. |
+| "403" in Twilio's call logs | The Auth Token in Covenant Systems doesn't match Twilio's (it was regenerated?). Re-enter it. |
 | After hours goes straight to voicemail | No on-call shift right now (On-call & phone → Now), or the tech has no mobile number on their technician profile. |
 | Tech's voicemail picked up | Turn on **Announce the caller… press 1**. |
 | Click-to-call: "Add your mobile number first" | Enter your mobile when asked (saved on your account). |

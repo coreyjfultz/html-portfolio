@@ -66,7 +66,7 @@ const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&
 
 // The company's name and icon on every page: browser tab, bookmarks, "Add to Home Screen".
 function brandPage(text, file, s) {
-  const name = s.company_name || 'SecureOps';
+  const name = s.company_name || 'Covenant Systems';
   const icon = s.icon_key ? `/api/public/icon?v=${s.icon_key.slice(0, 8)}` : null;
   const page = path.basename(file);
   text = text.replace(/<title>([\s\S]*?)<\/title>/, (_, t) => `<title>${page === 'index.html' ? escHtml(name) : `${t} · ${escHtml(name)}`}</title>`);
@@ -80,7 +80,7 @@ function brandPage(text, file, s) {
 
 // "Install app" / "Add to Home Screen" uses the company's name and icon.
 function manifest(s, portal) {
-  const name = s.company_name || 'SecureOps';
+  const name = s.company_name || 'Covenant Systems';
   // The label under a home-screen icon fits about 13 characters: use whole words that fit.
   let short = '';
   for (const w of name.split(/\s+/)) { if ((short ? `${short} ${w}` : w).length > 13) break; short = short ? `${short} ${w}` : w; }
@@ -90,7 +90,7 @@ function manifest(s, portal) {
   return {
     name: portal ? `${name} — Customer portal` : name,
     short_name: short || name.slice(0, 12),
-    description: portal ? `Your account with ${name}: invoices, service and payments.` : `${name} — powered by SecureOps`,
+    description: portal ? `Your account with ${name}: invoices, service and payments.` : `${name} — powered by Covenant Systems`,
     start_url: portal ? '/portal' : '/', scope: portal ? '/portal' : '/',
     display: 'standalone', background_color: '#0f1b2d', theme_color: '#0f1b2d',
     icons: icon ? [{ src: icon, sizes: '512x512', type, purpose: 'any' }, { src: icon, sizes: '192x192', type, purpose: 'any' }] : [
@@ -227,7 +227,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || '0.0.0.0';
   const server = createServer(db);
-  server.listen(port, host, () => console.log(`SecureOps running at http://localhost:${port}`));
+  server.listen(port, host, () => console.log(`Covenant Systems running at http://localhost:${port}`));
   // Stop cleanly (docker stop, systemd, Ctrl-C): finish requests, write the database out.
   let stopping = false;
   const stop = sig => {

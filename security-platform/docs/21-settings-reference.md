@@ -20,7 +20,7 @@ Fields marked 🔒 are secrets: stored encrypted, never shown again (*Saved — 
 | Proposals valid for (days) | 30 | Default expiry of new proposals. |
 | Default terms & conditions | starter text | Printed on proposals/agreements. **Have your attorney review.** |
 | **Logo** | — | **Upload logo** / Remove. Used on documents, portal, sign-in page. Uploading one also makes a company icon if there isn't one yet. |
-| **Company icon** | SecureOps shield | The square version of your brand: browser tab, phone home-screen icon (*Add to Home Screen* / *Install*), the menu, the customer portal and the SecureOps phone app. **Upload square icon** (a square image fills it), **Make from logo** (your logo centered on white), **Use initials** (e.g. "DS" in your logo's main color), or Remove. |
+| **Company icon** | Covenant Systems shield | The square version of your brand: browser tab, phone home-screen icon (*Add to Home Screen* / *Install*), the menu, the customer portal and the Covenant Systems phone app. **Upload square icon** (a square image fills it), **Make from logo** (your logo centered on white), **Use initials** (e.g. "DS" in your logo's main color), or Remove. |
 
 The **company name** also names the browser tab, the installed web app and the customer portal's home-screen icon (shortened to whole words that fit under an icon, about 13 characters).
 

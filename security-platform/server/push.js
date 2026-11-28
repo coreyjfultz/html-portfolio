@@ -47,7 +47,7 @@ function vapidHeader(db, endpoint) {
 /** Wake up the given users' devices. Failures are quiet; dead subscriptions are removed. */
 // `note` (optional) is what the phone should show; the service worker fetches it after the
 // (empty) push arrives. Without a note the push is treated as a chat message.
-// `appNote` is what the SecureOps phone app shows when there's no `note` (chat messages: the
+// `appNote` is what the Covenant Systems phone app shows when there's no `note` (chat messages: the
 // browser fetches those itself, the app needs the text up front).
 export function notifyPush(db, userIds, note, appNote) {
   if (!userIds?.length) return;

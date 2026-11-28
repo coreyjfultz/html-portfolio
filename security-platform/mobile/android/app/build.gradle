@@ -1,9 +1,9 @@
 apply plugin: 'com.android.application'
 
 // Release signing: put the upload key details in android/keystore.properties (never commit it):
-//   storeFile=/path/to/secureops-upload.jks
+//   storeFile=/path/to/covenant-upload.jks
 //   storePassword=...
-//   keyAlias=secureops
+//   keyAlias=covenant
 //   keyPassword=...
 // Or set SECUREOPS_KEYSTORE, SECUREOPS_KEYSTORE_PASSWORD, SECUREOPS_KEY_ALIAS, SECUREOPS_KEY_PASSWORD (used by GitHub Actions).
 def keystoreProps = new Properties()
@@ -12,10 +12,10 @@ if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it)
 def signingValue = { String prop, String env -> keystoreProps.getProperty(prop) ?: System.getenv(env) }
 
 android {
-    namespace = "app.secureops.mobile"
+    namespace = "com.covenantsys.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.secureops.mobile"
+        applicationId "com.covenantsys.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Bump both for every release: versionCode by 1, versionName as people see it.

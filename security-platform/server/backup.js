@@ -134,7 +134,7 @@ export function readHeader(file) {
     const n = fs.readSync(fd, buf, 0, buf.length, 0);
     const text = buf.subarray(0, n).toString('utf8');
     const first = text.indexOf('\n'), second = text.indexOf('\n', first + 1);
-    if (text.slice(0, first) !== MAGIC || second < 0) throw new Error('Not a SecureOps backup file');
+    if (text.slice(0, first) !== MAGIC || second < 0) throw new Error('Not a Covenant Systems backup file');
     return { header: JSON.parse(text.slice(first + 1, second)), headLen: Buffer.byteLength(text.slice(0, second + 1)) };
   } finally { fs.closeSync(fd); }
 }
@@ -331,7 +331,7 @@ export async function testOffsite(db) {
   if (!cfg.ready) throw new Error('Fill in the storage address, bucket and keys first');
   const c = client(cfg);
   const key = remoteKey(cfg, '.connection-test');
-  const body = `SecureOps off-site test ${new Date().toISOString()}`;
+  const body = `Covenant Systems off-site test ${new Date().toISOString()}`;
   await c.putObject(key, body, { contentType: 'text/plain' });
   const back = await c.getText(key).catch(e => { throw new Error(`Uploaded, but couldn’t read it back (${e.message}). The key needs read access so backups can be restored and tested.`); });
   if (back !== body) throw new Error('Uploaded, but the file read back didn’t match');

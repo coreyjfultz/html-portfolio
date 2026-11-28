@@ -82,9 +82,9 @@ With Stripe connected ([20](20-integrations.md#stripe-card-and-bank-payments)), 
 | **Copy link** | Copy the same link to send by text or paste anywhere. |
 | **Charge a saved payment method** | If the customer saved a card or bank account (in the portal, or by ticking *save* when paying), **Charge $… now** charges it on the spot, e.g. after a phone call. |
 
-When the customer pays, Stripe tells SecureOps (webhook) and the payment is recorded on the invoice with the method and Stripe reference. ACH payments take a few days to clear; they're recorded when Stripe confirms them.
+When the customer pays, Stripe tells Covenant Systems (webhook) and the payment is recorded on the invoice with the method and Stripe reference. ACH payments take a few days to clear; they're recorded when Stripe confirms them.
 
-Card and bank numbers are **never stored in SecureOps**; they stay with Stripe. Stripe's fees are about 2.9% + 30¢ per card payment and 0.8% (capped at $5) for ACH; check Stripe's current pricing.
+Card and bank numbers are **never stored in Covenant Systems**; they stay with Stripe. Stripe's fees are about 2.9% + 30¢ per card payment and 0.8% (capped at $5) for ACH; check Stripe's current pricing.
 
 Customers can also pay from the **customer portal**, and save or change their payment method there ([12](12-customers-and-sales.md#the-customer-portal)).
 
@@ -118,7 +118,7 @@ The dashboard shows the headline numbers (MRR, billed and collected this month, 
 
 ### QuickBooks Online (automatic sync)
 
-After a one-time connection ([20](20-integrations.md#quickbooks-online)), SecureOps keeps QuickBooks Online up to date by itself:
+After a one-time connection ([20](20-integrations.md#quickbooks-online)), Covenant Systems keeps QuickBooks Online up to date by itself:
 
 - **Customers** are created/updated in QuickBooks.
 - **Invoices** are created, and later **edits and voids** are sent too.

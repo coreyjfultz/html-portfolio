@@ -18,7 +18,7 @@ Start with the section that matches the problem. Many answers point to the detai
 
 | Problem | What to do |
 |---|---|
-| No notifications on iPhone | iOS 16.4+ and the app must be opened **from the Home Screen icon**; then Team chat → **Turn on**. Check iPhone Settings → Notifications → SecureOps, and Focus modes ([02](02-install-devices.md#iphone-and-ipad)). |
+| No notifications on iPhone | iOS 16.4+ and the app must be opened **from the Home Screen icon**; then Team chat → **Turn on**. Check iPhone Settings → Notifications → Covenant Systems, and Focus modes ([02](02-install-devices.md#iphone-and-ipad)). |
 | No notifications on Android | App info → Notifications on; battery → **Unrestricted** ([02](02-install-devices.md#android-phones-and-tablets)). |
 | Clock-in says "no location" | Allow location for the app/browser ([02](02-install-devices.md)); turn on the phone's location services; step outside if GPS is weak. |
 | Camera doesn't open for photos | Allow camera permission; if a photo is huge or fails, try again on Wi-Fi. |

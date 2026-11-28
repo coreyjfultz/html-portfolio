@@ -1,6 +1,6 @@
 # Technician handbook
 
-Everything a field technician needs to know to use SecureOps every day: the time clock, the truck, jobs from start to finish, inventory, inspections, on-call, time off, tasks, chat and calls. Keep the app installed on your phone ([how to install](02-install-devices.md)).
+Everything a field technician needs to know to use Covenant Systems every day: the time clock, the truck, jobs from start to finish, inventory, inspections, on-call, time off, tasks, chat and calls. Keep the app installed on your phone ([how to install](02-install-devices.md)).
 
 > **The golden rules**
 > 1. Clock in when you start working and out when you stop. Your location is recorded only at that moment.

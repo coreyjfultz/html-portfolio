@@ -1,4 +1,4 @@
-# SecureOps — production image. Build: docker compose build   Run: docker compose up -d
+# Covenant Systems — production image. Build: docker compose build   Run: docker compose up -d
 FROM node:22.14.0-bookworm-slim
 
 ENV NODE_ENV=production \

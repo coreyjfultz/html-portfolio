@@ -1,4 +1,4 @@
-# SecureOps — all-in-one platform for a security & fire protection company
+# Covenant Systems — all-in-one platform for a security & fire protection company
 
 One system for the office and the field. It runs as a **website** and installs on phones, tablets and computers as an **app** (a Progressive Web App), so it's one codebase with no app-store fees.
 

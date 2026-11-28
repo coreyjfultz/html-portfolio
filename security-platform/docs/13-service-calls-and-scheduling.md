@@ -38,7 +38,7 @@ When a job is saved with a technician and a time:
 
 ## Scheduling checks
 
-When you book or move a job, SecureOps checks the technician's time. If there's a problem it explains it; **owners and administrators** can click **Book anyway**, everyone else picks another time or tech.
+When you book or move a job, Covenant Systems checks the technician's time. If there's a problem it explains it; **owners and administrators** can click **Book anyway**, everyone else picks another time or tech.
 
 | Check | Stops booking when… |
 |---|---|
@@ -75,7 +75,7 @@ Two ways jobs reach everyone's normal calendar:
 
    Copy the link and add it in Outlook (*Add calendar → Subscribe from web*), Google Calendar (*Other calendars → + → From URL*) or iPhone (*Settings → Calendar → Accounts → Add Account → Other → Add Subscribed Calendar*). Outside calendars refresh feeds on their own schedule (Google can take several hours; Outlook ~1–3 hours).
 
-Feeds are **read-only**: change jobs in SecureOps and the changes flow out. Each feed link contains a private key; if one leaks, make a new link on the Calendars settings page.
+Feeds are **read-only**: change jobs in Covenant Systems and the changes flow out. Each feed link contains a private key; if one leaks, make a new link on the Calendars settings page.
 
 ---
 

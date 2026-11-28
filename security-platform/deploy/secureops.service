@@ -1,7 +1,7 @@
-# Without Docker: run SecureOps as a systemd service behind Caddy or nginx.
+# Without Docker: run Covenant Systems as a systemd service behind Caddy or nginx.
 #   sudo cp deploy/secureops.service /etc/systemd/system/ && sudo systemctl enable --now secureops
 [Unit]
-Description=SecureOps
+Description=Covenant Systems
 After=network.target
 
 [Service]

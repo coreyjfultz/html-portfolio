@@ -1,4 +1,4 @@
-package app.secureops.mobile;
+package com.covenantsys.app;
 
 import android.app.Activity;
 import android.content.Context;
@@ -18,7 +18,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * Remembers which company's SecureOps server the app opens, and switches between them.
+ * Remembers which company's Covenant Systems server the app opens, and switches between them.
  * The address is the only thing stored; everything else lives on the company's server.
  */
 @CapacitorPlugin(name = "Company")
@@ -88,12 +88,12 @@ public class CompanyPlugin extends Plugin {
 
     /**
      * Puts a shortcut on the home screen with the company's own name and icon (Android asks the
-     * person to confirm). It opens this app, same as the SecureOps icon.
+     * person to confirm). It opens this app, same as the Covenant Systems icon.
      */
     @PluginMethod
     public void addShortcut(PluginCall call) {
         Context ctx = getContext();
-        String name = call.getString("name", "SecureOps");
+        String name = call.getString("name", "Covenant Systems");
         String icon = call.getString("icon", "");
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(ctx)) {
             call.reject("This phone's home screen doesn't support adding shortcuts.");

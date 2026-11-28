@@ -1,8 +1,8 @@
 # 01 — Installing the server
 
-This guide puts SecureOps on a server on the internet with a secure web address (HTTPS), ready for the company to use. It assumes no prior server experience; every command is given. Allow **about an hour**, plus time for the web address (DNS) to start working.
+This guide puts Covenant Systems on a server on the internet with a secure web address (HTTPS), ready for the company to use. It assumes no prior server experience; every command is given. Allow **about an hour**, plus time for the web address (DNS) to start working.
 
-If you only want to **try SecureOps on your own computer** first, skip to [Trying it on a Windows or Mac computer](#trying-it-on-a-windows-or-mac-computer).
+If you only want to **try Covenant Systems on your own computer** first, skip to [Trying it on a Windows or Mac computer](#trying-it-on-a-windows-or-mac-computer).
 
 ---
 
@@ -18,7 +18,7 @@ If you only want to **try SecureOps on your own computer** first, skip to [Tryin
 | A computer with a **terminal** | Windows: *PowerShell* or *Windows Terminal* (built in). Mac: *Terminal* (built in). | — |
 | Access to the **code** | The Git repository (GitHub). If it's private, a GitHub account that can read it. | — |
 
-> ⚠️ **Shared "website hosting" plans (the kind used for WordPress sites) will not work.** SecureOps needs a server that runs all the time and keeps its database on disk. Buy a **VPS** plan.
+> ⚠️ **Shared "website hosting" plans (the kind used for WordPress sites) will not work.** Covenant Systems needs a server that runs all the time and keeps its database on disk. Buy a **VPS** plan.
 
 ---
 
@@ -174,7 +174,7 @@ Leave the rest as is. Almost everything else (email, Twilio, Stripe, backups…)
 
 ---
 
-## Step 8 — Start SecureOps
+## Step 8 — Start Covenant Systems
 
 ```bash
 docker compose up -d --build
@@ -200,7 +200,7 @@ docker compose logs -f
 
 Open `https://app.yourcompany.com` in a browser.
 
-The first person to open a brand-new SecureOps **creates the owner account**, so do this right away, before anyone else could. Enter:
+The first person to open a brand-new Covenant Systems **creates the owner account**, so do this right away, before anyone else could. Enter:
 
 - your name,
 - the **company name**,
@@ -223,7 +223,7 @@ After you (or anyone) save the first customer password or alarm code, run:
 docker compose exec app cat /data/secret.key
 ```
 
-Copy the line it prints into the password manager, labelled *SecureOps encryption key*. Once backups have a backup password ([19](19-backups-and-security.md)), every backup also carries this key, encrypted; keep your own copy anyway.
+Copy the line it prints into the password manager, labelled *Covenant Systems encryption key*. Once backups have a backup password ([19](19-backups-and-security.md)), every backup also carries this key, encrypted; keep your own copy anyway.
 
 ---
 
@@ -304,7 +304,7 @@ For an IT person who prefers a plain service:
 
 ## Trying it on a Windows or Mac computer
 
-To explore SecureOps with demo data, without a server:
+To explore Covenant Systems with demo data, without a server:
 
 1. Install **Node.js 22 LTS** (version 22.13 or newer) from nodejs.org.
 2. Download the code (GitHub → **Code → Download ZIP**, then unzip) or `git clone` it.

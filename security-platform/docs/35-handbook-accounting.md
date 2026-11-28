@@ -86,7 +86,7 @@ The dashboard shows **Run monthly billing** until this month's invoices exist.
 - **Send a "Pay now" link** or **Copy link** (text it).
 - **Charge a saved payment method** for customers who saved a card/bank (portal or when paying).
 - Payments are recorded automatically when Stripe confirms them; **ACH takes a few days**.
-- Card and bank numbers stay with Stripe, never in SecureOps.
+- Card and bank numbers stay with Stripe, never in Covenant Systems.
 - Fees (check Stripe's current pricing): about 2.9% + 30¢ per card, 0.8% capped at $5 per ACH. They show in your Stripe payouts, not on the invoice.
 
 **Deposits:** the deposit invoice created at signing is a normal invoice; record or collect it like any other.

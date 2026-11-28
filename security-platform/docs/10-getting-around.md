@@ -1,6 +1,6 @@
 # 10 — Getting around
 
-This guide explains the parts of SecureOps everyone uses: signing in, the menu, the dashboard, **My Day**, search, notifications and your own account.
+This guide explains the parts of Covenant Systems everyone uses: signing in, the menu, the dashboard, **My Day**, search, notifications and your own account.
 
 ---
 
@@ -100,7 +100,7 @@ Alarm codes, camera passwords, panel codes and passcodes show as `••••�
 
 ## Notifications
 
-SecureOps can notify you on your phone or computer when the app is closed:
+Covenant Systems can notify you on your phone or computer when the app is closed:
 
 | Notification | When |
 |---|---|

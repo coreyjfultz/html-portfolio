@@ -132,7 +132,7 @@ Edit the user: title, supervisor, role (within your limits), reset password (sig
 
 *Settings → HR & time off → Turn on "My pay & benefits"* (an owner or administrator decides). Then on **My pay & benefits**:
 
-- **Payroll provider link:** choose the provider (QuickBooks Workforce, Gusto, ADP, Paychex, other), the employee sign-in link, who to contact with payroll questions, and a note (pay schedule…). Pay stubs, W-2s, bank and W-4 changes are made **in the payroll provider's site**; SecureOps never stores bank details.
+- **Payroll provider link:** choose the provider (QuickBooks Workforce, Gusto, ADP, Paychex, other), the employee sign-in link, who to contact with payroll questions, and a note (pay schedule…). Pay stubs, W-2s, bank and W-4 changes are made **in the payroll provider's site**; Covenant Systems never stores bank details.
 - **Benefit plans:** **+ Plan** for each: name, type (health, dental, vision, life, disability, retirement, HSA/FSA…), provider, group #, summary, member phone, website, enrollment rules. Everyone can read these.
 - **Posting documents:** **+ Post documents** → employee, type (pay stub, W-2, benefits, tax form, other), pay date / period, files (PDF/JPG/PNG). The employee sees them as **New**; you see whether they've been **opened**. Only the employee, the owner, accounting and HR can open someone's documents, and viewing someone else's document is logged.
 

@@ -103,7 +103,7 @@ export function registerCallRoutes(r) {
     const id = Number(db.prepare('INSERT INTO app_calls (caller_id, callee_id, channel_id) VALUES (?,?,?)').run(user.id, to.id, channel).lastInsertRowid);
     const c = getCall(db, id);
     tell(c, 'ring');
-    notifyPush(db, [to.id], { title: `📞 ${user.name} is calling`, body: 'Tap to answer in SecureOps', url: `/#/chat/${channel}?call=${id}`, tag: `call-${id}` });
+    notifyPush(db, [to.id], { title: `📞 ${user.name} is calling`, body: 'Tap to answer in Covenant Systems', url: `/#/chat/${channel}?call=${id}`, tag: `call-${id}` });
     const tm = setTimeout(() => { const cur = getCall(db, id); if (cur?.status === 'ringing') finish(db, cur, 'missed', 'no answer'); }, RING_SECONDS * 1000);
     tm.unref?.();
     timers.set(id, tm);

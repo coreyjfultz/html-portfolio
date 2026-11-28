@@ -30,7 +30,7 @@ const json = async (...a) => (await call(...a)).json();
 // A 2 x 2 PNG.
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNgYGD4z8DAwMDAwMDAAAANBAEBtbUiYAAAAABJRU5ErkJggg==';
 
-test('before any branding: SecureOps name and shield', async () => {
+test('before any branding: Covenant Systems name and shield', async () => {
   await call('POST', '/api/auth/setup', { name: 'Olivia Owner', email: 'owner@example.com', password: 'password123', company_name: 'Acme Alarm & Fire' });
   const icon = await call('GET', '/api/public/icon');
   assert.equal(icon.status, 302);

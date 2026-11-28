@@ -133,7 +133,7 @@ async function syncCustomer(db, id) {
     ...(c.email ? { PrimaryEmailAddr: { Address: c.email } } : {}),
     ...(c.phone ? { PrimaryPhone: { FreeFormNumber: c.phone } } : {}),
     ...(c.billing_address ? { BillAddr: { Line1: c.billing_address, City: c.city || undefined, CountrySubDivisionCode: c.state || undefined, PostalCode: c.zip || undefined } } : {}),
-    Notes: `SecureOps customer #${c.id}${c.account_number ? `, monitoring acct ${c.account_number}` : ''}`,
+    Notes: `Covenant Systems customer #${c.id}${c.account_number ? `, monitoring acct ${c.account_number}` : ''}`,
   };
   const r = await qbo(db, 'POST', '/customer', body);
   mapSet(db, 'customer', id, r.Customer.Id, r.Customer.SyncToken);
@@ -161,7 +161,7 @@ async function syncInvoice(db, id) {
   }));
   // Our tax is already calculated; post it as its own line so totals match exactly.
   if (inv.tax > 0) Line.push({ DetailType: 'SalesItemLineDetail', Amount: inv.tax, Description: `Sales tax (${inv.tax_rate}%)`, SalesItemLineDetail: { ItemRef: { value: cfg.taxItemId || cfg.itemId }, Qty: 1, UnitPrice: inv.tax } });
-  const body = { CustomerRef: { value: customerRef }, DocNumber: String(inv.number), TxnDate: inv.issue_date, DueDate: inv.due_date || undefined, Line, PrivateNote: `SecureOps invoice #${inv.number}${inv.notes ? ` — ${inv.notes.slice(0, 900)}` : ''}` };
+  const body = { CustomerRef: { value: customerRef }, DocNumber: String(inv.number), TxnDate: inv.issue_date, DueDate: inv.due_date || undefined, Line, PrivateNote: `Covenant Systems invoice #${inv.number}${inv.notes ? ` — ${inv.notes.slice(0, 900)}` : ''}` };
   let r;
   if (m?.qbo_id) {
     const cur = (await qbo(db, 'GET', `/invoice/${m.qbo_id}`)).Invoice;
@@ -178,7 +178,7 @@ async function syncPayment(db, id) {
   const customerRef = await syncCustomer(db, p.customer_id);
   const r = await qbo(db, 'POST', '/payment', {
     CustomerRef: { value: customerRef }, TotalAmt: p.amount, TxnDate: p.date,
-    PaymentRefNum: (p.reference || '').slice(0, 21) || undefined, PrivateNote: `${p.method} payment from SecureOps`,
+    PaymentRefNum: (p.reference || '').slice(0, 21) || undefined, PrivateNote: `${p.method} payment from Covenant Systems`,
     Line: [{ Amount: p.amount, LinkedTxn: [{ TxnId: invRef, TxnType: 'Invoice' }] }],
   });
   mapSet(db, 'payment', id, r.Payment.Id, r.Payment.SyncToken);

@@ -1,4 +1,4 @@
-# SecureOps + Caddy (automatic HTTPS certificates from Let's Encrypt).
+# Covenant Systems + Caddy (automatic HTTPS certificates from Let's Encrypt).
 # 1. Point your domain's DNS (an A record) at this server.
 # 2. cp .env.example .env  and fill it in.
 # 3. docker compose up -d --build

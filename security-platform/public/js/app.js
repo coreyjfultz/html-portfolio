@@ -143,11 +143,11 @@ async function boot() {
   }
 }
 
-// The company's own logo / icon and name; the SecureOps shield until they upload theirs.
+// The company's own logo / icon and name; the Covenant Systems shield until they upload theirs.
 function brand(name, { useLogo = false } = {}) {
   if (useLogo && state.logo) return html`<img class="login-logo" src="/api/public/logo?v=${state.logo}" alt="${name || ''}">`;
   const mark = state.icon ? html`<img class="brand-icon" src="/api/public/icon?v=${state.icon}" alt="">` : html`<img src="/icons/icon.svg" alt="">`;
-  return html`<div class="brand">${mark}<span>${name || 'SecureOps'}</span></div>`;
+  return html`<div class="brand">${mark}<span>${name || 'Covenant Systems'}</span></div>`;
 }
 
 function renderLogin() {
@@ -174,7 +174,7 @@ function renderLogin() {
 
 function renderSetup() {
   mount(root, html`<div class="login-wrap"><div class="login-card">
-    ${brand('Welcome to SecureOps')}
+    ${brand('Welcome to Covenant Systems')}
     <p class="muted" style="margin-top:0">Create the owner/admin account to get started.</p>
     <form data-setup>
       <div class="err-box hidden" data-err></div>

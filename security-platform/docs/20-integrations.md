@@ -1,6 +1,6 @@
 # 20 — Connecting outside services
 
-Every outside service is **optional**: SecureOps runs without any of them. Each one switches on features. Create every account with a **company email**, pay with the **company card**, and turn on **two-factor sign-in**. Keys and passwords you paste into SecureOps are stored encrypted and never shown again (fields say *Saved — leave blank to keep*).
+Every outside service is **optional**: Covenant Systems runs without any of them. Each one switches on features. Create every account with a **company email**, pay with the **company card**, and turn on **two-factor sign-in**. Keys and passwords you paste into Covenant Systems are stored encrypted and never shown again (fields say *Saved — leave blank to keep*).
 
 | Service | Turns on | Guide |
 |---|---|---|
@@ -20,7 +20,7 @@ Every outside service is **optional**: SecureOps runs without any of them. Each 
 
 ## Email (SMTP)
 
-*Settings → Texts & email → Email (SMTP).* SecureOps sends mail through a normal company mailbox, e.g. `office@yourcompany.com` (a shared or dedicated mailbox is best).
+*Settings → Texts & email → Email (SMTP).* Covenant Systems sends mail through a normal company mailbox, e.g. `office@yourcompany.com` (a shared or dedicated mailbox is best).
 
 | Field | Microsoft 365 / Outlook.com | Google Workspace / Gmail | Other (your host's mail) |
 |---|---|---|---|
@@ -46,13 +46,13 @@ To improve delivery (avoid spam folders), ask whoever manages the domain to make
 2. Start in **Test mode** (toggle in the Stripe dashboard).
 3. **Developers → API keys:** copy the **Secret key** (`sk_test_…` in test mode, `sk_live_…` later).
 4. **Developers → Webhooks → Add endpoint:**
-   - **Endpoint URL:** the address shown in SecureOps (*Settings → Payments*), e.g. `https://app.yourcompany.com/api/stripe/webhook`;
+   - **Endpoint URL:** the address shown in Covenant Systems (*Settings → Payments*), e.g. `https://app.yourcompany.com/api/stripe/webhook`;
    - **Events:** `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.succeeded`, `payment_intent.payment_failed`.
 
    Save, then reveal and copy the **Signing secret** (`whsec_…`).
-5. In SecureOps, *Settings → Payments → Stripe connection*: paste the **Secret key** and **Webhook signing secret**; choose whether to **offer bank (ACH) payments as well as cards**; **Save**.
+5. In Covenant Systems, *Settings → Payments → Stripe connection*: paste the **Secret key** and **Webhook signing secret**; choose whether to **offer bank (ACH) payments as well as cards**; **Save**.
 6. **Test:** make a small invoice → **Get paid online → Copy link** → pay with test card `4242 4242 4242 4242` (any future date, any CVC, any ZIP). The payment should appear on the invoice within seconds.
-7. **Go live:** switch Stripe to live mode, create the **live** webhook (same URL and events) and paste the **live** secret key and **live** signing secret into SecureOps.
+7. **Go live:** switch Stripe to live mode, create the **live** webhook (same URL and events) and paste the **live** secret key and **live** signing secret into Covenant Systems.
 
 For ACH, also turn on **US bank account / ACH Direct Debit** under Stripe *Settings → Payment methods*. Stripe's fees are deducted from payouts (about 2.9% + 30¢ per card payment; 0.8% capped at $5 for ACH; check current pricing).
 
@@ -63,8 +63,8 @@ For ACH, also turn on **US bank account / ACH Direct Debit** under Stripe *Setti
 **Menu → Accounting → QuickBooks Online.** One-time setup (allow 20 minutes). The screen repeats these steps with your exact *Redirect URI*:
 
 1. Sign in at **developer.intuit.com** with the company's QuickBooks login → **Dashboard → Create an app** → *QuickBooks Online and Payments* → scope **Accounting**.
-2. In the app's **Keys & credentials** (or *Keys & OAuth*), add the **Redirect URI** shown in SecureOps (`https://app.yourcompany.com/api/qbo/callback`).
-3. Copy the **Client ID** and **Client Secret** into SecureOps.
+2. In the app's **Keys & credentials** (or *Keys & OAuth*), add the **Redirect URI** shown in Covenant Systems (`https://app.yourcompany.com/api/qbo/callback`).
+3. Copy the **Client ID** and **Client Secret** into Covenant Systems.
 4. **Environment:** start with **Sandbox (testing)** using the development keys and Intuit's sandbox company. Click **Connect to QuickBooks**, approve, then try **Sync now** with a test invoice.
 5. For real use: in Intuit's portal complete the production questionnaire to get **production keys**, add the same redirect URI under *Production*, paste the production keys, set **Environment: Production**, **Connect to QuickBooks** again and choose the real company.
 6. Pick the QuickBooks **item for invoice lines** and the **sales tax item** (your accountant can advise).
@@ -89,9 +89,9 @@ Nothing to sign up for:
 
 **Samsara:**
 
-1. In Samsara: **Settings → Organization → API Tokens → Add an API token**, name it "SecureOps", scope **Read** for *Vehicles* (and *Vehicle locations*).
+1. In Samsara: **Settings → Organization → API Tokens → Add an API token**, name it "Covenant Systems", scope **Read** for *Vehicles* (and *Vehicle locations*).
 2. Paste it as **Samsara API token**; save.
-3. On each SecureOps vehicle, set **GPS tracker / vehicle ID** to the vehicle's name or ID in Samsara. Optionally paste the vehicle's Samsara page as **Tracking page link** and the dash-cam view as **Dash cam link**.
+3. On each Covenant Systems vehicle, set **GPS tracker / vehicle ID** to the vehicle's name or ID in Samsara. Optionally paste the vehicle's Samsara page as **Tracking page link** and the dash-cam view as **Dash cam link**.
 
 **Any other provider** (Verizon Connect, Motive/KeepTruckin, GPS Insight, Linxup, Bouncie…):
 
@@ -120,7 +120,7 @@ Then set each vehicle's tracker ID to match.
 Used for two optional features: **reading supplier invoices** (PDFs, photos, email text) and the **help assistant**.
 
 1. Create an account at **console.anthropic.com** (company email), add a payment method, and set a **monthly spend limit** (*Settings → Limits*).
-2. **API keys → Create key**, name it "SecureOps server". Copy it (shown once).
+2. **API keys → Create key**, name it "Covenant Systems server". Copy it (shown once).
 3. On the server, put it in `.env`: `ANTHROPIC_API_KEY=sk-ant-…`, then `docker compose up -d`.
 4. *Settings → Receiving* shows **On** for automatic reading. For the assistant, also tick *Settings → Help assistant → Turn on*.
 
@@ -137,7 +137,7 @@ Used for two optional features: **reading supplier invoices** (PDFs, photos, ema
 **Postmark Inbound** (simplest; free tier fits typical volume):
 
 1. Create a Postmark account → a **Server** → **Inbound** stream.
-2. Set the inbound stream's **Webhook URL** to SecureOps' private address.
+2. Set the inbound stream's **Webhook URL** to Covenant Systems' private address.
 3. Postmark gives you an inbound email address (`…@inbound.postmarkapp.com`).
 4. In Outlook / Microsoft 365 or Gmail, add a **rule**: emails **from your distributors** (or sent to `invoices@yourcompany.com`) → **forward** to the Postmark address.
 

@@ -31,7 +31,7 @@ async function deliver(db, id, a) {
   const extra = a.alsoUserIds?.length
     ? db.prepare(`SELECT name, email, role FROM users WHERE active = 1 AND id IN (${a.alsoUserIds.map(() => '?').join(',')})`).all(...a.alsoUserIds) : [];
   const emails = [...new Set([...people, ...extra].filter(p => p.role === 'owner' || a.emailAll || extra.includes(p)).map(p => p.email).filter(Boolean))];
-  if (s.alert_email === '1') for (const to of emails) await sendEmail(db, { to, subject: `[${s.company_name || 'SecureOps'}] ${a.title}`, text, related });
+  if (s.alert_email === '1') for (const to of emails) await sendEmail(db, { to, subject: `[${s.company_name || 'Covenant Systems'}] ${a.title}`, text, related });
   if (s.alert_sms === '1' && s.alert_phone && a.severity !== 'info') await sendSms(db, { to: s.alert_phone, body: `${a.title}${a.body ? ` — ${a.body}` : ''}`.slice(0, 300), related });
 }
 

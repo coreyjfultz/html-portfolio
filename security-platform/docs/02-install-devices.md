@@ -1,6 +1,6 @@
 # 02 — Installing on phones and computers
 
-SecureOps is used through the web browser at your company's address (for example `https://app.yourcompany.com`). On every kind of device it can also be **installed as an app**: it gets its own icon, opens full-screen without browser bars, and can show notifications. There is nothing to download from an app store, and updates arrive automatically.
+Covenant Systems is used through the web browser at your company's address (for example `https://app.yourcompany.com`). On every kind of device it can also be **installed as an app**: it gets its own icon, opens full-screen without browser bars, and can show notifications. There is nothing to download from an app store, and updates arrive automatically.
 
 > Everyone needs **their own login** (email + password). The owner or an administrator creates it under **Settings → Users & logins** ([11](11-roles-and-permissions.md)). Don't share logins: the activity log, time clock and chat all depend on knowing who did what.
 
@@ -29,8 +29,8 @@ You can always change these later in the phone's settings (see each section belo
 2. Sign in.
 3. Tap the **Share** button (the square with an arrow pointing up; at the bottom of the screen on iPhone, top on iPad).
 4. Scroll and tap **Add to Home Screen**.
-5. Keep the name "SecureOps" (or rename it) and tap **Add**.
-6. **Close Safari and open SecureOps from the new Home Screen icon.** From now on always use the icon. On iPhone, notifications only work in the installed app, not in a Safari tab.
+5. Keep the name "Covenant Systems" (or rename it) and tap **Add**.
+6. **Close Safari and open Covenant Systems from the new Home Screen icon.** From now on always use the icon. On iPhone, notifications only work in the installed app, not in a Safari tab.
 7. Sign in again inside the app if asked (the installed app keeps its own login).
 
 ### Turn on notifications
@@ -39,7 +39,7 @@ You can always change these later in the phone's settings (see each section belo
 2. Tap **Turn on** in the "Get a notification on this device" box.
 3. Tap **Allow** when iOS asks.
 
-To check later: iPhone **Settings → Notifications → SecureOps**: *Allow Notifications* on, and choose banners/sounds. Focus modes (Do Not Disturb, Work…) can silence it; add SecureOps to the Focus's allowed apps if techs need calls and messages while on a Focus.
+To check later: iPhone **Settings → Notifications → Covenant Systems**: *Allow Notifications* on, and choose banners/sounds. Focus modes (Do Not Disturb, Work…) can silence it; add Covenant Systems to the Focus's allowed apps if techs need calls and messages while on a Focus.
 
 ### Location (time clock)
 
@@ -68,13 +68,13 @@ The first time you take a job photo or make an in-app call, iOS asks; tap **Allo
 1. Open **Chrome** and go to your company's address.
 2. Sign in.
 3. Tap **⋮** (top right) → **Install app** (on some phones: **Add to Home screen → Install**). Chrome may also show an "Install" banner at the bottom; tapping it does the same.
-4. Confirm **Install**. The SecureOps icon appears on the home screen and in the app drawer.
+4. Confirm **Install**. The Covenant Systems icon appears on the home screen and in the app drawer.
 5. Open it from the icon from now on.
 
 ### Turn on notifications
 
 1. In the app, open **Team chat** → tap **Turn on** → **Allow**.
-2. To check later: long-press the SecureOps icon → **App info** → **Notifications** → on. Battery-saver modes on some phones (Samsung, Xiaomi, OnePlus) can delay notifications; set SecureOps (or Chrome) to **Unrestricted** battery use: App info → Battery → *Unrestricted*.
+2. To check later: long-press the Covenant Systems icon → **App info** → **Notifications** → on. Battery-saver modes on some phones (Samsung, Xiaomi, OnePlus) can delay notifications; set Covenant Systems (or Chrome) to **Unrestricted** battery use: App info → Battery → *Unrestricted*.
 
 ### Location, camera, microphone
 
@@ -97,18 +97,18 @@ Android asks the first time each is needed; tap **Allow** / **While using the ap
 2. In the address bar, click the **App available** icon (a small square with a plus) → **Install**.
    - Or: **⋯** menu → **Apps → Install this site as an app**.
 3. Edge asks whether to **Pin to taskbar**, **Pin to Start**, **Create desktop shortcut** and **Auto-start on device login**. Pick what's useful: office staff usually want the taskbar and auto-start.
-4. SecureOps opens in its own window. Use the new icon from now on.
+4. Covenant Systems opens in its own window. Use the new icon from now on.
 
 ### Install with Google Chrome
 
 1. Open Chrome, go to the address, sign in.
 2. Click the **install icon** at the right end of the address bar (a monitor with a down arrow) → **Install**.
-   - Or: **⋮ → Cast, save and share → Install page as app…** (older Chrome: **⋮ → Install SecureOps…**).
+   - Or: **⋮ → Cast, save and share → Install page as app…** (older Chrome: **⋮ → Install Covenant Systems…**).
 3. Right-click the icon on the taskbar → **Pin to taskbar** if you want it there permanently.
 
 ### Notifications on Windows
 
-In the app: **Team chat → Turn on → Allow**. Then check **Windows Settings → System → Notifications**: notifications on, and Edge / Chrome / SecureOps allowed. *Do not disturb* / *Focus* hides them.
+In the app: **Team chat → Turn on → Allow**. Then check **Windows Settings → System → Notifications**: notifications on, and Edge / Chrome / Covenant Systems allowed. *Do not disturb* / *Focus* hides them.
 
 ### Microphone for in-app calls
 
@@ -116,7 +116,7 @@ The first call asks for the microphone: click **Allow**. Choose the right headse
 
 ### Uninstall
 
-Edge: `edge://apps` → the app's **⋯ → Uninstall**. Chrome: `chrome://apps` → right-click → **Remove from Chrome**. Or Windows Settings → Apps → Installed apps → SecureOps → Uninstall.
+Edge: `edge://apps` → the app's **⋯ → Uninstall**. Chrome: `chrome://apps` → right-click → **Remove from Chrome**. Or Windows Settings → Apps → Installed apps → Covenant Systems → Uninstall.
 
 ---
 
@@ -124,8 +124,8 @@ Edge: `edge://apps` → the app's **⋯ → Uninstall**. Chrome: `chrome://apps`
 
 - **Chrome or Edge:** same as Windows (install icon in the address bar). The app appears in Launchpad / Applications; right-click its Dock icon → *Options → Keep in Dock*.
 - **Safari (macOS Sonoma 14 or newer):** open the address → **File → Add to Dock…** → *Add*.
-- Notifications: **System Settings → Notifications → SecureOps** (or the browser) → *Allow notifications*.
-- Microphone: **System Settings → Privacy & Security → Microphone** → allow the browser / SecureOps.
+- Notifications: **System Settings → Notifications → Covenant Systems** (or the browser) → *Allow notifications*.
+- Microphone: **System Settings → Privacy & Security → Microphone** → allow the browser / Covenant Systems.
 
 ---
 
@@ -138,16 +138,16 @@ Edge: `edge://apps` → the app's **⋯ → Uninstall**. Chrome: `chrome://apps`
 
 ---
 
-## The SecureOps app (Android and iPhone)
+## The Covenant Systems app (Android and iPhone)
 
-Besides installing from the browser, there's a **SecureOps app** you can install like any other app. It does the same things, plus notifications through the phone's own notification system.
+Besides installing from the browser, there's a **Covenant Systems app** you can install like any other app. It does the same things, plus notifications through the phone's own notification system.
 
 - **Android:** the company gives you a download link (an `.apk` file). Tap it → **Download** → open it → allow installing from this source (once) → **Install**. Android may show an "unknown app" warning the first time; that's expected for apps not from the Play Store.
 - **iPhone:** the company sends you an install link (Apple only allows this through the company's Apple developer account; see below).
 - **First launch:** type your **company address** (e.g. `app.yourcompany.com`; the office will tell you). The app shows your company's name; tap **Open**, then sign in as usual.
 - Allow **notifications**, **camera**, **location** and **microphone** when asked (same reasons as [above](#what-the-app-asks-permission-for-and-why)). Turn on notifications in **Team chat → Turn on**.
 - **Wrong company or a new job?** **Change company** is on the sign-in screen and under **My account → This phone**.
-- **Your company's look:** once connected, the app shows your company's name and icon (sign-in, menu, the "can't reach" screen). The app's own icon on the phone says *SecureOps* (it's the same app for every company). **Android:** **My account → This phone → Add [your company] to home screen** puts an icon with your company's name and logo on the home screen that opens the app.
+- **Your company's look:** once connected, the app shows your company's name and icon (sign-in, menu, the "can't reach" screen). The app's own icon on the phone says *Covenant Systems* (it's the same app for every company). **Android:** **My account → This phone → Add [your company] to home screen** puts an icon with your company's name and logo on the home screen that opens the app.
 
 How the app is built, signed and handed out (Android without the Play Store, iPhone options, notifications setup) is in [`mobile/README.md`](../mobile/README.md), for whoever publishes the app.
 
@@ -161,7 +161,7 @@ How the app is built, signed and handed out (Android without the Play Store, iPh
 - camera, location and microphone;
 - instant updates.
 
-The SecureOps phone app (above) is there for people who prefer a real app, and for companies whose phones only allow installed apps.
+The Covenant Systems phone app (above) is there for people who prefer a real app, and for companies whose phones only allow installed apps.
 
 Reasons you might want store versions later:
 

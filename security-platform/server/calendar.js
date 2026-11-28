@@ -44,7 +44,7 @@ export function callToEvent(call, { tz, baseUrl = '', withTech = false, organize
     call.customer_phone ? `Customer phone: ${call.customer_phone}` : '',
     call.site_id_label ? `Site: ${call.site_id_label}` : '',
     call.description ? `\n${call.description}` : '',
-    baseUrl ? `\nOpen in SecureOps: ${baseUrl}/#/calls/${call.id}` : '',
+    baseUrl ? `\nOpen in Covenant Systems: ${baseUrl}/#/calls/${call.id}` : '',
   ].filter(Boolean).join('\n');
   const lines = [
     'BEGIN:VEVENT',
@@ -67,7 +67,7 @@ export function callToEvent(call, { tz, baseUrl = '', withTech = false, organize
 
 export function buildCalendar(events, { name, method } = {}) {
   const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SecureOps//Field Service//EN', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Covenant Systems//Field Service//EN', 'CALSCALE:GREGORIAN',
     method ? `METHOD:${method}` : null,
     name ? `X-WR-CALNAME:${esc(name)}` : null,
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',

@@ -1,7 +1,7 @@
 import UIKit
 import Capacitor
 
-/// Remembers which company's SecureOps server the app opens (UserDefaults), and switches.
+/// Remembers which company's Covenant Systems server the app opens (UserDefaults), and switches.
 enum CompanyStore {
     static let urlKey = "company_url"
     static let lastKey = "last_company_url"

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>SecureOps</string>
+        <string>Covenant</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -65,13 +65,13 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>SecureOps uses the camera for job photos, site survey photos and in-app video.</string>
+	<string>Covenant Systems uses the camera for job photos, site survey photos and in-app video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>SecureOps lets you attach photos you've already taken to jobs and site surveys.</string>
+	<string>Covenant Systems lets you attach photos you've already taken to jobs and site surveys.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>SecureOps uses the microphone for in-app calls with your team.</string>
+	<string>Covenant Systems uses the microphone for in-app calls with your team.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>SecureOps records where you are only at the moment you clock in or out.</string>
+	<string>Covenant Systems records where you are only at the moment you clock in or out.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

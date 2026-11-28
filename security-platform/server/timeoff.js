@@ -155,7 +155,7 @@ export function registerTimeOffRoutes(r) {
       const what = `${fmt(start, end, allDay)} (${kind})`;
       const tellPerson = p => {
         notifyPush(db, [p.id], { title: `${forUser.name} asked for time off`, body: what, url: `/#/time-off?req=${id}`, tag: `timeoff-${id}` });
-        if (p.email && mailConfig(db).ok) queue(() => sendEmail(db, { to: p.email, subject: `Time off request: ${forUser.name}, ${fmt(start, end, allDay)}`, text: `${forUser.name} asked for time off: ${what}.${x.note ? `\n\n“${x.note}”` : ''}${sup && p.id !== sup.id ? `\n\nTheir supervisor, ${sup.name}, was asked too.` : ''}\n\nApprove or deny it in SecureOps → Time off.\n\n${s.company_name}`, related: { type: 'time_off', id } }));
+        if (p.email && mailConfig(db).ok) queue(() => sendEmail(db, { to: p.email, subject: `Time off request: ${forUser.name}, ${fmt(start, end, allDay)}`, text: `${forUser.name} asked for time off: ${what}.${x.note ? `\n\n“${x.note}”` : ''}${sup && p.id !== sup.id ? `\n\nTheir supervisor, ${sup.name}, was asked too.` : ''}\n\nApprove or deny it in Covenant Systems → Time off.\n\n${s.company_name}`, related: { type: 'time_off', id } }));
       };
       if (sup) tellPerson(sup);
       if (!sup || s.timeoff_notify_managers !== '0') {

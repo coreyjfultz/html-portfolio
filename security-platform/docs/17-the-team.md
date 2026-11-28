@@ -190,7 +190,7 @@ Free voice calls between team members over the internet, from phone or computer,
 **Menu → Training library.** How-to material for the field, searchable from a phone.
 
 - **Item types:** **Video** (YouTube and Vimeo play right inside the app), **Manual (PDF)**, **How-to article** (text, step by step), **Web link**.
-- **Categories:** alarm panels, cameras & NVRs, fire alarm, sprinkler & suppression, extinguishers, access control, networking, wiring & tools, safety, company policies, using SecureOps, other.
+- **Categories:** alarm panels, cameras & NVRs, fire alarm, sprinkler & suppression, extinguishers, access control, networking, wiring & tools, safety, company policies, using Covenant Systems, other.
 - **Search** by title, manufacturer, model, search words (tags) and article text; filter by category and type.
 - **Adding** (owners/admins): **+ Add** → title, type, category, manufacturer, model(s), video/web link, article text, search words. For a manual, save, open it and **Upload PDF** (up to 30 MB). **Replace file** / **Remove file** later.
 
@@ -225,4 +225,4 @@ Off until an owner turns it on: *Settings → HR & time off → Turn on "My pay 
 
 **For owners, accounting and HR** (*Pay & benefits admin*): **+ Plan** to add or edit benefit plans; **+ Post documents** to upload PDFs/photos for an employee (type, pay date). Only the employee, the owner, accounting and HR can open someone's documents; the office sees whether they've been opened, and viewing someone else's document is logged.
 
-> SecureOps doesn't run payroll or store bank details. Bank and tax changes are made in the payroll provider's own site, which is the safest place for them.
+> Covenant Systems doesn't run payroll or store bank details. Bank and tax changes are made in the payroll provider's own site, which is the safest place for them.

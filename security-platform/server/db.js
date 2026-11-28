@@ -456,7 +456,7 @@ function migrate(db) {
       PRIMARY KEY (user_id, year)
     );
     -- Devices that get push notifications
-    -- Phones with the SecureOps app (Android / iPhone): their Firebase messaging token.
+    -- Phones with the Covenant Systems app (Android / iPhone): their Firebase messaging token.
     CREATE TABLE IF NOT EXISTS push_devices (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

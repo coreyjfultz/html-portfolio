@@ -1,6 +1,6 @@
 // The Android / iPhone apps (security-platform/mobile).
 //
-// - /api/public/app-info lets the app's "company address" screen confirm it found a SecureOps
+// - /api/public/app-info lets the app's "company address" screen confirm it found a Covenant Systems
 //   server, and show the company's name and logo.
 // - Phones running the app register a Firebase Cloud Messaging (FCM) token; notifyPush() then
 //   sends app notifications through FCM, alongside the browser Web Push it already does.
@@ -86,11 +86,11 @@ export async function sendNative(db, userIds, note) {
 
 export function registerNativeRoutes(r) {
   // Public and readable from the app's own screen (a different origin), so it allows any origin.
-  // It only says "this is SecureOps" and the company's name; nothing private.
+  // It only says "this is Covenant Systems" and the company's name; nothing private.
   r('GET', '/api/public/app-info', null, ({ db, res }) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     const s = getSettings(db);
-    return { app: 'secureops', company: s.company_name || 'SecureOps', logo: !!s.logo_key, icon: !!s.icon_key, app_notifications: !!fcmAccount() };
+    return { app: 'secureops', company: s.company_name || 'Covenant Systems', logo: !!s.logo_key, icon: !!s.icon_key, app_notifications: !!fcmAccount() };
   });
   r('GET', '/api/push/device', G.all, () => ({ configured: !!fcmAccount() }));
   r('POST', '/api/push/device', G.all, ({ db, user, body }) => {

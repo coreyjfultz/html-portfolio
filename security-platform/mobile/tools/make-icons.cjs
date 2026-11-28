@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Draws the app icons and launch screens for Android and iPhone from the SecureOps shield.
+// Draws the app icons and launch screens for Android and iPhone from the Covenant Systems shield.
 // Run after changing the logo:  node tools/make-icons.cjs   (needs Playwright with Chromium)
 'use strict';
 const fs = require('fs');

@@ -1,4 +1,4 @@
-// First-launch screen: find the company's SecureOps server, then hand the address to the
+// First-launch screen: find the company's Covenant Systems server, then hand the address to the
 // native side, which remembers it and reopens the app on that server.
 (function () {
   'use strict';
@@ -8,7 +8,7 @@
 
   const native = (method, options) => window.Capacitor && window.Capacitor.nativePromise
     ? window.Capacitor.nativePromise('Company', method, options || {})
-    : Promise.reject(new Error('Open this screen inside the SecureOps app.'));
+    : Promise.reject(new Error('Open this screen inside the Covenant Systems app.'));
 
   // "app.acme.com", "https://app.acme.com/", "app.acme.com/portal" → "https://app.acme.com"
   function normalize(raw) {
@@ -69,15 +69,15 @@
     try {
       const info = await check(origin);
       checked = origin; found = info;
-      $('fname').textContent = info.company || 'SecureOps';
+      $('fname').textContent = info.company || 'Covenant Systems';
       $('furl').textContent = origin.replace(/^https?:\/\//, '');
       const logo = $('flogo');
       logo.hidden = !(info.icon || info.logo);
       if (info.icon || info.logo) logo.src = origin + (info.icon ? '/api/public/icon' : '/api/public/logo');
       $('found').hidden = false;
-      go.textContent = 'Open ' + (info.company || 'SecureOps');
+      go.textContent = 'Open ' + (info.company || 'Covenant Systems');
     } catch (err) {
-      show(err.name === 'AbortError' ? 'That address didn’t answer. Check it and your internet connection.' : 'No SecureOps server was found at that address. Check the spelling with your office.', 'err');
+      show(err.name === 'AbortError' ? 'That address didn’t answer. Check it and your internet connection.' : 'No Covenant Systems server was found at that address. Check the spelling with your office.', 'err');
       go.textContent = 'Continue';
     } finally { go.disabled = false; }
   });
