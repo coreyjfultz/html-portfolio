@@ -316,7 +316,7 @@ To explore Covenant Systems with demo data, without a server:
    ```
 4. Open `http://localhost:3000` and sign in with `owner@demo.local` / `demo1234`. Other demo logins: `admin@`, `sales@`, `accounting@`, `hr@`, and technicians `mike@`, `sam@`, `jen@demo.local` (same password).
 
-This is for trying it only. Some phone features (installing the app, notifications, location, camera, in-app calls) need the real HTTPS address and won't work from other devices on `localhost`.
+For a full demo with phones (secure link, the Android app, a demo script), see [04 — Demo server on your own computer](04-demo-on-your-computer.md). This is for trying it only. Some phone features (installing the app, notifications, location, camera, in-app calls) need the real HTTPS address and won't work from other devices on `localhost`.
 
 ---
 
