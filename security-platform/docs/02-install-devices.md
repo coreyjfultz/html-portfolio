@@ -147,6 +147,7 @@ Besides installing from the browser, there's a **SecureOps app** you can install
 - **First launch:** type your **company address** (e.g. `app.yourcompany.com`; the office will tell you). The app shows your company's name; tap **Open**, then sign in as usual.
 - Allow **notifications**, **camera**, **location** and **microphone** when asked (same reasons as [above](#what-the-app-asks-permission-for-and-why)). Turn on notifications in **Team chat → Turn on**.
 - **Wrong company or a new job?** **Change company** is on the sign-in screen and under **My account → This phone**.
+- **Your company's look:** once connected, the app shows your company's name and icon (sign-in, menu, the "can't reach" screen). The app's own icon on the phone says *SecureOps* (it's the same app for every company). **Android:** **My account → This phone → Add [your company] to home screen** puts an icon with your company's name and logo on the home screen that opens the app.
 
 How the app is built, signed and handed out (Android without the Play Store, iPhone options, notifications setup) is in [`mobile/README.md`](../mobile/README.md), for whoever publishes the app.
 

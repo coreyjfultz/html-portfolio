@@ -16,6 +16,8 @@ Fill in: company name, phone, email, license number and address (printed on invo
 
 Click **Upload logo** (PNG or JPG, wide is best). It appears on invoices, agreements, inspection reports, the customer portal and the sign-in page.
 
+Then check the **Company icon** card just below: SecureOps makes a square icon from your logo (or your initials in your logo's color, if the logo is wide). That icon and your company name are what everyone sees in the browser tab, on their phone's home screen, at the top of the menu, in the customer portal and in the SecureOps phone app. Upload your own square icon if you have one (social-media profile pictures are usually perfect).
+
 ### 2. Time zone and web address — *Settings → Calendars*
 
 - **Company time zone:** used for calendars, reminders and times in texts/emails.

@@ -39,7 +39,7 @@ function route() {
 }
 
 function brand() {
-  return html`<div class="p-brand">${S.company.logo ? html`<img src="/api/public/logo" alt="">` : html`<img src="/icons/icon.svg" alt="" style="width:28px">`}<span>${S.company.name || 'Customer portal'}</span></div>`;
+  return html`<div class="p-brand">${S.company.logo ? html`<img src="/api/public/logo" alt="">` : S.company.icon ? html`<img class="brand-icon" src="/api/public/icon?v=${S.company.icon}" alt="" style="width:32px;height:32px">` : html`<img src="/icons/icon.svg" alt="" style="width:28px">`}<span>${S.company.name || 'Customer portal'}</span></div>`;
 }
 
 // ------------------------------------------------------------------ sign in / sign up

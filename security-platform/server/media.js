@@ -41,9 +41,11 @@ export function removeImage(area, key) {
   if (key) fs.rmSync(path.join(DATA_DIR, DIRS[area], path.basename(key)), { force: true });
 }
 
-export function sendImage(res, area, key, { cache = 'private, max-age=86400' } = {}) {
+// `shared`: public branding images that the phone app's own screens (another origin) show.
+export function sendImage(res, area, key, { cache = 'private, max-age=86400', shared = false } = {}) {
   const p = imagePath(area, key);
   const type = SIGS.find(s => p.endsWith(s.ext))?.type || 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, 'Content-Security-Policy': "default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin' });
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, 'Content-Security-Policy': "default-src 'none'",
+    'Cross-Origin-Resource-Policy': shared ? 'cross-origin' : 'same-origin', ...(shared ? { 'Access-Control-Allow-Origin': '*' } : {}) });
   fs.createReadStream(p).pipe(res);
 }

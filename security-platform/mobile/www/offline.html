@@ -8,8 +8,8 @@
 </head>
 <body>
 <main class="wrap">
-  <img class="logo" src="icon.svg" alt="">
-  <h1>Can't reach your company</h1>
+  <img class="logo" id="logo" src="icon.svg" alt="">
+  <h1 id="title">Can't reach your company</h1>
   <p class="sub">SecureOps couldn't connect to <b id="where">your company's server</b>. Check that you have internet (Wi-Fi or mobile data), then try again.</p>
   <button id="retry" type="button">Try again</button>
   <button id="change" type="button" class="ghost">Change company</button>
@@ -19,6 +19,13 @@
 (function () {
   var cap = window.Capacitor;
   var call = function (m) { return cap && cap.nativePromise ? cap.nativePromise('Company', m, {}) : Promise.reject(); };
+  try {
+    var co = JSON.parse(localStorage.getItem('so_company') || 'null');
+    if (co) {
+      if (co.icon) { var l = document.getElementById('logo'); l.src = co.icon; l.className = 'logo company'; }
+      if (co.name) document.getElementById('title').textContent = 'Can\u2019t reach ' + co.name;
+    }
+  } catch (e) { /* nothing saved */ }
   call('get').then(function (r) { if (r && r.url) document.getElementById('where').textContent = r.url.replace(/^https?:\/\//, ''); }).catch(function () {});
   document.getElementById('retry').onclick = function () { call('reload').catch(function () { history.back(); }); };
   document.getElementById('change').onclick = function () { call('reset'); };

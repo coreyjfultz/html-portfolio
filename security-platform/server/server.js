@@ -62,7 +62,51 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function serveStatic(req, res, pathname) {
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// The company's name and icon on every page: browser tab, bookmarks, "Add to Home Screen".
+function brandPage(text, file, s) {
+  const name = s.company_name || 'SecureOps';
+  const icon = s.icon_key ? `/api/public/icon?v=${s.icon_key.slice(0, 8)}` : null;
+  const page = path.basename(file);
+  text = text.replace(/<title>([\s\S]*?)<\/title>/, (_, t) => `<title>${page === 'index.html' ? escHtml(name) : `${t} · ${escHtml(name)}`}</title>`);
+  if (page === 'index.html' || page === 'portal.html') text = text.replace('</title>', `</title>\n  <meta name="apple-mobile-web-app-title" content="${escHtml(name)}">`);
+  if (icon) {
+    text = text.replace(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${icon}">`).replace(/<link rel="apple-touch-icon"[^>]*>/, `<link rel="apple-touch-icon" href="${icon}">`);
+    if (!text.includes('rel="apple-touch-icon"')) text = text.replace(`<link rel="icon" href="${icon}">`, `<link rel="icon" href="${icon}">\n  <link rel="apple-touch-icon" href="${icon}">`);
+  }
+  return text;
+}
+
+// "Install app" / "Add to Home Screen" uses the company's name and icon.
+function manifest(s, portal) {
+  const name = s.company_name || 'SecureOps';
+  // The label under a home-screen icon fits about 13 characters: use whole words that fit.
+  let short = '';
+  for (const w of name.split(/\s+/)) { if ((short ? `${short} ${w}` : w).length > 13) break; short = short ? `${short} ${w}` : w; }
+  short = short.replace(/(\s+(&|and|of|the|[-–—,+]))+$/i, '');
+  const icon = s.icon_key ? `/api/public/icon?v=${s.icon_key.slice(0, 8)}` : null;
+  const type = s.icon_key?.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
+  return {
+    name: portal ? `${name} — Customer portal` : name,
+    short_name: short || name.slice(0, 12),
+    description: portal ? `Your account with ${name}: invoices, service and payments.` : `${name} — powered by SecureOps`,
+    start_url: portal ? '/portal' : '/', scope: portal ? '/portal' : '/',
+    display: 'standalone', background_color: '#0f1b2d', theme_color: '#0f1b2d',
+    icons: icon ? [{ src: icon, sizes: '512x512', type, purpose: 'any' }, { src: icon, sizes: '192x192', type, purpose: 'any' }] : [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+    ],
+  };
+}
+
+function serveStatic(req, res, pathname, db) {
+  if (pathname === '/manifest.webmanifest' || pathname === '/portal.webmanifest') {
+    res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify(manifest(getSettings(db), pathname === '/portal.webmanifest')));
+  }
   let file = path.normalize(path.join(PUBLIC, decodeURIComponent(pathname)));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   if (/^\/sign\/[A-Za-z0-9_-]+$/.test(pathname)) file = path.join(PUBLIC, 'sign.html');
@@ -74,6 +118,11 @@ function serveStatic(req, res, pathname) {
     file = path.join(PUBLIC, 'index.html');
   }
   const ext = path.extname(file);
+  if (ext === '.html') {
+    const text = brandPage(fs.readFileSync(file, 'utf8'), file, getSettings(db));
+    res.writeHead(200, { 'Content-Type': MIME[ext], 'Cache-Control': 'no-cache' });
+    return res.end(text);
+  }
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Cache-Control': ext === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=300',
@@ -94,7 +143,7 @@ export function createServer(db) {
 
     if (!pathname.startsWith('/api/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
-      return serveStatic(req, res, pathname);
+      return serveStatic(req, res, pathname, db);
     }
 
     try {
@@ -107,7 +156,7 @@ export function createServer(db) {
       const token = cookies.sid;
       const user = sessionUser(db, token);
       const query = Object.fromEntries(url.searchParams);
-      const big = inbound || pathname === '/api/receiving/upload' || pathname === '/api/pay/documents' || /\/(photos|signature|sign|logo|file)$/.test(pathname);
+      const big = inbound || pathname === '/api/receiving/upload' || pathname === '/api/pay/documents' || /\/(photos|signature|sign|logo|icon|file)$/.test(pathname);
       const body = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await readBody(req, big ? 40_000_000 : 1_000_000) : {};
       const https = secureCookies || isHttps(req);
       const setCookie = t => res.setHeader('Set-Cookie', t

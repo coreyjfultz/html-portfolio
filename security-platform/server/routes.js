@@ -107,6 +107,7 @@ export function buildRoutes() {
     user: publicUser(user),
     company: getSettings(db).company_name,
     logo: (getSettings(db).logo_key || '').slice(0, 8) || null,
+    icon: (getSettings(db).icon_key || '').slice(0, 8) || null,
   }));
 
   r('POST', '/api/auth/setup', null, ({ db, body, setCookie }) => {
@@ -273,7 +274,32 @@ export function buildRoutes() {
   r('GET', '/api/public/logo', null, ({ db, res }) => {
     const key = getSettings(db).logo_key;
     if (!key) throw new HttpError(404, 'No logo');
-    sendImage(res, 'branding', key, { cache: 'public, max-age=3600' });
+    sendImage(res, 'branding', key, { cache: 'public, max-age=3600', shared: true });
+    return undefined;
+  });
+
+  // Square company icon (browser tab, home-screen icon, the phone app). The browser makes it
+  // square (from an upload, or from the logo) before sending it.
+  r('POST', '/api/settings/icon', MANAGE, ({ db, body, user }) => {
+    const img = decodeImage(body.data, { maxBytes: 2 * 1024 * 1024, allowed: ['image/png', 'image/jpeg'] });
+    const old = getSettings(db).icon_key;
+    const key = saveImage('branding', img);
+    db.prepare("INSERT INTO settings(key, value) VALUES ('icon_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key);
+    removeImage('branding', old);
+    audit(db, user, 'update icon', 'settings', null);
+    return { ok: true, icon: key.slice(0, 8) };
+  });
+  r('DELETE', '/api/settings/icon', MANAGE, ({ db, user }) => {
+    removeImage('branding', getSettings(db).icon_key);
+    db.prepare("UPDATE settings SET value = '' WHERE key = 'icon_key'").run();
+    audit(db, user, 'remove icon', 'settings', null);
+    return { ok: true };
+  });
+  // Public. Without a company icon, the SecureOps shield.
+  r('GET', '/api/public/icon', null, ({ db, res }) => {
+    const key = getSettings(db).icon_key;
+    if (!key) { res.writeHead(302, { Location: '/icons/icon-512.png', 'Cache-Control': 'no-cache' }); res.end(); return undefined; }
+    sendImage(res, 'branding', key, { cache: 'public, max-age=3600', shared: true });
     return undefined;
   });
 

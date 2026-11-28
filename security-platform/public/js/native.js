@@ -55,6 +55,15 @@ export async function changeCompany() {
   await appSignOut();
   await call('Company', 'reset');
 }
+/** Android: a home-screen shortcut with the company's own name and icon. */
+export async function addHomeShortcut(name) {
+  let icon = '';
+  try {
+    const blob = await (await fetch('/api/public/icon', { cache: 'no-store' })).blob();
+    icon = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(blob); });
+  } catch { /* the app's own icon is used */ }
+  return call('Company', 'addShortcut', { name, icon });
+}
 export async function appInfo() {
   try { return await call('Company', 'get'); } catch { return {}; }
 }

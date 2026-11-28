@@ -126,7 +126,7 @@ export function registerPortalRoutes(r) {
     ? `psid=${t}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${30 * 86400}${https ? '; Secure' : ''}`
     : `psid=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${https ? '; Secure' : ''}`);
   const setPortalCookie = (res, req) => cookie(v => res.setHeader('Set-Cookie', v), isHttps(req));
-  const company = db => { const s = getSettings(db); return { name: s.company_name, phone: s.company_phone, email: s.company_email, logo: !!s.logo_key, online_payments: stripeConfig(db).ok }; };
+  const company = db => { const s = getSettings(db); return { name: s.company_name, phone: s.company_phone, email: s.company_email, logo: !!s.logo_key, icon: (s.icon_key || '').slice(0, 8) || null, online_payments: stripeConfig(db).ok }; };
 
   r('GET', '/api/portal/state', null, ({ db, req }) => {
     const u = portalUser(db, req);

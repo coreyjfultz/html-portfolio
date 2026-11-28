@@ -126,6 +126,8 @@ async function boot() {
     const s = await GET('/api/auth/state');
     state.company = s.company;
     state.logo = s.logo;
+    state.icon = s.icon;
+    if (s.company) document.title = s.company;
     if (s.needsSetup) return renderSetup();
     if (!s.user) return renderLogin();
     state.user = s.user;
@@ -141,9 +143,11 @@ async function boot() {
   }
 }
 
+// The company's own logo / icon and name; the SecureOps shield until they upload theirs.
 function brand(name, { useLogo = false } = {}) {
   if (useLogo && state.logo) return html`<img class="login-logo" src="/api/public/logo?v=${state.logo}" alt="${name || ''}">`;
-  return html`<div class="brand"><img src="/icons/icon.svg" alt=""><span>${name || 'SecureOps'}</span></div>`;
+  const mark = state.icon ? html`<img class="brand-icon" src="/api/public/icon?v=${state.icon}" alt="">` : html`<img src="/icons/icon.svg" alt="">`;
+  return html`<div class="brand">${mark}<span>${name || 'SecureOps'}</span></div>`;
 }
 
 function renderLogin() {

@@ -74,6 +74,7 @@ h3 { font-size: 14px; font-weight: 650; }
 .sidebar { background: var(--nav-bg); color: var(--nav-text); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; color: #fff; font-weight: 700; font-size: 15px; }
 .brand img { width: 30px; height: 30px; }
+.brand img.brand-icon, img.brand-icon { object-fit: cover; border-radius: 8px; background: #fff; }
 .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav { padding: 6px 10px 20px; display: flex; flex-direction: column; gap: 1px; }
 .nav .section { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #7c8aa3; padding: 14px 10px 6px; }

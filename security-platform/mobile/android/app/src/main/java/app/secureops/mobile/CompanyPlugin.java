@@ -2,8 +2,15 @@ package app.secureops.mobile;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.util.Base64;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -77,6 +84,42 @@ public class CompanyPlugin extends Plugin {
     public void reload(PluginCall call) {
         call.resolve();
         restart();
+    }
+
+    /**
+     * Puts a shortcut on the home screen with the company's own name and icon (Android asks the
+     * person to confirm). It opens this app, same as the SecureOps icon.
+     */
+    @PluginMethod
+    public void addShortcut(PluginCall call) {
+        Context ctx = getContext();
+        String name = call.getString("name", "SecureOps");
+        String icon = call.getString("icon", "");
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(ctx)) {
+            call.reject("This phone's home screen doesn't support adding shortcuts.");
+            return;
+        }
+        IconCompat iconCompat;
+        try {
+            byte[] bytes = Base64.decode(icon.replaceFirst("^data:[^,]*,", ""), Base64.DEFAULT);
+            Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp == null) throw new IllegalArgumentException("no image");
+            iconCompat = IconCompat.createWithBitmap(Bitmap.createScaledBitmap(bmp, 192, 192, true));
+        } catch (Exception e) {
+            iconCompat = IconCompat.createWithResource(ctx, R.mipmap.ic_launcher);
+        }
+        Intent open = new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN);
+        String label = name.length() > 25 ? name.substring(0, 25) : name;
+        ShortcutInfoCompat info = new ShortcutInfoCompat.Builder(ctx, "company")
+            .setShortLabel(label)
+            .setLongLabel(name)
+            .setIcon(iconCompat)
+            .setIntent(open)
+            .build();
+        boolean asked = ShortcutManagerCompat.requestPinShortcut(ctx, info, null);
+        JSObject r = new JSObject();
+        r.put("requested", asked);
+        call.resolve(r);
     }
 
     private void restart() {

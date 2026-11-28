@@ -90,7 +90,7 @@ export function registerNativeRoutes(r) {
   r('GET', '/api/public/app-info', null, ({ db, res }) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     const s = getSettings(db);
-    return { app: 'secureops', company: s.company_name || 'SecureOps', logo: !!s.logo_key, app_notifications: !!fcmAccount() };
+    return { app: 'secureops', company: s.company_name || 'SecureOps', logo: !!s.logo_key, icon: !!s.icon_key, app_notifications: !!fcmAccount() };
   });
   r('GET', '/api/push/device', G.all, () => ({ configured: !!fcmAccount() }));
   r('POST', '/api/push/device', G.all, ({ db, user, body }) => {

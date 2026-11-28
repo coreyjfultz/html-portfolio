@@ -2,7 +2,7 @@ import { html, raw, mount, $, $$, dataTable, promptForm, toast, badge, loading, 
 import { GET, PUT, POST, R, api } from '../api.js';
 import { ROLES, ROLE_INFO, G, PERMISSIONS, CUSTOMER_ACCESS, isPrivilegedRole } from '../schema.js';
 import { state, refresh } from '../app.js';
-import { inApp, appInfo, changeCompany } from '../native.js';
+import { inApp, platform as appPlatform, appInfo, changeCompany, addHomeShortcut } from '../native.js';
 
 const SETTINGS = [
   ['company_name', 'Company name'], ['company_phone', 'Phone'], ['company_email', 'Email'], ['company_license', 'License #'],
@@ -34,13 +34,40 @@ export async function render(view, _, query) {
       </form><div class="row" style="margin-top:16px"><button class="btn primary" data-save>Save settings</button></div></div></div>
       <div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Logo</h2><div class="small muted">Shown on invoices, proposals, the customer portal and the app. PNG or JPG, ideally wide and on a transparent or white background.</div></div></div>
         <div class="card-body row" style="gap:16px">${state.logo ? html`<img src="/api/public/logo?v=${state.logo}" alt="Current logo" style="max-height:64px;max-width:220px;background:#fff;padding:6px;border:1px solid var(--border);border-radius:8px">` : html`<span class="muted">No logo yet</span>`}
-          <button class="btn" data-logo>Upload logo</button>${state.logo ? html`<button class="btn ghost danger" data-nologo>Remove</button>` : ''}</div></div>`);
+          <button class="btn" data-logo>Upload logo</button>${state.logo ? html`<button class="btn ghost danger" data-nologo>Remove</button>` : ''}</div></div>
+      <div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Company icon</h2><div class="small muted">A square version of your brand: the browser tab, the icon when someone adds SecureOps to a phone's home screen, the menu, the customer portal and the SecureOps phone app. Made from your logo automatically; upload a square image to use your own.</div></div></div>
+        <div class="card-body row" style="gap:16px;flex-wrap:wrap">
+          <img class="brand-icon" src="/api/public/icon?v=${state.icon || 'default'}" alt="Current icon" style="width:72px;height:72px;border:1px solid var(--border)">
+          <div class="small muted" style="min-width:160px">${state.icon ? 'Your company icon' : 'The SecureOps shield (no company icon yet)'}</div>
+          <button class="btn" data-icon>Upload square icon</button>
+          ${state.logo ? html`<button class="btn ghost" data-iconlogo>Make from logo</button>` : ''}
+          <button class="btn ghost" data-iconinitials>Use initials</button>
+          ${state.icon ? html`<button class="btn ghost danger" data-noicon>Remove</button>` : ''}</div></div>`);
+    const saveIcon = async (src, opts) => { const data = await squareIcon(src, opts); const r = await POST('/api/settings/icon', { data }); state.icon = r.icon; };
+    $('[data-icon]', pane).addEventListener('click', async () => {
+      const [file] = await pickPhotos({ camera: false, multiple: false });
+      if (!file) return;
+      try { await saveIcon(URL.createObjectURL(file), { pad: 0 }); toast('Icon updated'); location.reload(); } catch (e) { toast(e.message, 'error'); }
+    });
+    $('[data-iconlogo]', pane)?.addEventListener('click', async () => {
+      try { await saveIcon(`/api/public/logo?v=${state.logo}`, { pad: 0.12 }); toast('Icon made from your logo'); location.reload(); } catch (e) { toast(e.message, 'error'); }
+    });
+    $('[data-iconinitials]', pane).addEventListener('click', async () => {
+      try {
+        const color = state.logo ? await logoColor(`/api/public/logo?v=${state.logo}`) : null;
+        const r = await POST('/api/settings/icon', { data: initialsIcon(state.settings.company_name || state.company, color) });
+        state.icon = r.icon; toast('Icon updated'); location.reload();
+      } catch (e) { toast(e.message, 'error'); }
+    });
+    $('[data-noicon]', pane)?.addEventListener('click', async () => { await api('DELETE', '/api/settings/icon'); toast('Icon removed'); location.reload(); });
     $('[data-logo]', pane).addEventListener('click', async () => {
       const [file] = await pickPhotos({ camera: false, multiple: false });
       if (!file) return;
       try {
         const data = file.type === 'image/png' ? await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }) : await resizeImage(file, 800, 0.9);
         await POST('/api/settings/logo', { data });
+        // No company icon yet: make one from the new logo so the tab and home screen match.
+        if (!state.icon) await autoIcon(data, state.settings.company_name || state.company).then(d => POST('/api/settings/icon', { data: d })).catch(() => {});
         toast('Logo updated'); location.reload();
       } catch (e) { toast(e.message, 'error'); }
     });
@@ -323,6 +350,86 @@ export async function render(view, _, query) {
   }
 }
 
+/**
+ * Draw an image onto a 512 x 512 white square, as a PNG data URL. `pad` is the margin
+ * (0.12 = 12% each side) so a wide logo sits comfortably inside the rounded icon shape.
+ */
+function squareIcon(src, { pad = 0.12, size = 512 } = {}) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, size, size);
+      const box = size * (1 - 2 * pad);
+      // A square-ish upload fills the icon; anything else is fitted inside it.
+      const ratio = img.width / img.height;
+      const cover = pad === 0 && ratio > 0.8 && ratio < 1.25;
+      const s = cover ? Math.max(size / img.width, size / img.height) : Math.min(box / img.width, box / img.height);
+      const w = img.width * s, h = img.height * s;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => reject(new Error('That image couldn’t be read. Try a PNG or JPG.'));
+    img.src = src;
+  });
+}
+
+const loadImage = src => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error('That image couldn’t be read. Try a PNG or JPG.'));
+  img.src = src;
+});
+
+/** The logo's main color (ignoring white, near-white and transparent), or null. */
+async function logoColor(src) {
+  const img = await loadImage(src);
+  const c = document.createElement('canvas'), n = 64;
+  c.width = n; c.height = Math.max(1, Math.round(n * img.height / img.width));
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0, c.width, c.height);
+  const px = x.getImageData(0, 0, c.width, c.height).data, buckets = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    const [r, g, b, a] = [px[i], px[i + 1], px[i + 2], px[i + 3]];
+    if (a < 200 || (r > 225 && g > 225 && b > 225)) continue;
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const k = `${r >> 4},${g >> 4},${b >> 4}`;
+    const e = buckets.get(k) || { n: 0, r: 0, g: 0, b: 0, sat: 0 };
+    e.n++; e.r += r; e.g += g; e.b += b; e.sat = Math.max(e.sat, sat);
+    buckets.set(k, e);
+  }
+  // Prefer a colorful shade over black text when there's a fair amount of it.
+  const list = [...buckets.values()].sort((a, b) => (b.n * (b.sat > 60 ? 3 : 1)) - (a.n * (a.sat > 60 ? 3 : 1)));
+  const top = list[0];
+  if (!top) return null;
+  const h = v => Math.round(v / top.n).toString(16).padStart(2, '0');
+  return `#${h(top.r)}${h(top.g)}${h(top.b)}`;
+}
+
+/** Initials ("Demo Security & Fire" → "DS") in white on the given color. */
+function initialsIcon(name, color, size = 512) {
+  const words = String(name || 'SecureOps').split(/\s+/).filter(w => /^[A-Za-z0-9]/.test(w) && !/^(and|of|the|inc\.?|llc|co\.?)$/i.test(w));
+  const letters = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || 'S').slice(0, 2)).toUpperCase();
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  x.fillStyle = color || '#0f1b2d'; x.fillRect(0, 0, size, size);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 ${size * (letters.length > 1 ? 0.42 : 0.52)}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
+  x.fillText(letters, size / 2, size * 0.53);
+  return c.toDataURL('image/png');
+}
+
+/** After a logo upload: a squarish logo becomes the icon; a wide one gives initials in its color. */
+async function autoIcon(logoSrc, name) {
+  const img = await loadImage(logoSrc);
+  if (img.width / img.height < 1.6) return squareIcon(logoSrc, { pad: 0.1 });
+  return initialsIcon(name, await logoColor(logoSrc));
+}
+
 export async function account(view) {
   const org = await GET('/api/org/me').catch(() => ({}));
   mount(view, html`<div class="page-head"><div><h1>My account</h1><div class="sub">${state.user.name} · ${state.user.email} · ${state.user.role}</div>
@@ -336,7 +443,9 @@ export async function account(view) {
         <p>You're using the SecureOps app${state.settings.company_name ? html` for <b>${state.settings.company_name}</b>` : ''}.</p>
         <p class="small muted" data-appver></p>
         <p class="small">Work for a different company, or typed the wrong address? Change it here. You'll sign in again.</p>
-        <button class="btn" data-change-company>Change company</button></div></div>`
+        ${appPlatform === 'android' ? html`<p class="small" style="margin-top:14px">Put an icon with your company's name and logo on your home screen (it opens this app).</p>
+        <button class="btn" data-shortcut>Add ${state.settings.company_name || 'company'} to home screen</button>` : ''}
+        <button class="btn" data-change-company style="margin-top:8px">Change company</button></div></div>`
       : html`<div class="card"><div class="card-head"><h2>Install the app</h2></div><div class="card-body">
         <p><b>iPhone / iPad:</b> open this site in Safari → Share → <i>Add to Home Screen</i>.</p>
         <p><b>Android:</b> open in Chrome → ⋮ menu → <i>Install app</i>.</p>
@@ -344,6 +453,9 @@ export async function account(view) {
         <p class="muted small">It then opens full-screen like a regular app, with its own icon.</p></div></div>`}</div>`);
   if (inApp) {
     appInfo().then(i => { const el = $('[data-appver]', view); if (el) el.textContent = `Company address: ${location.host} · App version ${i.version || '?'} (${i.platform || ''})`; });
+    $('[data-shortcut]', view)?.addEventListener('click', async () => {
+      try { await addHomeShortcut(state.settings.company_name || 'SecureOps'); toast('Confirm on the next screen to add it'); } catch (e) { toast(e.message, 'error'); }
+    });
     $('[data-change-company]', view).addEventListener('click', async () => {
       if (await confirmDialog('Change company? You’ll go back to the app’s first screen and sign in again.', { okLabel: 'Change company' })) changeCompany();
     });

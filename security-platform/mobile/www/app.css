@@ -10,6 +10,7 @@
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
 .wrap { max-width: 420px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 56px) 24px calc(env(safe-area-inset-bottom) + 24px); }
 .logo { width: 64px; height: 64px; display: block; margin-bottom: 18px; }
+.logo.company { border-radius: 14px; background: #fff; object-fit: cover; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
 .sub { color: var(--muted); margin: 0 0 28px; }
 label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
@@ -22,7 +23,7 @@ button.ghost { background: transparent; color: var(--primary); border: 1px solid
 .msg { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; }
 .msg.err { color: var(--err); }
 .found { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
-.found img { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #fff; }
+.found img { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; background: #fff; }
 .found b { display: block; }
 .found span { display: block; font-size: 13px; color: var(--muted); }
 .foot { margin-top: 28px; font-size: 13px; color: var(--muted); }

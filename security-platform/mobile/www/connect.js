@@ -33,6 +33,19 @@
     } finally { clearTimeout(t); }
   }
 
+  // Keep the company's name and icon on the phone, for the "can't reach your company" screen.
+  let found = null;
+  async function remember(origin) {
+    const keep = { url: origin, name: found && found.company || '', icon: '' };
+    if (found && (found.icon || found.logo)) {
+      try {
+        const blob = await (await fetch(origin + (found.icon ? '/api/public/icon' : '/api/public/logo'), { cache: 'no-store' })).blob();
+        keep.icon = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(blob); });
+      } catch (e) { /* no picture: fine */ }
+    }
+    try { localStorage.setItem('so_company', JSON.stringify(keep)); } catch (e) { /* storage off */ }
+  }
+
   function show(text, kind) { msg.textContent = text || ''; msg.className = 'msg ' + (kind || ''); }
 
   input.addEventListener('input', () => { checked = null; $('found').hidden = true; go.textContent = 'Continue'; show(''); });
@@ -41,7 +54,7 @@
     e.preventDefault();
     if (checked) {
       go.disabled = true; go.textContent = 'Opening…';
-      try { await native('set', { url: checked }); }
+      try { await remember(checked); await native('set', { url: checked }); }
       catch (err) { show(err.message, 'err'); go.disabled = false; go.textContent = 'Open'; }
       return;
     }
@@ -55,12 +68,12 @@
     go.disabled = true; go.textContent = 'Checking…'; show('');
     try {
       const info = await check(origin);
-      checked = origin;
+      checked = origin; found = info;
       $('fname').textContent = info.company || 'SecureOps';
       $('furl').textContent = origin.replace(/^https?:\/\//, '');
       const logo = $('flogo');
-      logo.hidden = !info.logo;
-      if (info.logo) logo.src = origin + '/api/public/logo';
+      logo.hidden = !(info.icon || info.logo);
+      if (info.icon || info.logo) logo.src = origin + (info.icon ? '/api/public/icon' : '/api/public/logo');
       $('found').hidden = false;
       go.textContent = 'Open ' + (info.company || 'SecureOps');
     } catch (err) {
