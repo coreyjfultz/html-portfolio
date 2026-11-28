@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Covenant Systems demo server for an Ubuntu 24.04 virtual machine (or any spare Ubuntu box).
 #
-#   Install / update:   curl -fsSL https://raw.githubusercontent.com/coreyjfultz/html-portfolio/claude/security-company-platform-9w05n0/security-platform/deploy/demo-vm.sh | sudo bash
+#   Install / update:   curl -fsSL https://covenantsys.com/demo.sh | sudo bash
+#   (that short address runs this file from the repository; see site/demo.sh)
 #   Afterwards:         sudo covenant-demo status | link | reset | stop | start | link-off | link-on | update
 #
 # It installs Node.js 22, downloads Covenant Systems, fills it with demo data, runs it as a service

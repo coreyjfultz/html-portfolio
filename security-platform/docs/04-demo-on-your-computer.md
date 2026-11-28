@@ -104,13 +104,19 @@ Type `yes` the first time, then your password (nothing shows while you type; tha
 
 ## Step 4 — Install the demo (one command)
 
-Paste this and press **Enter**:
+First, enter your password once (the one you made in Step 2). Nothing shows while you type it; press **Enter**:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/coreyjfultz/html-portfolio/claude/security-company-platform-9w05n0/security-platform/deploy/demo-vm.sh | sudo bash
+sudo -v
 ```
 
-Enter your password if asked. In 3–5 minutes it:
+Then run the installer. Type it exactly, or copy and paste it (in Windows Terminal, right-click or **Ctrl+Shift+V** pastes):
+
+```bash
+curl -fsSL https://covenantsys.com/demo.sh | sudo bash
+```
+
+In 3–5 minutes it:
 
 1. installs Node.js 22 and Cloudflare's `cloudflared`;
 2. downloads Covenant Systems;
@@ -203,6 +209,8 @@ Run these in the VM (over `ssh`, Step 3):
 | `sudo covenant-demo link-on` | Turns it back on, with a **new** link. |
 | `sudo covenant-demo reset` | Wipes the demo and reloads the original demo company. |
 | `sudo covenant-demo update` | Downloads the newest version of Covenant Systems (demo data is kept). |
+
+If `covenant-demo` isn't found, run the Step 4 installer again; it's safe to repeat and keeps your demo data.
 | `sudo covenant-demo stop` / `start` | Stops or starts the demo without shutting the VM down. |
 
 **Shutting down:** `sudo poweroff` in the VM (or close the VM window → *Power off*). **Next time:** start the VM, wait for the login prompt, then run `sudo covenant-demo status` for the new link. The app starts by itself.
@@ -216,6 +224,8 @@ Run these in the VM (over `ssh`, Step 3):
 | Problem | Fix |
 |---|---|
 | Step 2 shows no network address | The VM's network isn't **Bridged**. Power off the VM, fix it in Settings → Network, start again. On some office/guest Wi-Fi bridging is blocked; use a home network or a phone hotspot. |
+| `curl: (22) The requested URL returned error: 404` | The address was mistyped. It's exactly `https://covenantsys.com/demo.sh`. |
+| `sudo: Authentication failed` | Wrong password: it's the one you created in the Ubuntu installer (Step 2), not your Windows password. Run `sudo -v` first, then the installer. |
 | `ssh` says *connection refused* or times out | OpenSSH wasn't ticked in Step 2: in the VM window run `sudo apt install -y openssh-server`. Also check the address with `hostname -I`. |
 | The computer's browser can't open `http://<address>:3000` | Run `sudo covenant-demo status`. If it's not running: `sudo journalctl -u covenant-demo -n 50`. Make sure you typed `http://` (not https) and `:3000`. |
 | No secure link is shown | Wait 10–20 seconds and run `sudo covenant-demo link`. Still nothing: `sudo covenant-demo link-on`. Networks that block outgoing connections (some offices, schools) can stop it; try home Wi-Fi or a hotspot. |
