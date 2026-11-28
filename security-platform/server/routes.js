@@ -23,6 +23,7 @@ import { registerSurveyRoutes } from './surveys.js';
 import { registerChatRoutes } from './chat.js';
 import { registerPushRoutes } from './push.js';
 import { registerNativeRoutes } from './native.js';
+import { registerDashboardRoutes } from './dashboards.js';
 import { registerTimeOffRoutes, timeOffEvents, holidayEvents } from './timeoff.js';
 import { registerHrRoutes } from './hr.js';
 import { registerPayRoutes } from './pay.js';
@@ -485,6 +486,7 @@ export function buildRoutes() {
   registerChatRoutes(r);
   registerPushRoutes(r);
   registerNativeRoutes(r);
+  registerDashboardRoutes(r);
 
   // ------------------------------------------------------------ time off
   registerTimeOffRoutes(r);

@@ -1,6 +1,6 @@
 import {
   html, mount, $, $$, money, fmtDate, fmtDateTime, badge, typeBadge, relDays, dataTable, openForm, promptForm, loading, toast, confirmDialog,
-  openModal, signaturePad, resizeImage, pickPhotos,
+  openModal, signaturePad, resizeImage, pickPhotos, icon,
 } from '../ui.js';
 import { R, POST, GET, api } from '../api.js';
 import { can, refresh, state } from '../app.js';
@@ -15,7 +15,7 @@ export async function list(view, _, query) {
   };
   mount(view, html`
     <div class="page-head"><div><h1>Service calls</h1><div class="sub">Work orders, installs, inspections and repairs</div></div>
-      <div class="actions">${can.staff() ? html`<a class="btn" href="/api/export/service_calls">Export CSV</a>` : ''}<button class="btn primary" data-new>+ New service call</button></div></div>
+      <div class="actions"><a class="btn" href="#/jobs-map">${icon('map-pin')} Map</a>${can.staff() ? html`<a class="btn" href="/api/export/service_calls">Export CSV</a>` : ''}<button class="btn primary" data-new>+ New service call</button></div></div>
     <div class="filters">
       <div class="seg" data-group>
         ${state.user.technician_id ? html`<button data-v="mine">My calls</button>` : ''}

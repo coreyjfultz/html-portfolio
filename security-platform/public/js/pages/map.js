@@ -25,7 +25,7 @@ const ago = t => {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : fmtDateTime(t);
 };
 const RISK = { ok: ['On time', 'good'], tight: ['Tight', 'warn'], late: ['Running late', 'bad'] };
-const pin = (L, color, label, shape = 'truck') => L.divIcon({
+export const pin = (L, color, label, shape = 'truck') => L.divIcon({
   className: 'map-pin', iconSize: [30, 30], iconAnchor: [15, 15],
   html: `<span class="pin ${shape}" style="--c:${esc(color || '#2563eb')}">${esc(label)}</span>`,
 });

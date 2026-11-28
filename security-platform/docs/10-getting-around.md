@@ -40,19 +40,31 @@ The menu only shows what your **role** allows ([11](11-roles-and-permissions.md)
 
 ## The dashboard
 
-The first screen for office staff. From top to bottom:
+The first screen. It's made of **cards**, and **everyone chooses their own** with **⚙ Customize** (top right).
 
-1. **Greeting and quick buttons:** *+ Service call*, *+ Customer*, and **Run monthly billing** when this month's recurring invoices haven't been made yet.
-2. **Warnings:** monitoring accounts currently **on test**, as one line: how many, the next one to come off test, and **View all** (the Monitoring list filtered to *On test*). Shown to owners, administrators (and custom roles with *Operations admin*) and to technicians, who see only their own customers' accounts; not to accounting, sales or HR. Plus any open **emergency** calls.
-3. **Time clock:** clock in or out right from the dashboard.
-4. **Time-off approvals:** "🌴 2 time-off requests waiting for your approval" if you're someone's supervisor (or an owner/admin/HR).
-5. **My tasks:** your tasks due today or overdue, with checkboxes.
-6. **Who's out today** (approved time off).
-7. **Alerts:** things the owner should know (truck count differences, missing tools, techs short on equipment, clock-ins away from the office, voicemails and missed calls, failed backups, low survey scores…). Click **Open** to go to it, and **Dismiss** once it's handled.
-8. **Key numbers:** monthly recurring revenue, billed and collected this month, outstanding and overdue balances (billing roles only), active customers, open and unassigned service calls, overdue maintenance.
-9. **Today's jobs**, **maintenance due soon** and **low stock**.
+**The cards** (you're only offered the ones your role can see):
 
-Roles without access to customers (for example HR) see a simpler dashboard: the time clock, approvals and tasks.
+| Card | What it shows |
+|---|---|
+| **Needs attention** | Open **emergency** calls and **time-off requests** waiting for you. Always first, and only appears when there's something. It can't be turned off. |
+| Time clock | Clock in or out; your hours today and this week. |
+| My tasks | Your tasks due today or overdue, with checkboxes. |
+| Alerts | Things to act on: truck count differences, missing tools, vehicle problems, clock-ins away from the office, voicemails, failed backups, low survey scores… **Open** goes to it, **Dismiss** once handled. |
+| Key numbers | Active customers, open and unassigned service calls, overdue maintenance; for billing roles also monthly recurring revenue, billed and collected this month, outstanding and overdue. |
+| Billing to-dos | Draft invoices, completed jobs not invoiced, supplier invoices to check. |
+| Today's schedule | Every job today with its technician and status. |
+| Today's jobs on the map | Today's jobs as numbered pins, colored by technician ([13](13-service-calls-and-scheduling.md#the-jobs-map)). |
+| Accounts on test | Monitoring accounts on test, soonest to come off first (up to 5), and **View all**. |
+| Maintenance & inspections due | Due in the next 30 days. |
+| Overdue invoices | Invoices past due, with balances. |
+| Low stock | Items below their reorder level. |
+| Who's out today | Approved time off today. |
+
+**Customize:** tick the cards you want, use **↑ ↓** to change the order, or **Start from** a template (*Owner overview*, *Office & dispatch*, *Accounting*, *Sales*, *Technician*, *Simple*), then **Save**. Your layout is saved to your account, so it's the same on your phone and every computer. **Use my role's default** goes back to the starting layout.
+
+**Starting layouts:** each role starts with a sensible set (accounting: money, billing to-dos, overdue invoices; technicians: schedule, map, accounts on test; HR: clock and tasks). Owners and administrators can change any role's starting layout under **Settings → Dashboards** ([21](21-settings-reference.md#dashboards)); people who already customized keep their own.
+
+The buttons at the top: *+ Service call*, *+ Customer*, and **Run monthly billing** when this month's recurring invoices haven't been made yet.
 
 ---
 

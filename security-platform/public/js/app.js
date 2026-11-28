@@ -43,6 +43,7 @@ const NAV = [
   { href: '#/inspections', label: 'Fire inspections', ico: 'clipboard-check' , cust: true },
   { section: 'Field work' },
   { href: '#/calls', label: 'Service Calls', ico: 'wrench' , cust: true },
+  { href: '#/jobs-map', label: 'Jobs map', ico: 'map-pin' , cust: true },
   { href: '#/calendar', label: 'Calendar', ico: 'calendar-days' },
   { href: '#/schedule', label: 'Dispatch board', ico: 'calendar-range' , cust: true },
   { href: '#/map', label: 'Live map', ico: 'map', roles: G.manage , cust: true },
@@ -69,6 +70,7 @@ const NAV = [
 const ROUTES = [
   [/^$/, 'dashboard'],
   [/^myday$/, 'myday'],
+  [/^jobs-map$/, 'jobsmap'],
   [/^timeclock$/, 'timeclock'],
   [/^chat$/, 'chat'],
   [/^chat-records$/, 'chatrecords'],

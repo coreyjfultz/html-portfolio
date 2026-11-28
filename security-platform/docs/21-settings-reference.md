@@ -216,6 +216,10 @@ Per-person allowances and carryover: **Time off → Balances → Set**. Guide: [
 
 Needs `ANTHROPIC_API_KEY` on the server. Guide: [17](17-the-team.md#help-assistant-optional).
 
+## Dashboards
+
+Owners and administrators. The **starting dashboard for each role**: which cards, in what order. **Edit** a role (same editor as *⚙ Customize*), or **Use standard** to go back to the built-in layout. People who customized their own dashboard keep it; everyone else sees the change right away. *Needs attention* is always first. Guide: [10 — The dashboard](10-getting-around.md#the-dashboard).
+
 ## Users & logins
 
 The list of everyone who can sign in: name, title, email, role, **reports to**, technician profile, last sign-in, status. **+ Add user** / **Edit**: name, email, temporary password, role, job title, reports to, technician profile, **Active** (untick to block sign-in), reset password. Guide: [11](11-roles-and-permissions.md).

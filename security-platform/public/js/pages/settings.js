@@ -17,7 +17,7 @@ const SETTINGS = [
 export async function render(view, _, query) {
   const role = state.user.role;
   const mg = G.manage.includes(role);
-  const TABS = [['company', 'Company & billing', mg], ['payments', 'Payments', mg], ['notifications', 'Texts & email', mg], ['calendars', 'Calendars', mg], ['receiving', 'Receiving', mg], ['field', 'Field rules', mg], ['phone', 'Phone & on-call', mg], ['tracking', 'Tracking & maps', mg], ['hr', 'HR & time off', G.hr.includes(role)], ['assistant', 'Help assistant', mg], ['users', 'Users & logins', G.people.includes(role)], ['roles', 'Roles & permissions', mg || G.people.includes(role)], ['audit', 'Activity log', mg], ['data', 'Backup & data', mg]].filter(t => t[2]);
+  const TABS = [['company', 'Company & billing', mg], ['payments', 'Payments', mg], ['notifications', 'Texts & email', mg], ['calendars', 'Calendars', mg], ['receiving', 'Receiving', mg], ['field', 'Field rules', mg], ['phone', 'Phone & on-call', mg], ['tracking', 'Tracking & maps', mg], ['hr', 'HR & time off', G.hr.includes(role)], ['dashboard', 'Dashboards', mg], ['assistant', 'Help assistant', mg], ['users', 'Users & logins', G.people.includes(role)], ['roles', 'Roles & permissions', mg || G.people.includes(role)], ['audit', 'Activity log', mg], ['data', 'Backup & data', mg]].filter(t => t[2]);
   const tab = TABS.some(t => t[0] === query.tab) ? query.tab : TABS[0]?.[0];
   mount(view, html`<div class="page-head"><div><h1>Settings</h1><div class="sub">${mg ? 'Company, users and data' : 'The settings your role can change'}</div></div></div>
     <div class="tabs">${TABS.map(([k, l]) => html`<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`)}</div>
@@ -214,6 +214,7 @@ export async function render(view, _, query) {
   }
 
   if (tab === 'hr') await hrPane(pane);
+  if (tab === 'dashboard') await dashboardPane(pane);
   if (tab === 'roles') await rolesPane(pane);
   if (tab === 'assistant') await (await import('./library.js')).settingsPane(pane, { settingsCards, wireSettingsCards });
   if (tab === 'tracking') await (await import('./map.js')).settingsPane(pane, { settingsCards, wireSettingsCards });
@@ -594,4 +595,28 @@ async function hrPane(pane) {
       toast(`${r.added} holidays added`); close(); hrPane(pane);
     });
   }));
+}
+
+// Settings → Dashboards: the layout each role starts with. Everyone can still customize their own.
+async function dashboardPane(pane) {
+  const [{ roles }, { CARD }, { openLayoutEditor }] = await Promise.all([GET('/api/dashboard/defaults'), import('../dashboard-cards.js'), import('./dashboard.js')]);
+  const draw = () => dashboardPane(pane);
+  mount(pane, html`<div class="note" style="margin-bottom:16px">Each role starts with the dashboard layout set here. Everyone can still change their own with <b>⚙ Customize</b> on the dashboard; changing a role's default doesn't override layouts people already customized. <b>Needs attention</b> (emergency calls and approvals) is always shown first.</div>
+    <div class="card"><div class="card-body flush">${dataTable({
+      rows: roles,
+      columns: [
+        { label: 'Role', render: r => html`<b>${r.label}</b><div class="small muted">${r.custom ? 'Set by you' : 'Standard layout'}</div>` },
+        { label: 'Cards, in order', render: r => html`<span class="small">${r.cards.map(id => CARD[id]?.label).filter(Boolean).join(' · ')}</span>` },
+        { label: '', cls: 'actions-cell', render: r => html`<button class="btn sm" data-edit="${r.role}">Edit</button>${r.custom ? html` <button class="btn sm ghost" data-std="${r.role}">Use standard</button>` : ''}` },
+      ] })}</div></div>`);
+  $$('[data-edit]', pane).forEach(b => b.addEventListener('click', () => {
+    const r = roles.find(x => x.role === b.dataset.edit);
+    openLayoutEditor({
+      title: `Default dashboard: ${r.label}`,
+      intro: `The cards a new ${r.label.toLowerCase()} sees, in order. Only cards this role is allowed to see are listed.`,
+      available: r.available, cards: r.cards,
+      onSave: async cards => { await PUT('/api/dashboard/defaults', { role: r.role, cards }); toast('Default saved'); draw(); },
+    });
+  }));
+  $$('[data-std]', pane).forEach(b => b.addEventListener('click', async () => { await PUT('/api/dashboard/defaults', { role: b.dataset.std, reset: true }); toast('Back to the standard layout'); draw(); }));
 }

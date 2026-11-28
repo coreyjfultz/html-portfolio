@@ -69,6 +69,7 @@ export const DEFAULT_SETTINGS = {
   export_income_account: '', export_tax_account: '',
   logo_key: '',
   icon_key: '', // square company icon: browser tab, home screen, the phone app
+  dashboard_defaults: '', // JSON { role: [card ids] }: each role's starting dashboard
   proposal_valid_days: '30',
   proposal_terms: `1. Scope. We will furnish and install the equipment and services listed above. Work outside this scope will be quoted separately.
 2. Payment. The deposit shown is due at signing; the balance is due on completion. Monthly service fees are billed in advance each month.
@@ -92,7 +93,7 @@ Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
 export const SECRET_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
-export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key']);
+export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
 export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'samsara_token', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
@@ -456,6 +457,13 @@ function migrate(db) {
       PRIMARY KEY (user_id, year)
     );
     -- Devices that get push notifications
+    -- Personal preferences (e.g. each person's dashboard layout), JSON per key.
+    CREATE TABLE IF NOT EXISTS user_prefs (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      key TEXT NOT NULL, value TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      PRIMARY KEY (user_id, key)
+    );
     -- Phones with the Covenant Systems app (Android / iPhone): their Firebase messaging token.
     CREATE TABLE IF NOT EXISTS push_devices (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -127,6 +127,7 @@ If you suspect a break-in: follow [19 → If you suspect a break-in or a leak](1
 | **HR & time off** | Allowances, holidays, who approves. |
 | Payments (Stripe), QuickBooks | How you get paid and how the books stay in sync. |
 | Help assistant (Claude API) | Optional; answers employees' how-to questions from your own library. |
+| **Dashboards** | The starting dashboard for each role (everyone can still customize their own). |
 
 All of them are explained in [21 — Settings reference](21-settings-reference.md).
 

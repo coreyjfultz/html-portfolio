@@ -64,6 +64,19 @@ When you book or move a job, Covenant Systems checks the technician's time. If t
 
 **Menu → Dispatch board** (the *Technician schedule*). A **week** at a time (**‹ Prev**, **This week**, **Next ›**): a row per technician plus an **Unassigned** row, a column per day. **Drag** a job to another technician or day to reassign or move it (the same scheduling checks apply); **double-click** an empty cell to add a job there. Below the board, jobs that aren't scheduled yet wait in a list.
 
+## The jobs map
+
+**Menu → Jobs map** (or **Map** on the Service calls list, or **🗺 Today on the map** on My Day). Service calls on a map:
+
+- **Today**, **Tomorrow**, **This week** or **Pick a day**.
+- Pins are **colored by technician** and **numbered in the order of each tech's day** (1, 2, 3…), with a dashed line through each tech's jobs in order. Faded pins are completed jobs; a red ring is an **emergency**; **?** is unassigned or not scheduled yet.
+- **Tap a pin:** customer, time, job number, what's wrong, the address, tech and status, with **Open job**, **Directions** (opens Apple Maps on iPhone, Google Maps elsewhere) and **Call**.
+- The list beside the map (below it on phones) has the same jobs by day; tap one to jump to its pin.
+- **Office:** filter by technician (or *Unassigned*), **Open jobs only**, and **Also show unscheduled** to plan where waiting jobs are.
+- **Technicians** see only their own jobs.
+
+Jobs whose address hasn't been found on the map are listed but not pinned; the page says how many. Owners and administrators can look them up under *Settings → Tracking & maps → Look up addresses* ([15](15-inventory-trucks-and-fleet.md#gps-tracking-and-the-live-map)). The **Live map** (owners/admins) is different: it shows where the **trucks** are right now.
+
 ## Outlook, Google and iPhone calendars
 
 Two ways jobs reach everyone's normal calendar:

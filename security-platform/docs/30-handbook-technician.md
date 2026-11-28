@@ -45,7 +45,7 @@ Everything a field technician needs to know to use Covenant Systems every day: t
 
 ### During the day
 
-For each job, open it from **My Day** and follow [section 6](#6-a-job-from-start-to-finish).
+For each job, open it from **My Day** and follow [section 6](#6-a-job-from-start-to-finish). **🗺 Today on the map** (on My Day) shows your jobs as numbered pins in order; tap one for **Directions** in your maps app.
 
 ### End of day
 
