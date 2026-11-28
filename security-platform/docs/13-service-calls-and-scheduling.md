@@ -10,6 +10,8 @@ A **service call** (job, work order) is any visit: an installation, repair, main
 
 ## Creating a service call — **+ New service call**
 
+The office (owners, administrators, sales, accounting, and custom roles such as *Dispatcher*) creates and schedules service calls. **Technicians don't**: they don't see *+ Service call*, can't drag jobs on the dispatch board, and their edit form leaves out the customer, site, technician, date and duration. They work the jobs assigned to them and message the office if one needs to move. To let technicians log new calls (for example an on-call tech after hours), turn on *Settings → Field rules → Technicians can create service calls*; a call a tech creates is assigned to them, and they still can't move or reassign it.
+
 | Field | Notes |
 |---|---|
 | **Customer**, **Site** | Pick the customer; if they have several locations, pick the site. |
@@ -62,7 +64,7 @@ When you book or move a job, Covenant Systems checks the technician's time. If t
 
 ## The dispatch board
 
-**Menu → Dispatch board** (the *Technician schedule*). A **week** at a time (**‹ Prev**, **This week**, **Next ›**): a row per technician plus an **Unassigned** row, a column per day. **Drag** a job to another technician or day to reassign or move it (the same scheduling checks apply); **double-click** an empty cell to add a job there. Below the board, jobs that aren't scheduled yet wait in a list.
+**Menu → Dispatch board** (the *Technician schedule*). A **week** at a time (**‹ Prev**, **This week**, **Next ›**): a row per technician plus an **Unassigned** row, a column per day. **Drag** a job to another technician or day to reassign or move it (the same scheduling checks apply); **double-click** an empty cell to add a job there. (Technicians see the board but can't drag or add.) Below the board, jobs that aren't scheduled yet wait in a list.
 
 ## The jobs map
 

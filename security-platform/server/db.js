@@ -70,6 +70,7 @@ export const DEFAULT_SETTINGS = {
   logo_key: '',
   icon_key: '', // square company icon: browser tab, home screen, the phone app
   dashboard_defaults: '', // JSON { role: [card ids] }: each role's starting dashboard
+  techs_create_calls: '0', // 1 = technicians may create service calls (e.g. on-call emergencies)
   proposal_valid_days: '30',
   proposal_terms: `1. Scope. We will furnish and install the equipment and services listed above. Work outside this scope will be quoted separately.
 2. Payment. The deposit shown is due at signing; the balance is due on completion. Monthly service fees are billed in advance each month.

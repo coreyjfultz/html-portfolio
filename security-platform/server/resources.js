@@ -299,14 +299,18 @@ function cleanInput(def, body, isCreate, user) {
   return data;
 }
 
-export function create(db, name, body, user) {
+// The parts of a service call only the office changes.
+export const SCHEDULE_FIELDS = ['customer_id', 'site_id', 'technician_id', 'scheduled_start', 'duration_hours'];
+
+// opts.system: the app itself is creating the record (e.g. an inspection's follow-up job), not the user.
+export function create(db, name, body, user, opts = {}) {
   const def = getDef(name);
   if (!canWrite(def, user)) throw new HttpError(403, 'Not allowed');
   return tx(db, () => {
     const data = cleanInput(def, body, true, user);
     if (isScoped(user) && scopeExpr(name) && name !== 'customers') assertRowVisible(db, name, data, user);
     checkSite(db, data, null);
-    HOOKS[name]?.beforeSave?.(db, data, { isCreate: true, existing: null, user, body });
+    HOOKS[name]?.beforeSave?.(db, data, { isCreate: true, existing: null, user, body, system: !!opts.system });
     const keys = Object.keys(data);
     const info = db.prepare(`INSERT INTO "${name}" (${keys.map(k => `"${k}"`).join(',')}) VALUES (${keys.map(() => '?').join(',')})`)
       .run(...keys.map(k => data[k]));
@@ -653,7 +657,19 @@ const HOOKS = {
     afterDelete(db, row) { recalcInvoice(db, row.invoice_id); },
   },
   service_calls: {
-    beforeSave(db, data, { isCreate, existing, user, body }) {
+    beforeSave(db, data, { isCreate, existing, user, body, system }) {
+      // Technicians work the jobs the office schedules for them: they don't create, reschedule,
+      // reassign or cancel service calls (unless the owner allows on-call techs to log new ones).
+      if (isFieldRole(user?.role) && !system) {
+        if (isCreate) {
+          if (getSettings(db).techs_create_calls !== '1') throw new HttpError(403, 'Service calls are created and scheduled by the office. Message or call the office to add one.');
+          if (!data.technician_id && user.technician_id) data.technician_id = user.technician_id;
+        } else {
+          const changed = SCHEDULE_FIELDS.filter(k => k in data && String(data[k] ?? '') !== String(existing[k] ?? ''));
+          if (changed.length) throw new HttpError(403, 'Only the office can reschedule or reassign a job. Message the office if it needs to move.');
+          if (data.status === 'cancelled' && existing.status !== 'cancelled') throw new HttpError(403, 'Only the office can cancel a job. Put it on hold with a note, or message the office.');
+        }
+      }
       if (isCreate) {
         data.number = nextNumber(db, 'call_next_number');
         if (data.labor_rate == null) {
@@ -688,6 +704,9 @@ const HOOKS = {
       if (data.status === 'completed' && existing?.status !== 'completed') enforceCompletionRules(db, { ...existing, ...data }, existing, user, body, data);
       if (data.status === 'completed' && !existing?.completed_at) data.completed_at = nowLocal();
       if (data.status && data.status !== 'completed' && existing?.completed_at) data.completed_at = null;
+    },
+    beforeDelete(db, row, { user } = {}) {
+      if (isFieldRole(user?.role)) throw new HttpError(403, 'Only the office can delete a service call.');
     },
     afterSave(db, row, { existing, user, body }) {
       scheduleNotifications(db, row, existing, body);

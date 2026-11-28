@@ -171,7 +171,7 @@ export function completeReport(db, r, body, user, ip) {
         customer_id: x.customer_id, site_id: x.site_id, title: `Correct deficiencies — FIR-${x.number}`, call_type: 'service', system_type: x.report_type === 'extinguishers' ? 'extinguisher' : 'fire alarm',
         priority: result === 'fail' ? 'high' : 'normal', status: 'new',
         description: `From ${REPORT_TYPES[x.report_type].label} inspection FIR-${x.number} on ${date}:\n${defs.map(d => `• ${d.what}${d.where ? ` (${d.where})` : ''}${d.note ? ` — ${d.note}` : ''}`).join('\n')}`,
-      }, user).id;
+      }, user, { system: true }).id; // unassigned & New: the office schedules it
     }
     db.prepare(`UPDATE inspection_reports SET status = 'completed', result = ?, signed_by = ?, signed_at = ?, signature_key = ?, completed_at = ?, completed_by = ?, followup_call_id = ?,
       updated_at = datetime('now','localtime') WHERE id = ?`).run(result, sig ? name.slice(0, 120) : null, sig ? nowLocal() : null, key, nowLocal(), user.name, followup, x.id);

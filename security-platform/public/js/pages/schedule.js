@@ -1,5 +1,6 @@
 import { html, mount, $, $$, fmtTime, todayStr, addDays, openForm, toast, loading, saveWithConflictCheck } from '../ui.js';
 import { R } from '../api.js';
+import { can } from '../app.js';
 
 const OPEN = 'new,scheduled,in progress,on hold';
 const mondayOf = d => { const dt = new Date(d + 'T12:00:00'); const wd = (dt.getDay() + 6) % 7; return addDays(d, -wd); };
@@ -10,7 +11,7 @@ export async function render(view, _, query) {
     <div class="page-head"><div><h1>Technician schedule</h1><div class="sub" data-range></div></div>
       <div class="actions">
         <button class="btn" data-prev aria-label="Previous week">‹ Prev</button><button class="btn" data-today>This week</button><button class="btn" data-next aria-label="Next week">Next ›</button>
-        <button class="btn primary" data-new>+ Service call</button></div></div>
+        ${can.createCalls() ? html`<button class="btn primary" data-new>+ Service call</button>` : ''}</div></div>
     <div data-body></div>`);
   const body = $('[data-body]', view);
 
@@ -29,7 +30,7 @@ export async function render(view, _, query) {
     const cellJobs = (techId, day) => calls.filter(c => (c.technician_id ?? null) === techId && c.scheduled_start?.slice(0, 10) === day)
       .sort((a, b) => a.scheduled_start.localeCompare(b.scheduled_start));
     const job = c => html`<a class="job ${c.status === 'completed' ? 'done' : ''} ${c.priority === 'emergency' ? 'emergency' : ''}" style="--c:${c.technician_color || '#94a3b8'}"
-        href="#/calls/${c.id}" draggable="true" data-job="${c.id}">
+        href="#/calls/${c.id}" draggable="${can.schedule() ? 'true' : 'false'}" data-job="${c.id}">
         <span class="tm">${c.scheduled_start ? fmtTime(c.scheduled_start) : ''}</span> ${c.priority === 'emergency' ? '🚨 ' : ''}${c.customer_id_label}
         <div class="muted">${c.title}${c.duration_hours ? ` · ${c.duration_hours}h` : ''}${c.status === 'completed' ? ' · ✓' : ''}</div></a>`;
 
@@ -50,14 +51,14 @@ export async function render(view, _, query) {
           const pct = Math.min(100, Math.round(hours / 40 * 100));
           return html`<div class="tech"><span><span class="dot" style="background:${l.color}"></span> ${l.name}</span>
               ${l.id ? html`<div class="small muted">${hours} h booked / 40</div><div class="load-bar ${hours > 40 ? 'over' : ''}"><span style="width:${pct}%"></span></div>` : ''}</div>
-            ${days.map(d => html`<div class="cell ${d === today ? 'today' : ''}" data-tech="${l.id ?? ''}" data-day="${d}" title="Double-click to add a job">${cellJobs(l.id, d).map(job)}</div>`)}`;
+            ${days.map(d => html`<div class="cell ${d === today ? 'today' : ''}" data-tech="${l.id ?? ''}" data-day="${d}" title="${can.createCalls() ? 'Double-click to add a job' : ''}">${cellJobs(l.id, d).map(job)}</div>`)}`;
         })}
       </div></div>
       ${unscheduledBlock(unscheduled, job)}`);
 
-    // drag & drop rescheduling
-    $$('[data-job]', body).forEach(a => a.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', a.dataset.job); e.dataTransfer.effectAllowed = 'move'; }));
-    $$('.cell', body).forEach(cell => {
+    // drag & drop rescheduling (office only)
+    if (can.schedule()) $$('[data-job]', body).forEach(a => a.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', a.dataset.job); e.dataTransfer.effectAllowed = 'move'; }));
+    if (can.schedule()) $$('.cell', body).forEach(cell => {
       cell.addEventListener('dragover', e => { e.preventDefault(); cell.classList.add('drop'); });
       cell.addEventListener('dragleave', () => cell.classList.remove('drop'));
       cell.addEventListener('drop', async e => {
@@ -84,7 +85,7 @@ export async function render(view, _, query) {
   $('[data-prev]', view).addEventListener('click', () => { start = addDays(start, -7); load(); });
   $('[data-next]', view).addEventListener('click', () => { start = addDays(start, 7); load(); });
   $('[data-today]', view).addEventListener('click', () => { start = mondayOf(todayStr()); load(); });
-  $('[data-new]', view).addEventListener('click', () => openForm('service_calls', { defaults: { scheduled_start: `${todayStr()}T08:00` }, onSaved: load }));
+  $('[data-new]', view)?.addEventListener('click', () => openForm('service_calls', { defaults: { scheduled_start: `${todayStr()}T08:00` }, onSaved: load }));
   await load();
 }
 

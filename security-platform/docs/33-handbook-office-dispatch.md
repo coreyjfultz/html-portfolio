@@ -10,6 +10,7 @@ For the people who run the day: answering calls, booking and dispatching jobs, k
 - [ ] **Dashboard:** emergencies, accounts **on test**, alerts (techs short on equipment, vehicle problems), unassigned calls, today's jobs.
 - [ ] **Dispatch board** (this week): everyone has a full, realistic day; nobody is booked while out (🌴) or during blocked time (⛔).
 - [ ] **Who's out today:** reassign any of their jobs.
+- [ ] **Unassigned / New** calls (portal requests, inspection follow-ups): schedule them.
 - [ ] **Start-of-day checks:** if a tech reported something missing, restock them, swap the job, or (owner/admin) **approve the start**.
 - [ ] **My tasks** and the **job chats** (techs' questions come in as *Message the office*).
 
@@ -29,6 +30,8 @@ For the people who run the day: answering calls, booking and dispatching jobs, k
 5. The customer gets a confirmation (email/text per their preference). The tech gets a notification and it's on their calendar.
 
 Customers can also **request service** in the portal; those arrive as new service calls (status *New*) for you to schedule.
+
+**You book the jobs, techs work them.** Technicians can't create, move, reassign, cancel or delete service calls (unless the owner turned on *Technicians can create service calls* for on-call). When a tech messages that a job needs to move or the customer wants more work, you reschedule it or book the new call. Follow-up jobs from failed fire inspections arrive as *New* and unassigned for you to schedule.
 
 **Emergencies** show at the top of the dashboard until someone takes them.
 

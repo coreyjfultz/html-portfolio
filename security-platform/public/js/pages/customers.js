@@ -116,7 +116,7 @@ export async function detail(view, [id], query) {
         <div class="sub">${[c.contact_name, c.account_number ? `Acct ${c.account_number}` : ''].filter(Boolean).join(' · ')}${c.phone ? html`${c.contact_name || c.account_number ? ' · ' : ''}<a href="tel:${c.phone}" data-dial data-customer="${c.id}">📞 ${c.phone}</a>` : ''}</div></div>
       <div class="actions">
         ${editor ? html`<button class="btn" data-edit>Edit</button>` : ''}
-        <button class="btn" data-newcall>+ Service call</button>
+        ${can.createCalls() ? html`<button class="btn" data-newcall>+ Service call</button>` : ''}
         ${editor ? html`<button class="btn" data-portal>Portal access</button>` : ''}
         ${can.manage() ? html`<button class="btn" data-techaccess title="Technicians only see customers on their schedule">Tech access</button>` : ''}
         ${can.sales() ? html`<button class="btn" data-newprop>+ Proposal</button>` : ''}
@@ -127,7 +127,7 @@ export async function detail(view, [id], query) {
 
   $$('[data-tab]', view).forEach(b => b.addEventListener('click', () => { location.hash = `#/customers/${id}?tab=${b.dataset.tab}`; }));
   $('[data-edit]', view)?.addEventListener('click', () => openForm('customers', { record: c, onSaved: reload, onDeleted: () => { location.hash = '#/customers'; } }));
-  $('[data-newcall]', view).addEventListener('click', () => newCall({}));
+  $('[data-newcall]', view)?.addEventListener('click', () => newCall({}));
   $('[data-portal]', view)?.addEventListener('click', () => portalDialog(c));
   $('[data-techaccess]', view)?.addEventListener('click', () => techAccessDialog(c));
   $('[data-newprop]', view)?.addEventListener('click', async () => (await import('./proposals.js')).newProposal({ customer_id: c.id }));
@@ -269,7 +269,7 @@ export async function detail(view, [id], query) {
   if (tab === 'survey') { mount(pane, html`<div class="card" data-survey></div>`); import('../survey-photos.js').then(m => m.surveyGallery($('[data-survey]', pane), { customerId: c.id, canEdit: G.sales.includes(state.user.role), sites: locs })); }
 
   if (tab === 'calls') {
-    mount(pane, html`<div class="card"><div class="card-head"><h2>Service history</h2><button class="btn sm" data-nc>+ Service call</button></div>
+    mount(pane, html`<div class="card"><div class="card-head"><h2>Service history</h2>${can.createCalls() ? html`<button class="btn sm" data-nc>+ Service call</button>` : ''}</div>
       <div class="card-body flush">${dataTable({
         rows: calls, href: x => `#/calls/${x.id}`, empty: 'No service calls yet.',
         columns: [
@@ -279,7 +279,7 @@ export async function detail(view, [id], query) {
           { label: 'Technician', render: x => x.technician_id_label || '—' },
           { label: 'Status', render: x => html`${badge(x.status)} ${x.priority === 'emergency' ? badge('emergency') : ''}` },
         ] })}</div></div>`);
-    $('[data-nc]', pane).addEventListener('click', () => newCall({}));
+    $('[data-nc]', pane)?.addEventListener('click', () => newCall({}));
   }
 
   if (tab === 'billing' && office) {
@@ -361,7 +361,7 @@ function systemCard(res, s) {
   const sys = res === 'camera_systems' ? 'camera' : res === 'alarm_systems' ? 'alarm' : s.system_type === 'sprinkler' ? 'sprinkler' : 'fire alarm';
   return html`<div class="card" style="box-shadow:none"><div class="card-head"><div><h3>${title}</h3>
       <div class="small muted">${[s.site_id_label ? '📍 ' + s.site_id_label.split(' — ')[0] : '', s.brand || s.panel_brand, s.model || s.panel_model, s.system_type && res === 'fire_systems' ? s.system_type : ''].filter(Boolean).join(' · ')}</div></div>
-    <div class="actions">${res === 'fire_systems' ? html`<button class="btn sm" data-inspect="${s.id}">Inspect</button>` : ''}<button class="btn sm ghost" data-svc="${sys}" data-label="${title}">Service</button><button class="btn sm" data-edit-sys="${res}" data-id="${s.id}">Edit</button></div></div>
+    <div class="actions">${res === 'fire_systems' ? html`<button class="btn sm" data-inspect="${s.id}">Inspect</button>` : ''}${can.createCalls() ? html`<button class="btn sm ghost" data-svc="${sys}" data-label="${title}">Service</button>` : ''}<button class="btn sm" data-edit-sys="${res}" data-id="${s.id}">Edit</button></div></div>
     <div class="card-body"><dl class="dl small">${shown.filter(f => f.name !== 'location').map(f => html`<dt>${f.label}</dt><dd>${f.type === 'date' && /next/.test(f.name) ? dueCell(s[f.name]) : renderValue(f, s, res)}</dd>`)}</dl>
     ${s.notes ? html`<div class="small" style="margin-top:10px;white-space:pre-wrap">${s.notes}</div>` : ''}</div></div>`;
 }

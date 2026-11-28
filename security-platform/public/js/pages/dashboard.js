@@ -25,7 +25,7 @@ export async function render(view) {
       <h1>Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${state.user.name.split(' ')[0]}</h1>
       <div class="sub">${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</div></div>
       <div class="actions">
-        ${d.no_customers ? html`<a class="btn" href="#/time-off">Time off</a><a class="btn" href="#/team">Our team</a>` : html`<a class="btn" href="#/calls?new=1">+ Service call</a>`}
+        ${d.no_customers ? html`<a class="btn" href="#/time-off">Time off</a><a class="btn" href="#/team">Our team</a>` : can.createCalls() ? html`<a class="btn" href="#/calls?new=1">+ Service call</a>` : ''}
         ${can.customers() ? html`<a class="btn" href="#/customers?new=1">+ Customer</a>` : ''}
         ${ctx.office && !d.no_customers && !d.monthlyBilled ? html`<a class="btn primary" href="#/invoices?billing=1">Run monthly billing</a>` : ''}
         <button class="btn ghost" data-customize title="Choose which cards you see">⚙ Customize</button>

@@ -1,6 +1,6 @@
 import { html, mount, $, fmtTime, fmtDateTime, badge, typeBadge, num, dataTable, todayStr, addDays, loading } from '../ui.js';
 import { R, GET } from '../api.js';
-import { state } from '../app.js';
+import { state, can } from '../app.js';
 import { transferStock } from './inventory.js';
 import { readinessCard, countDialog } from './truckstock.js';
 import { callsTable } from './calls.js';
@@ -32,7 +32,7 @@ export async function render(view) {
 
   mount(view, html`
     <div class="page-head"><div><h1>My day</h1><div class="sub">${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · ${calls.length} job${calls.length === 1 ? '' : 's'} today</div></div>
-      <div class="actions"><a class="btn primary" href="#/jobs-map">🗺 Today on the map</a><button class="btn" data-sync>Add to my phone calendar</button><a class="btn" href="#/calendar">My calendar</a><a class="btn" href="#/calls?new=1">+ Service call</a></div></div>
+      <div class="actions"><a class="btn primary" href="#/jobs-map">🗺 Today on the map</a><button class="btn" data-sync>Add to my phone calendar</button><a class="btn" href="#/calendar">My calendar</a>${can.createCalls() ? html`<a class="btn" href="#/calls?new=1">+ Service call</a>` : ''}</div></div>
     <div class="stack">
       <div class="card"><div class="card-body" data-clock></div></div>
       ${myOff.map(x => html`<div class="banner good">🌴 Time off approved: ${x.when} <a href="#/time-off">Details</a></div>`)}

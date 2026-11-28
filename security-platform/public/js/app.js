@@ -20,6 +20,9 @@ export const can = {
   people: () => G.people.includes(state.user?.role),
   records: () => G.records.includes(state.user?.role),
   customers_any: () => customerAccess(state.user?.role) !== 'none',
+  // Technicians work their assigned jobs; the office creates and schedules them.
+  createCalls: () => customerAccess(state.user?.role) !== 'none' && (!isFieldRole(state.user?.role) || state.settings?.techs_create_calls === '1'),
+  schedule: () => customerAccess(state.user?.role) !== 'none' && !isFieldRole(state.user?.role),
 };
 
 const NAV = [

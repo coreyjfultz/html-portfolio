@@ -82,6 +82,14 @@ Guide: [15 — Receiving](15-inventory-trucks-and-fleet.md#receiving-supplier-in
 | Require serial numbers for serial-tracked equipment | on |
 | …and a photo of each one's label / warranty info | on |
 
+**Who books jobs**
+
+| Setting | Default |
+|---|---|
+| Technicians can create service calls (e.g. on-call emergencies). A call a tech creates is assigned to them. | off |
+
+Technicians never reschedule, reassign, cancel or delete service calls, whatever this setting says: the office does.
+
 **Truck stock**
 
 | Setting | Default |

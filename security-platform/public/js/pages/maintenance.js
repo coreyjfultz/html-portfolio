@@ -1,5 +1,6 @@
 import { html, mount, $, $$, fmtDate, relDays, typeBadge, dataTable, openForm, promptForm, toast, todayStr, loading } from '../ui.js';
 import { GET, POST } from '../api.js';
+import { can } from '../app.js';
 
 export function completeMaintenance(item, onDone) {
   const isVehicle = !!item.vehicle_id;
@@ -38,7 +39,7 @@ export function maintenanceTable(el, rows, { showCustomer = true, onChange } = {
       { label: 'Due', render: m => html`<b style="${m.overdue ? 'color:var(--bad)' : ''}">${fmtDate(m.due)}</b><div class="small muted">${m.overdue ? 'OVERDUE · ' : ''}${relDays(m.due)}</div>` },
       { label: 'Task', render: m => html`${m.label}<div class="small muted">${m.what}</div>` },
       ...(showCustomer ? [{ label: 'Customer', render: m => m.customer ? html`<a href="#/customers/${m.customer_id}?tab=systems">${m.customer}</a> ${typeBadge(m.customer_type)}${m.phone ? html`<div class="small"><a href="tel:${m.phone}">${m.phone}</a></div>` : ''}` : html`<a href="#/vehicles/${m.vehicle_id}">Fleet vehicle</a>` }] : []),
-      { label: '', cls: 'actions-cell', render: (m) => html`${m.customer_id ? html`<button class="btn sm" data-sched="${rows.indexOf(m)}">Schedule</button>` : ''}
+      { label: '', cls: 'actions-cell', render: (m) => html`${m.customer_id && can.createCalls() ? html`<button class="btn sm" data-sched="${rows.indexOf(m)}">Schedule</button>` : ''}
           <button class="btn sm primary" data-done="${rows.indexOf(m)}">Mark done</button>` },
     ],
   }));

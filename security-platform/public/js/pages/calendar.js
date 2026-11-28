@@ -19,7 +19,7 @@ export async function render(view, _, query) {
         <button class="btn" data-sync>Sync to Outlook / Google</button>
         <a class="btn" href="#/schedule">Dispatch board</a>
         <button class="btn" data-newtask>+ Task</button>
-        <button class="btn primary" data-new>+ Service call</button></div></div>
+        ${can.createCalls() ? html`<button class="btn primary" data-new>+ Service call</button>` : ''}</div></div>
     <div class="filters" data-chips></div>
     <div class="cal-wrap"><div class="cal" data-cal></div></div>
     <div class="card" style="margin-top:16px"><div class="card-head"><h2 data-day-title></h2></div><div class="card-body flush" data-agenda></div></div>`);
@@ -78,7 +78,7 @@ export async function render(view, _, query) {
       })}`);
     $$('.cal-day', view).forEach(el => {
       el.addEventListener('click', () => showDay(el.dataset.day));
-      el.addEventListener('dblclick', () => openForm('service_calls', { defaults: { scheduled_start: `${el.dataset.day}T08:00`, technician_id: selected.size === 1 ? [...selected][0] : null }, onSaved: load }));
+      if (can.createCalls()) el.addEventListener('dblclick', () => openForm('service_calls', { defaults: { scheduled_start: `${el.dataset.day}T08:00`, technician_id: selected.size === 1 ? [...selected][0] : null }, onSaved: load }));
     });
     showDay(days.includes(focusDay) ? focusDay : `${month}-01`);
   };
@@ -107,7 +107,7 @@ export async function render(view, _, query) {
   $('[data-prev]', view).addEventListener('click', () => shift(-1));
   $('[data-next]', view).addEventListener('click', () => shift(1));
   $('[data-today]', view).addEventListener('click', () => { month = today.slice(0, 7); focusDay = today; load(); });
-  $('[data-new]', view).addEventListener('click', () => openForm('service_calls', { defaults: { scheduled_start: `${focusDay}T08:00` }, onSaved: load }));
+  $('[data-new]', view)?.addEventListener('click', () => openForm('service_calls', { defaults: { scheduled_start: `${focusDay}T08:00` }, onSaved: load }));
   $('[data-newtask]', view).addEventListener('click', async () => (await import('./tasks.js')).openTask(null, load, { due_date: focusDay }));
   $('[data-agenda]', view).addEventListener('click', async e => {
     const b = e.target.closest('[data-task],[data-series-task]');

@@ -122,7 +122,7 @@ If you suspect a break-in: follow [19 → If you suspect a break-in or a leak](1
 |---|---|
 | Company details, logo, license #, terms & conditions | Printed on proposals, invoices, inspection reports. Have your attorney review the terms. |
 | Sales tax rate, payment terms, labor rate | Defaults on every proposal and invoice. Confirm tax with your accountant. |
-| **Field rules** | Which job completion rules apply (photos, parts, signature, serials), vehicle check frequency, count day, office location and radius for the time clock. |
+| **Field rules** | Which job completion rules apply (photos, parts, signature, serials), whether technicians may create service calls (off: the office books every job), vehicle check frequency, count day, office location and radius for the time clock. |
 | **Phone & on-call** | Business hours, after-hours routing, on-call rotation, voicemail. |
 | **HR & time off** | Allowances, holidays, who approves. |
 | Payments (Stripe), QuickBooks | How you get paid and how the books stay in sync. |

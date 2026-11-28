@@ -15,7 +15,7 @@ export async function list(view, _, query) {
   };
   mount(view, html`
     <div class="page-head"><div><h1>Service calls</h1><div class="sub">Work orders, installs, inspections and repairs</div></div>
-      <div class="actions"><a class="btn" href="#/jobs-map">${icon('map-pin')} Map</a>${can.staff() ? html`<a class="btn" href="/api/export/service_calls">Export CSV</a>` : ''}<button class="btn primary" data-new>+ New service call</button></div></div>
+      <div class="actions"><a class="btn" href="#/jobs-map">${icon('map-pin')} Map</a>${can.staff() ? html`<a class="btn" href="/api/export/service_calls">Export CSV</a>` : ''}${can.createCalls() ? html`<button class="btn primary" data-new>+ New service call</button>` : ''}</div></div>
     <div class="filters">
       <div class="seg" data-group>
         ${state.user.technician_id ? html`<button data-v="mine">My calls</button>` : ''}
@@ -50,9 +50,9 @@ export async function list(view, _, query) {
   $('[data-uninv]', view).addEventListener('change', e => { f.uninvoiced = e.target.checked; load(); });
   let t;
   $('[data-q]', view).addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; load(); }, 250); });
-  $('[data-new]', view).addEventListener('click', () => newCall());
+  $('[data-new]', view)?.addEventListener('click', () => newCall());
   await load();
-  if (query.new) newCall();
+  if (query.new && can.createCalls()) newCall();
 }
 
 export function newCall(defaults = {}) {
@@ -158,7 +158,7 @@ export async function detail(view, [id]) {
           ] })}</div></div>
     </div>`);
 
-  $('[data-edit]', view).addEventListener('click', () => openForm('service_calls', { record: c, onSaved: reload, onDeleted: () => { location.hash = '#/calls'; }, allowDelete: office }));
+  $('[data-edit]', view).addEventListener('click', () => openForm('service_calls', { record: c, onSaved: reload, onDeleted: () => { location.hash = '#/calls'; }, allowDelete: office, ...(can.schedule() ? {} : { hide: ['customer_id', 'site_id', 'technician_id', 'scheduled_start', 'duration_hours'] }) }));
   $('[data-onway]', view)?.addEventListener('click', () => promptForm({
     title: 'Let the customer know you’re on the way',
     intro: html`<p class="muted" style="margin-top:0">${cust.name} gets a text${cust.email ? ' and email' : ''} (per their preferences).</p>`,

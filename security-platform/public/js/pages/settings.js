@@ -232,6 +232,9 @@ export async function render(view, _, query) {
         ['require_serials', 'Require serial numbers for serial-tracked equipment used on the job', 'check'],
         ['require_serial_photos', '…and a photo of each one’s label / warranty info', 'check'],
       ], note: 'Owners and administrators can still complete a job without them by giving a reason, which is saved on the job.' },
+      { title: 'Who books jobs', fields: [
+        ['techs_create_calls', 'Technicians can create service calls (for example, an on-call tech logging an after-hours emergency). New calls are assigned to the tech who made them.', 'check'],
+      ], note: 'Technicians never reschedule, reassign, cancel or delete jobs: the office does. They work the jobs on their schedule and message the office if something needs to move.' },
       { title: 'Truck stock', fields: [
         ['truck_count_day', 'Weekly truck count day', 'select', ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => [String(i), d])],
         ['truck_count_reminders', 'Text each tech a reminder on count day; flag trucks that are overdue', 'check'],

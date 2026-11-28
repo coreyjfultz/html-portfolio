@@ -14,7 +14,7 @@ Roles are separate from **supervisors** (who reports to whom). A supervisor appr
 | **Administrator** | Runs the business day to day: customers, scheduling, billing, inventory, the team and settings, but not owner accounts, backups or roles. |
 | **Sales** | Leads, the pipeline, site surveys, estimates, proposals and agreements. No invoices or financial reports. |
 | **Accounting** | Invoices, payments, expenses, receiving, reports, QuickBooks, pay stubs & benefits. Can see (not edit) proposals. |
-| **Technician** | Their own jobs and schedule, the customers on that schedule (systems, passwords, monitoring), photos, signatures, their truck's inventory. No billing. |
+| **Technician** | Their own jobs and schedule, the customers on that schedule (systems, passwords, monitoring), photos, signatures, their truck's inventory. Works the jobs the office books; doesn't create or reschedule them. No billing. |
 | **HR** | Everyone's timesheets, time off, balances and holidays, users and supervisors, pay stubs & benefits, chat records. **No customers, jobs or billing.** |
 
 ### What each built-in role can do
@@ -31,7 +31,8 @@ Roles are separate from **supervisors** (who reports to whom). A supervisor appr
 | Pipeline | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ |
 | **Proposals & agreements**: create, send | ✅ | ✅ | ✅ | 👁 | ➖ | ➖ |
 | Site survey photos (take, mark up, put on proposals) | ✅ | ✅ | ✅ | 👁 | ➖ | ➖ |
-| **Service calls**: view / create / update | ✅ | ✅ | ✅ | ✅ | 🔸 own customers | ➖ |
+| **Service calls**: view / create / update | ✅ | ✅ | ✅ | ✅ | 🔸 work their own jobs* | ➖ |
+| Schedule, reschedule, reassign, cancel, delete service calls | ✅ | ✅ | ✅ | ✅ | ➖ | ➖ |
 | Override scheduling conflicts (double booking, travel time, time off, blocked time) | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
 | Override job completion rules, pre-approve "no signature" | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
 | Let a tech start without the start-of-day check | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
@@ -62,6 +63,8 @@ Roles are separate from **supervisors** (who reports to whom). A supervisor appr
 | Settings (company, payments, texts, phone, field rules, tracking…) | ✅ | ✅ | ➖ | ➖ | ➖ | 🔸 HR tab only |
 | **Backups**, restore, recover a deleted customer | ✅ | ➖ | ➖ | ➖ | ➖ | ➖ |
 | Activity log | ✅ | ✅ | ➖ | ➖ | ➖ | ➖ |
+
+\* Technicians update the jobs assigned to them (status, notes, photos, parts, signature, completion) but don't create, move, reassign, cancel or delete them: the office does. *Settings → Field rules → Technicians can create service calls* lets them log new calls (assigned to themselves), for example on call.
 
 "Own schedule" is explained next.
 

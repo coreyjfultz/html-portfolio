@@ -27,6 +27,7 @@ Everything a field technician needs to know to use Covenant Systems every day: t
 - **Other customers are hidden** on purpose. If you need one (looking at a system before a quote, helping a coworker), ask the office; an owner or administrator can give you **temporary access** for a few hours or days.
 - If you answer an **after-hours call** through the company line, you can see that caller's account for 24 hours.
 - You don't see billing, invoices, prices paid, or other people's time off details.
+- **The office books your jobs.** Administrators and dispatchers create service calls, set the time and duration, and assign them to you. You can't create, move, reassign, cancel or delete a job. You work it: *On my way*, start, photos, parts, notes, signature, complete, or put it **on hold** with a note. If a job needs to move, or the customer wants more work done, **message the office** from the job (or call). Your company can let techs create service calls (for example for on-call emergencies); if it does, a call you create is assigned to you.
 
 ---
 
@@ -145,7 +146,7 @@ Tap the customer's phone number in the app. The first time, it asks for your mob
 
 **On-call & phone** shows who's on call now and next. My Day shows a banner when it's you. You get a calendar invite for your shift and a text before it starts.
 
-When an after-hours call comes in, your phone rings with the company number. You'll hear *"After hours call from [customer]. Press 1 to accept."* **Press 1** to be connected. If you don't answer (or don't press 1), the **backup** tech is tried, then voicemail. After you answer, you can see that customer in the app for 24 hours. Create a service call for the visit if one is needed.
+When an after-hours call comes in, your phone rings with the company number. You'll hear *"After hours call from [customer]. Press 1 to accept."* **Press 1** to be connected. If you don't answer (or don't press 1), the **backup** tech is tried, then voicemail. After you answer, you can see that customer in the app for 24 hours. If you go out, **call or text the office (or the on-call dispatcher)** so they create the service call for the visit; if your company allows techs to create service calls, you can add it yourself.
 
 Can't cover your shift? Tell the office **before** it starts so they can change the schedule.
 
@@ -220,6 +221,8 @@ If your company turned it on, **My pay & benefits** links to the payroll site (p
 | Can't complete the job | Read the list it shows: photos, parts, signature, serials or label photos. |
 | Customer isn't there to sign | Call the office before leaving; only an owner/admin can approve no signature. |
 | Need a customer I can't see | Ask the office for temporary access. |
+| Job needs to move, or the customer wants extra work | Message the office from the job; they reschedule it or book a new call. |
+| No *+ Service call* button | Normal: the office creates and schedules jobs. |
 | Wrong part count on my truck | Add missing parts to the jobs they were used on; your weekly count corrects the rest. |
 | Forgot to clock out | Message the office/HR today. |
 | Notifications stopped | Open the app from the Home Screen icon; Team chat → Turn on; check phone notification settings. |
