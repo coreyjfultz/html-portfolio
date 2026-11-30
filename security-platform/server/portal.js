@@ -8,11 +8,13 @@ import crypto from 'node:crypto';
 import { getSettings, tx } from './db.js';
 import { HttpError, create, get, list, registerHooks, todayLocal } from './resources.js';
 import { hashPassword, verifyPassword, validatePassword, audit, loginAllowed, recordFailedLogin, clearLogins } from './security.js';
-import { queue, sendEmail, appUrl } from './notify.js';
+import { queue, sendEmail, sendSms, appUrl } from './notify.js';
 import { checkoutForInvoice, checkoutForSetup, listMethods, removeMethod, setDefaultMethod, stripeConfig } from './payments.js';
 import { sendImage } from './media.js';
 import { signingUrl } from './proposals.js';
 import { render as renderMessage } from './templates.js';
+import { raiseAlert } from './alerts.js';
+import { openSlots, bookSlot, cancelBooking, bookingConfig, BOOKABLE } from './booking.js';
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const newToken = () => crypto.randomBytes(24).toString('base64url');
@@ -306,7 +308,9 @@ export function registerPortalRoutes(r) {
     const id = pickAccount(db, u, query.account);
     const calls = list(db, 'service_calls', { customer_id: id, status__not: 'cancelled', limit: 200 });
     const photos = db.prepare(`SELECT p.id, p.service_call_id, p.kind, p.caption FROM job_photos p JOIN service_calls s ON s.id = p.service_call_id WHERE s.customer_id = ? AND p.show_customer = 1 ORDER BY p.id`).all(id);
-    return calls.map(c => ({ ...publicCall(c), photos: photos.filter(p => p.service_call_id === c.id).map(({ id: pid, kind, caption }) => ({ id: pid, kind, caption })) }));
+    const notice = bookingConfig(db).notice * 3600e3;
+    const canCancel = c => ['new', 'scheduled'].includes(c.status) && String(c.description || '').includes('Booked online') && !!c.scheduled_start && new Date(c.scheduled_start).getTime() - Date.now() > notice;
+    return calls.map(c => ({ ...publicCall(c), can_cancel: canCancel(c), photos: photos.filter(p => p.service_call_id === c.id).map(({ id: pid, kind, caption }) => ({ id: pid, kind, caption })) }));
   });
 
   r('GET', '/api/portal/photos/:id', null, ({ db, req, params, res }) => {
@@ -376,6 +380,39 @@ export function registerPortalRoutes(r) {
     }, { id: null, name: `${u.name} (portal)`, role: 'owner' });
     officeAlert(db, `New service request: ${title}`, `${u.name} requested service through the portal.\n\n${title}\n${body.description || ''}${pref ? `\nPreferred: ${pref}, ${windows[body.window] || 'any time'}` : ''}\n\n${appUrl(db)}/#/calls/${call.id}`, { type: 'service_call', id: call.id });
     return { ok: true, number: call.number };
+  });
+
+  // Online booking: open times, book one, cancel one booked online.
+  r('GET', '/api/portal/booking', null, ({ db, req, query }) => {
+    const u = need(db, req);
+    const id = pickAccount(db, u, query.account);
+    const cfg = bookingConfig(db);
+    return { on: cfg.on, mode: cfg.mode, types: cfg.types.map(t => ({ value: t, label: BOOKABLE[t] })), days: cfg.on ? openSlots(db, id) : [] };
+  });
+  r('POST', '/api/portal/book', null, ({ db, req, body }) => {
+    const u = need(db, req);
+    const id = pickAccount(db, u, body.account);
+    const title = String(body.title || '').trim();
+    if (title.length < 3) throw new HttpError(400, 'Tell us briefly what you need help with');
+    const site = body.location_id ? db.prepare('SELECT id FROM locations WHERE id = ? AND customer_id = ?').get(Number(body.location_id), id) : null;
+    const b = bookSlot(db, { customerId: id, siteId: site?.id, start: String(body.start || ''), callType: body.call_type, systemType: body.system_type, title, description: body.description, byName: u.name });
+    officeAlert(db, `Booked online${b.confirmed ? '' : ' — please assign'}: ${title} (${b.when})`, `${u.name} booked ${b.when} through the portal.${b.confirmed ? `\nAssigned to ${b.technician}.` : '\nAssign a technician and confirm.'}\n\n${title}\n${body.description || ''}\n\n${appUrl(db)}/#/calls/${b.call.id}`, { type: 'service_call', id: b.call.id });
+    raiseAlert(db, { kind: 'online_booking', severity: b.confirmed ? 'info' : 'warn', roles: 'owner,admin', link: `#/calls/${b.call.id}`,
+      title: `Booked online${b.confirmed ? '' : ' — please assign'}: ${title}`, body: `${u.name} · ${b.when}${b.confirmed ? ` · ${b.technician}` : ''}` });
+    if (!b.confirmed) {
+      const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+      const msg = renderMessage(db, 'booking_received', { customer: c.contact_name || c.name, when: b.when, type: BOOKABLE[body.call_type].toLowerCase() });
+      if (c.email && c.notify_email) queue(() => sendEmail(db, { to: c.email, subject: msg.subject, text: msg.text, related: { type: 'service_call', id: b.call.id }, customerId: id }));
+      if (c.phone && c.notify_sms) queue(() => sendSms(db, { to: c.phone, body: msg.sms, related: { type: 'service_call', id: b.call.id }, customerId: id }));
+    }
+    return { ok: true, number: b.call.number, when: b.when, confirmed: b.confirmed, technician: b.technician ? b.technician.split(' ')[0] : null };
+  });
+  r('POST', '/api/portal/service-calls/:id/cancel', null, ({ db, req, params, body }) => {
+    const u = need(db, req);
+    const id = pickAccount(db, u, body.account);
+    const c = cancelBooking(db, id, Number(params.id), u.name);
+    officeAlert(db, `Cancelled online: ${c.title}`, `${u.name} cancelled SC-${c.number} (${c.scheduled_start?.replace('T', ' ') || ''}) through the portal.\n\n${appUrl(db)}/#/calls/${c.id}`, { type: 'service_call', id: c.id });
+    return { ok: true };
   });
 
   // "Request equipment": becomes a draft proposal for the sales team to price.

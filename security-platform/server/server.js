@@ -221,6 +221,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   // Weekly published gas prices (job truck costs), checked daily when turned on.
   import('./jobcost.js').then(m => { const tick = () => m.refreshGasPrices(db).catch(e => { if (!/not using/.test(e.message)) console.error('gas prices', e.message); }); setTimeout(tick, 90e3).unref(); setInterval(tick, 24 * 3600e3).unref(); });
+  // Automatic billing: create, send and collect recurring invoices once a day (when turned on).
+  import('./autobill.js').then(m => m.scheduleAutoBilling(db));
   // Commissions that became due; early each month, alerts for sales bases that were missed.
   import('./commissions.js').then(m => m.scheduleGoalAlerts(db));
   // Expenses from QuickBooks (purchases and bills), hourly while connected.

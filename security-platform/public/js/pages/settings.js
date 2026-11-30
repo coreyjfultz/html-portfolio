@@ -17,7 +17,7 @@ const SETTINGS = [
 export async function render(view, _, query) {
   const role = state.user.role;
   const mg = G.manage.includes(role);
-  const TABS = [['overview', 'All settings', mg], ['company', 'Company & billing', mg], ['payments', 'Payments', mg], ['notifications', 'Texts & email', mg], ['messages', 'Message templates', mg], ['rmr', 'Raise prices', mg], ['calendars', 'Calendars', mg], ['receiving', 'Receiving', mg], ['field', 'Field rules', mg], ['phone', 'Phone & on-call', mg], ['tracking', 'Tracking & maps', mg], ['hr', 'HR & time off', G.hr.includes(role)], ['dashboard', 'Dashboards', mg], ['assistant', 'Help assistant', mg], ['users', 'Users & logins', G.people.includes(role)], ['roles', 'Roles & permissions', mg || G.people.includes(role)], ['audit', 'Activity log', mg], ['data', 'Backup & data', mg], ['import', 'Import (WorkHorse)', mg]].filter(t => t[2]);
+  const TABS = [['overview', 'All settings', mg], ['company', 'Company & billing', mg], ['payments', 'Payments', mg], ['billing', 'Automatic billing & booking', mg], ['notifications', 'Texts & email', mg], ['messages', 'Message templates', mg], ['rmr', 'Raise prices', mg], ['calendars', 'Calendars', mg], ['receiving', 'Receiving', mg], ['field', 'Field rules', mg], ['phone', 'Phone & on-call', mg], ['tracking', 'Tracking & maps', mg], ['hr', 'HR & time off', G.hr.includes(role)], ['dashboard', 'Dashboards', mg], ['assistant', 'Help assistant', mg], ['users', 'Users & logins', G.people.includes(role)], ['roles', 'Roles & permissions', mg || G.people.includes(role)], ['audit', 'Activity log', mg], ['data', 'Backup & data', mg], ['import', 'Import (WorkHorse)', mg]].filter(t => t[2]);
   const tab = TABS.some(t => t[0] === query.tab) ? query.tab : TABS[0]?.[0];
   mount(view, html`<div class="page-head"><div><h1>Settings</h1><div class="sub">${mg ? 'Company, users and data' : 'The settings your role can change'}</div></div></div>
     <div class="tabs">${TABS.map(([k, l]) => html`<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`)}</div>
@@ -215,6 +215,7 @@ export async function render(view, _, query) {
   if (tab === 'overview') await (await import('./settings-overview.js')).overviewPane(pane);
   if (tab === 'rmr') await (await import('./settings-overview.js')).rmrPane(pane);
   if (tab === 'messages') await (await import('./settings-messages.js')).messagesPane(pane);
+  if (tab === 'billing') await (await import('./settings-billing.js')).billingPane(pane, { settingsCards, wireSettingsCards });
   if (tab === 'import') await (await import('./settings-import.js')).importPane(pane);
   if (tab === 'hr') await hrPane(pane);
   if (tab === 'dashboard') await dashboardPane(pane);

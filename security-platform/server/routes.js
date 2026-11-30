@@ -78,6 +78,8 @@ import {
 
 import { G, ROLES } from '../public/js/schema.js';
 import { render as renderMessage, registerTemplateRoutes, registerRmrRoutes } from './templates.js';
+import { billingPlan, lineFor, monthsOf, createMonthlyInvoice, registerAutoBillingRoutes } from './autobill.js';
+import { registerBookingAdminRoutes } from './booking.js';
 const ALL = G.all;
 const MANAGE = G.manage;
 const BILLING = G.billing;
@@ -507,6 +509,8 @@ export function buildRoutes() {
   registerReportHubRoutes(r);
   registerTemplateRoutes(r);
   registerImportRoutes(r);
+  registerAutoBillingRoutes(r);
+  registerBookingAdminRoutes(r);
   registerRmrRoutes(r);
 
   // ------------------------------------------------------------ fire inspection reports
@@ -924,39 +928,12 @@ export function buildRoutes() {
   r('POST', '/api/invoices/generate-monthly', BILLING, ({ db, body, user }) => {
     const period = /^\d{4}-\d{2}$/.test(body.period || '') ? body.period : todayLocal().slice(0, 7);
     const issue = todayLocal().slice(0, 7) === period ? todayLocal() : `${period}-01`;
-    const customers = db.prepare(`SELECT c.id, c.name, c.type FROM customers c WHERE c.status = 'active'
-      AND EXISTS (SELECT 1 FROM recurring_charges rc WHERE rc.customer_id = c.id AND rc.active = 1)
-      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = c.id AND i.kind = 'monthly' AND i.period = ? AND i.status <> 'void')
-      ORDER BY c.name`).all(period);
-    // Quarterly / 6-month / yearly charges are billed only in their months, for the whole period.
-    const months = ch => BILLING_FREQ[ch.frequency]?.months || 1;
-    const dueIn = (ch, p) => {
-      const start = /^\d{4}-\d{2}$/.test(ch.start_month || '') ? ch.start_month : p;
-      const diff = (Number(p.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(p.slice(5, 7)) - Number(start.slice(5, 7));
-      return diff >= 0 && diff % months(ch) === 0;
-    };
-    const charges = { all: id => db.prepare('SELECT * FROM recurring_charges WHERE customer_id = ? AND active = 1 ORDER BY id').all(id).filter(ch => dueIn(ch, period)) };
-    const lineFor = ch => {
-      const n = months(ch);
-      if (n === 1) return { description: `${ch.description} — ${monthLabel(period)}`, unit_price: ch.amount };
-      const d = new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)) - 1 + n - 1, 1);
-      const end = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      return { description: `${ch.description} — ${monthLabel(period)} to ${monthLabel(end)} (${n} months × $${Number(ch.amount).toFixed(2)})`, unit_price: round2(ch.amount * n) };
-    };
-    const preview = customers.map(c => {
-      const ch = charges.all(c.id);
-      return { customer_id: c.id, name: c.name, type: c.type, amount: round2(ch.reduce((s, x) => s + lineFor(x).unit_price, 0)), lines: ch.length,
-        detail: ch.map(x => `${x.description}${months(x) > 1 ? ` (${BILLING_FREQ[x.frequency].adverb})` : ''}`).join(', ') };
-    }).filter(c => c.lines > 0);
-    if (body.dry_run) return { period, label: monthLabel(period), customers: preview, total: round2(preview.reduce((s, p) => s + p.amount, 0)) };
-    const created = tx(db, () => customers.filter(c => charges.all(c.id).length).map(c => {
-      const inv = create(db, 'invoices', { customer_id: c.id, kind: 'monthly', period, issue_date: issue, status: body.as_draft ? 'draft' : 'sent' }, user);
-      for (const ch of charges.all(c.id)) {
-        const l = lineFor(ch);
-        create(db, 'invoice_items', { invoice_id: inv.id, description: l.description, qty: 1, unit_price: l.unit_price, taxable: ch.taxable }, user);
-      }
-      return inv.id;
-    }));
+    const plan = billingPlan(db, period);
+    const preview = plan.map(({ customer: c, charges: ch }) => ({ customer_id: c.id, name: c.name, type: c.type, lines: ch.length,
+      amount: round2(ch.reduce((t, x) => t + lineFor(x, period).unit_price, 0)),
+      detail: ch.map(x => `${x.description}${monthsOf(x) > 1 ? ` (${BILLING_FREQ[x.frequency].adverb})` : ''}`).join(', ') }));
+    if (body.dry_run) return { period, label: monthLabel(period), customers: preview, total: round2(preview.reduce((t, x) => t + x.amount, 0)) };
+    const created = tx(db, () => plan.map(({ customer, charges }) => createMonthlyInvoice(db, customer, charges, period, { issue, status: body.as_draft ? 'draft' : 'sent', user }).id));
     audit(db, user, 'monthly billing run', 'invoices', null, `${period}: ${created.length} invoices`);
     return { period, created: created.length };
   });

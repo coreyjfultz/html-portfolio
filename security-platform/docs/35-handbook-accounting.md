@@ -8,6 +8,8 @@ For whoever keeps the money side: invoicing jobs, the monthly billing run (month
 
 > **New:** the **Reports** hub has the day-to-day accounting reports — invoice register, sales tax, cash receipts, **deposit slip** (cash & checks for the bank), card declines, invoices to print & mail, subscriptions and the daily report — all with dates, an office filter and CSV. **Commissions & goals** is where you **mark commissions paid** with payroll.
 
+> **Automatic billing:** once it's turned on (Settings → Automatic billing & booking), recurring invoices are created and sent by themselves and autopay customers are charged on the due date, with retries. Your job becomes the morning **billing summary** email, the **autopay declined** alerts, and **Reports → Invoices to print & mail** for customers on mail.
+
 ## 1. Daily
 
 - [ ] **Clock in.**

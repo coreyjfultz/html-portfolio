@@ -260,12 +260,22 @@ Customers get their own sign-in at **`https://app.yourcompany.com/portal`**, com
 | **Invoices** | Every invoice; open, print/save as PDF; **Pay now** by card or bank (with Stripe set up). |
 | **Payment methods** | Save a card or bank account, choose the default, remove one. Card and bank numbers stay with Stripe ([16](16-billing-and-accounting.md#online-payments-with-stripe)). |
 | **Service** | Past and upcoming service calls with the technician's **before/after photos** and the sign-off. |
-| **Request service** | Describe the problem, preferred day/time; it arrives as a new service call for the office. |
+| **Book a visit** | Describe the problem, choose the kind of visit and **pick an open day and time** ([below](#online-booking)). If none fit — or online booking is off — they send a request with a preferred day and morning/afternoon instead. They can **cancel** a visit they booked online until the minimum notice. |
 | **Request equipment** | Ask for more cameras, sensors, etc.; it arrives as a draft quote for sales. |
 | **Agreements** | Their proposals and agreements; sign ones waiting for signature. |
 | **Systems** | The systems you have on file for them (no passwords or codes are shown), with upcoming inspection dates and their **fire inspection reports**. |
 | **Monitoring** | Their monitoring account(s) and recent alarm activity. |
 | **Profile** | Update contact details and **text/email preferences**, change password. |
 | **Switch business** | Owners with several businesses (parent account) switch between them. |
+
+### Online booking
+
+Customers see the open times for the next couple of weeks and pick one (**Settings → Automatic billing & booking → Online booking**):
+
+- **Times** come from your **office hours** (Settings → Phone & on-call: days, opening and closing time), cut into slots (e.g. 2 hours), starting after the minimum notice (e.g. 24 hours) and up to *N* days ahead.
+- A time is offered only when **a technician is free**: not on another job (as lead or helper), not on approved time off, and not on a **company holiday**. Customers of an office get that office's technicians. Untick **Customers can book online with this technician** on anyone who shouldn't be booked this way.
+- **Hold and confirm** (default): the time is held (no one else can take the last free technician), the job appears unassigned at that time with an alert, the customer gets *"We received your booking"*; the office assigns the technician, which sends the normal confirmation.
+- **Instant**: the least-busy free technician is assigned and the customer gets the confirmation straight away.
+- Choose which kinds of visit can be booked (service, maintenance, inspection, estimate). Emergencies should still call.
 
 The customer portal is optional: everything also works by email links (pay this invoice, sign this agreement) without customers ever creating an account.

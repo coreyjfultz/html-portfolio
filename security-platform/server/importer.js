@@ -296,10 +296,14 @@ export function runImport(db, files, user) {
         // "Total" includes sales tax where it's charged (e.g. Ohio): keep the price before tax and mark it taxable.
         amount: money(sb['Sub Total']) || money(sb.Total), frequency: freq, start_month: next ? next.slice(0, 7) : undefined,
         taxable: money(sb.Total) > money(sb['Sub Total']) + 0.004 ? 1 : 0, active: live ? 1 : 0,
+        days_in_advance: sb['Days in Advance'] !== '' && sb['Days in Advance'] != null ? Number(sb['Days in Advance']) || 0 : undefined,
         system_type: sb.System ? systemOf(sb.System) : systemOf(sb.Products),
       });
       patch(db, 'customers', cust, { email: email(sb.Email) || undefined, contact_name: sb['Contact Name'] || undefined,
-        notify_email: /email/i.test(sb['Delivery Method']) ? 1 : undefined, preferred_payment: sb['Billing Type'] === 'Auto Draft' ? 'card' : undefined }, { keepLocal: ['email', 'contact_name'] });
+        notify_email: /email/i.test(sb['Delivery Method']) ? 1 : undefined, preferred_payment: sb['Billing Type'] === 'Auto Draft' ? 'card' : undefined,
+        autopay: live && sb['Billing Type'] === 'Auto Draft' ? 1 : undefined,
+        invoice_delivery: /email/i.test(sb['Delivery Method']) && /mail/i.test(sb['Delivery Method'].replace(/email/gi, '')) ? 'email and mail' : /mail/i.test(sb['Delivery Method']) && !/email/i.test(sb['Delivery Method']) ? 'mail' : sb['Delivery Method'] ? 'email' : undefined,
+      }, { keepLocal: ['email', 'contact_name'] });
     }
 
     // 6. Products → inventory items

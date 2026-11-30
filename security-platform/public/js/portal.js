@@ -165,31 +165,77 @@ async function service(view) {
     <div class="small muted">${c.scheduled_start ? fmtDateTime(c.scheduled_start) : 'We’ll call you to schedule'}${c.technician ? ` · ${c.technician}` : ''}${c.site ? ` · ${c.site.split(' — ')[0]}` : ''}</div>
     ${c.resolution ? html`<p style="white-space:pre-wrap;margin:8px 0 0">${c.resolution}</p>` : ''}
     ${c.photos.length ? html`<div class="photo-grid" style="margin-top:10px">${c.photos.map(p => html`<figure class="photo"><a href="/api/portal/photos/${p.id}" target="_blank" rel="noopener"><img src="/api/portal/photos/${p.id}" loading="lazy" alt="${p.kind} photo"></a><figcaption>${p.kind}${p.caption ? ` · ${p.caption}` : ''}</figcaption></figure>`)}</div>` : ''}
-    ${c.signed_by ? html`<div class="small muted" style="margin-top:8px">✔ Signed off by ${c.signed_by}</div>` : ''}</div></div>`;
-  mount(view, html`<div class="row" style="justify-content:space-between"><h1 class="p-h1">Service</h1><a class="btn primary" href="#/request">+ Request service</a></div>
+    ${c.signed_by ? html`<div class="small muted" style="margin-top:8px">✔ Signed off by ${c.signed_by}</div>` : ''}
+    ${c.can_cancel ? html`<div style="margin-top:8px"><button class="btn sm ghost danger" data-cancel="${c.id}">Cancel this visit</button></div>` : ''}</div></div>`;
+  mount(view, html`<div class="row" style="justify-content:space-between"><h1 class="p-h1">Service</h1><a class="btn primary" href="#/request">+ Book a visit</a></div>
     <h3 class="p-h3">Upcoming & requested</h3>${upcoming.length ? upcoming.map(card) : html`<div class="muted">Nothing scheduled.</div>`}
     <h3 class="p-h3">History</h3>${past.length ? past.map(card) : html`<div class="muted">No completed visits yet.</div>`}`);
+  $$('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
+    if (!await confirmDialog('Cancel this visit?', { okLabel: 'Cancel visit', danger: true })) return;
+    try { await api('POST', `/api/portal/service-calls/${b.dataset.cancel}/cancel`, { account: S.account }); toast('Visit cancelled'); service(view); } catch (e) { toast(e.message, 'error'); }
+  }));
 }
 
 async function requestService(view) {
-  const locs = await api('GET', acct('/api/portal/locations'));
+  const [locs, bk] = await Promise.all([api('GET', acct('/api/portal/locations')), api('GET', acct('/api/portal/booking')).catch(() => ({ on: false, days: [], types: [] }))]);
   const min = addDays(todayStr(), 1);
-  mount(view, html`<a href="#/service">← Service</a><h1 class="p-h1">Request service</h1>
+  const canBook = bk.on && bk.days.length;
+  let day = canBook ? bk.days[0].date : null, slot = null, mode = canBook ? 'book' : 'request';
+  mount(view, html`<a href="#/service">← Service</a><h1 class="p-h1">${canBook ? 'Book a visit' : 'Request service'}</h1>
     <div class="card"><div class="card-body"><div class="err-box hidden" data-err></div><form class="stack" data-f style="gap:12px">
-      <div class="field"><label for="t">What do you need help with?</label><input id="t" name="title" placeholder="e.g. Camera 3 is offline, keypad beeping, annual inspection" required></div>
-      <div class="field"><label for="sys">System</label><select id="sys" name="system_type">${[['alarm', 'Alarm / security'], ['camera', 'Cameras'], ['fire alarm', 'Fire alarm'], ['sprinkler', 'Sprinkler'], ['extinguisher', 'Fire extinguishers'], ['access control', 'Access control'], ['other', 'Something else']].map(([v, l]) => html`<option value="${v}">${l}</option>`)}</select></div>
+      <div class="field"><label for="t">What do you need help with?</label><input type="text" id="t" name="title" placeholder="e.g. Camera 3 is offline, keypad beeping, annual inspection" required></div>
+      <div class="form-grid">
+        ${bk.types?.length ? html`<div class="field"><label for="ct">Kind of visit</label><select id="ct" name="call_type">${bk.types.map(t => html`<option value="${t.value}">${t.label}</option>`)}</select></div>` : ''}
+        <div class="field"><label for="sys">System</label><select id="sys" name="system_type">${[['alarm', 'Alarm / security'], ['camera', 'Cameras'], ['fire alarm', 'Fire alarm'], ['sprinkler', 'Sprinkler'], ['extinguisher', 'Fire extinguishers'], ['access control', 'Access control'], ['other', 'Something else']].map(([v, l]) => html`<option value="${v}">${l}</option>`)}</select></div></div>
       ${locs.length ? html`<div class="field"><label for="loc">Location</label><select id="loc" name="location_id"><option value="">Main address</option>${locs.map(l => html`<option value="${l.id}">${l.name}${l.address ? ` — ${l.address}` : ''}</option>`)}</select></div>` : ''}
       <div class="field"><label for="d">Details (optional)</label><textarea id="d" name="description" placeholder="Anything that helps our technician: what happened, when, error messages…"></textarea></div>
-      <div class="form-grid"><div class="field"><label for="pd">Preferred day</label><input id="pd" type="date" name="preferred_date" min="${min}" value="${min}"></div>
-        <div class="field"><label for="w">Time of day</label><select id="w" name="window"><option value="any">Any time</option><option value="morning">Morning (8–12)</option><option value="afternoon">Afternoon (12–5)</option></select></div></div>
-      <label class="row"><input type="checkbox" name="urgent"> It's urgent (system down / safety issue)</label>
-      <button class="btn primary">Send request</button>
-      <p class="small muted" style="margin:0">We'll confirm the exact time by text or email.${S.company.phone ? html` For emergencies call <a href="tel:${S.company.phone}">${S.company.phone}</a>.` : ''}</p></form></div></div>`);
+      <div data-book ${mode === 'book' ? '' : 'hidden'}>
+        <label style="font-weight:600;display:block;margin-bottom:6px">Pick a day and time</label>
+        <div class="slot-days" data-days>${(bk.days || []).map(d => html`<button type="button" class="slot-day" data-day="${d.date}">${d.label.split(',')[0]}<small>${d.label.split(', ')[1] || ''}</small></button>`)}</div>
+        <div class="slot-times" data-times></div>
+        <p class="small muted" style="margin:6px 0 0">${bk.mode === 'instant' ? 'You’ll get a confirmation right away with your technician’s name.' : 'We’ll hold this time and confirm your technician shortly.'}
+          <a href="#" data-switch="request">None of these work?</a></p>
+      </div>
+      <div data-request ${mode === 'request' ? '' : 'hidden'}>
+        <div class="form-grid"><div class="field"><label for="pd">Preferred day</label><input id="pd" type="date" name="preferred_date" min="${min}" value="${min}"></div>
+          <div class="field"><label for="w">Time of day</label><select id="w" name="window"><option value="any">Any time</option><option value="morning">Morning (8–12)</option><option value="afternoon">Afternoon (12–5)</option></select></div></div>
+        <label class="row" style="margin-top:8px"><input type="checkbox" name="urgent"> It's urgent (system down / safety issue)</label>
+        ${canBook ? html`<p class="small" style="margin:6px 0 0"><a href="#" data-switch="book">← Pick a time instead</a></p>` : ''}
+      </div>
+      <button class="btn primary" data-go>${mode === 'book' ? 'Pick a time above' : 'Send request'}</button>
+      <p class="small muted" style="margin:0">${mode === 'book' ? '' : 'We’ll confirm the exact time by text or email.'}${S.company.phone ? html` For emergencies call <a href="tel:${S.company.phone}">${S.company.phone}</a>.` : ''}</p></form></div></div>`);
+  const go = $('[data-go]');
+  const label = () => { go.disabled = mode === 'book' && !slot; go.textContent = mode === 'book' ? (slot ? `Book ${bk.days.find(d => d.date === day).label.split(',')[0]}, ${slot.label}` : 'Pick a time above') : 'Send request'; };
+  const drawTimes = () => {
+    $$('[data-day]').forEach(b => b.classList.toggle('on', b.dataset.day === day));
+    const d = bk.days.find(x => x.date === day);
+    mount($('[data-times]'), html`${(d?.slots || []).map(x => html`<button type="button" class="slot-time ${slot?.start === x.start ? 'on' : ''}" data-slot="${x.start}">${x.label}</button>`)}`);
+    $$('[data-slot]').forEach(b => b.addEventListener('click', () => { slot = d.slots.find(x => x.start === b.dataset.slot); drawTimes(); label(); }));
+  };
+  $$('[data-day]').forEach(b => b.addEventListener('click', () => { day = b.dataset.day; slot = null; drawTimes(); label(); }));
+  $$('[data-switch]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault(); mode = a.dataset.switch;
+    $('[data-book]').hidden = mode !== 'book'; $('[data-request]').hidden = mode !== 'request'; label();
+  }));
+  if (canBook) drawTimes();
+  label();
   $('[data-f]').addEventListener('submit', async e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
-    try { await api('POST', '/api/portal/service-requests', { ...d, urgent: !!d.urgent, account: S.account }); toast('Request sent. We’ll be in touch to confirm a time.'); location.hash = '#/service'; }
-    catch (x) { const b = $('[data-err]'); b.textContent = x.message; b.classList.remove('hidden'); }
+    go.disabled = true;
+    try {
+      if (mode === 'book') {
+        const r = await api('POST', '/api/portal/book', { ...d, start: slot.start, account: S.account });
+        toast(r.confirmed ? `Booked: ${r.when}${r.technician ? ` with ${r.technician}` : ''}. You’ll get a confirmation.` : `Booked: ${r.when}. We’ll confirm your technician shortly.`);
+      } else {
+        await api('POST', '/api/portal/service-requests', { ...d, urgent: !!d.urgent, account: S.account });
+        toast('Request sent. We’ll be in touch to confirm a time.');
+      }
+      location.hash = '#/service';
+    } catch (x) {
+      const b = $('[data-err]'); b.textContent = x.message; b.classList.remove('hidden'); go.disabled = false;
+      if (/taken/.test(x.message)) { const fresh = await api('GET', acct('/api/portal/booking')); bk.days = fresh.days; slot = null; requestService(view); }
+    }
   });
 }
 

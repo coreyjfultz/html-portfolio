@@ -175,13 +175,13 @@ export const REPORTS = {
     link: r => (r.invoice_id ? `#/invoices/${r.invoice_id}` : null),
   },
   to_mail: {
-    group: 'Payments & invoices', title: 'Invoices to print & mail', desc: 'Unpaid invoices for customers with no email address.', roles: 'billing', noDates: true,
+    group: 'Payments & invoices', title: 'Invoices to print & mail', desc: 'Unpaid invoices for customers set to get mail, or with no email address.', roles: 'billing', noDates: true,
     columns: [['number', 'Invoice'], ['issue_date', 'Date', 'date'], ['customer', 'Customer'], ['address', 'Mailing address'], ['total', 'Total', 'money'], ['balance', 'Balance', 'money']],
     run(db, o) {
       const of = officeWhere(o);
       return db.prepare(`SELECT i.id, i.number, i.issue_date, c.name AS customer, TRIM(COALESCE(c.billing_address,'') || ', ' || COALESCE(c.city,'') || ' ' || COALESCE(c.state,'') || ' ' || COALESCE(c.zip,''), ', ') AS address, i.total,
           ROUND(i.total - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0),2) AS balance
-        FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status IN ('sent','overdue','partial') AND COALESCE(c.email,'') = ''${of.sql} ORDER BY c.name`).all(...of.args).filter(r => r.balance > 0);
+        FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status IN ('sent','overdue','partial') AND (COALESCE(c.email,'') = '' OR c.invoice_delivery IN ('mail','email and mail'))${of.sql} ORDER BY c.name`).all(...of.args).filter(r => r.balance > 0);
     },
     totals: ['balance'],
     link: r => `#/invoices/${r.id}`,

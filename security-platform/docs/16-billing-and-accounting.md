@@ -54,7 +54,25 @@ Once a month (the dashboard reminds you): **Invoices → Run monthly billing**.
 
 In the months between, the charge is skipped (a customer with only a yearly charge doesn't appear). The invoice line says which months it covers. Billing is **in advance**: the January quarterly invoice covers January to March. To change when a quarterly or yearly customer is billed, change *First billed in*. Monthly recurring revenue on the reports always uses the monthly rate, whatever the frequency.
 
-Creating invoices doesn't email them by itself. To deliver them: with Stripe connected, send each customer a **Pay now** link (**Get paid online → Send a "Pay now" link**) — the email contains the invoice amount and a secure payment page; or **Print / PDF** and mail or email the file yourself. Customers using the portal also see new invoices there.
+### Automatic billing and autopay
+
+**Settings → Automatic billing & booking** (owner/administrators). Off until you turn it on. **Leave it off while another system (e.g. WorkHorse) is still billing the same customers**, or they'd be billed twice.
+
+When it's on, every day after the hour you choose:
+
+1. **Invoices are created ahead of time**: *N* days before the 1st of the month they're for (the default, e.g. 10 days, or the charge's own **Invoice this many days before the month**), due on the 1st. Same rules as the monthly run: one invoice per customer per month, quarterly/yearly charges only in their months, never twice.
+2. **They go out**: by email with a **Pay now** link, or — for customers on **autopay** — a notice that the card or bank on file will be charged on the due date. Customers whose **Invoice delivery** is *mail* (or *email and mail*) go on **Reports → Invoices to print & mail**.
+3. **Autopay customers are charged on the due date** (saved card or bank account through Stripe). A bank (ACH) payment takes 3–5 days to clear and is recorded when it does.
+4. **Declines are retried** after the days you set (e.g. *3,7* = 3 and 7 days after the first decline). Each time, the customer gets an email and text with a link to update their card in the portal, the office gets an alert, and it shows in the *Card & bank payment declines* report. After the last retry the alert says to call them.
+5. **The office gets a summary email**: invoices created, collected, declined.
+
+On the customer (Edit → Billing): tick **Autopay** and choose **Invoice delivery** (email, mail, email and mail). Autopay needs a saved card or bank account: add one from the customer's Billing tab, or the customer adds it in the portal.
+
+**Preview** on the settings page shows exactly what today's run would create and charge, without doing it; **Run now** runs it immediately (once on). **Autopay history** lists every attempt. The wording of the notices is under **Settings → Message templates** (*Invoice*, *New invoice (autopay customers)*, *Autopay declined*).
+
+Imported from WorkHorse: each subscription keeps its *days in advance*, customers on *Auto Draft* are set to autopay, and *mail* delivery is kept. Saved cards can't come across by file: they move from WorkHorse's card processor to Stripe (arranged with both), or customers add their card once in the portal.
+
+Without automatic billing, creating invoices doesn't email them by itself. To deliver them: with Stripe connected, send each customer a **Pay now** link (**Get paid online → Send a "Pay now" link**) — the email contains the invoice amount and a secure payment page; or **Print / PDF** and mail or email the file yourself. Customers using the portal also see new invoices there.
 
 ---
 

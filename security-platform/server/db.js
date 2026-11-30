@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   company_license: '',
   tax_rate: '0',
   payment_terms_days: '30',
+  auto_billing: '0', bill_days_ahead: '10', bill_hour: '7', autopay_retry_days: '3,7', autobill_last_run: '',
+  portal_booking: '1', booking_mode: 'confirm', booking_slot_hours: '2', booking_notice_hours: '24', booking_days: '14', booking_types: 'service,maintenance,inspection,estimate',
   default_labor_rate: '95',
   invoice_next_number: '1001',
   call_next_number: '1001',
@@ -100,7 +102,7 @@ Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
 export const SECRET_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
-export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced']);
+export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
 export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
@@ -267,6 +269,10 @@ function migrate(db) {
     -- Job costing: hours adjusted by the office per person, weekly gas prices.
     CREATE TABLE IF NOT EXISTS job_labor (service_call_id INTEGER NOT NULL REFERENCES service_calls(id) ON DELETE CASCADE, technician_id INTEGER NOT NULL, onsite_hours REAL, drive_hours REAL, edited_by TEXT, PRIMARY KEY (service_call_id, technician_id));
     CREATE TABLE IF NOT EXISTS gas_prices (week TEXT PRIMARY KEY, price REAL NOT NULL, source TEXT);
+    -- Automatic billing: each autopay charge attempt (paid / processing / failed) for retries and history.
+    CREATE TABLE IF NOT EXISTS autopay_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+      attempted_at TEXT NOT NULL, result TEXT NOT NULL, detail TEXT);
+    CREATE INDEX IF NOT EXISTS idx_autopay_inv ON autopay_attempts(invoice_id);
     -- Moving in from WorkHorse: uploaded exports, and which record each WorkHorse ID became.
     CREATE TABLE IF NOT EXISTS import_files (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT, rows INTEGER, content TEXT NOT NULL,
       uploaded_by TEXT, uploaded_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));

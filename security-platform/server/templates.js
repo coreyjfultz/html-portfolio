@@ -42,6 +42,26 @@ export const MESSAGES = {
     subject: '{company}: add or update your payment method',
     email: 'Hi {customer},\n\nUse this secure link to add or update the card or bank account we use for your account (link works for 24 hours):\n\n{link}' + SIGN, sms: null,
   },
+  invoice_autopay: {
+    group: 'Billing', label: 'New invoice (autopay customers)', when: 'Automatic billing creates an invoice for a customer on autopay.',
+    vars: ['customer', 'invoice_number', 'amount', 'due_date', 'link', 'company', 'company_phone'],
+    subject: 'Invoice #{invoice_number} from {company} — {amount} on autopay',
+    email: 'Hi {customer},\n\nInvoice #{invoice_number} for {amount} will be charged to the card or bank account on file on {due_date}. Nothing to do.\n\nView it online:\n{link}' + SIGN, sms: null,
+  },
+  autopay_failed: {
+    group: 'Billing', label: 'Autopay declined', when: 'An automatic charge is declined (each try).',
+    vars: ['customer', 'invoice_number', 'amount', 'reason', 'link', 'retry', 'company', 'company_phone'],
+    subject: 'Payment declined — Invoice #{invoice_number}',
+    email: 'Hi {customer},\n\nWe couldn\'t charge {amount} for invoice #{invoice_number} to the payment method on file ({reason}). {retry}\n\nUpdate your card or bank account here:\n{link}\n\nQuestions? Call {company_phone}.' + SIGN,
+    sms: '{company}: we couldn\'t charge {amount} for invoice #{invoice_number}. Update your payment method: {link}',
+  },
+  booking_received: {
+    group: 'Appointments', label: 'Visit booked online (waiting for confirmation)', when: 'A customer picks a time in the portal and the office confirms it.',
+    vars: ['customer', 'when', 'type', 'company', 'company_phone'],
+    subject: 'We received your booking for {when}',
+    email: 'Hi {customer},\n\nThanks! We have your {type} request for {when}. We\'ll confirm your technician shortly.\n\nNeed to change it? Call {company_phone} or use your customer portal.' + SIGN,
+    sms: '{company}: we received your booking for {when}. We\'ll confirm your technician shortly.',
+  },
   receipt: {
     group: 'Billing', label: 'Payment receipt', when: 'An online or saved-card/bank payment is received.',
     vars: ['customer', 'amount', 'invoice_number', 'company', 'company_phone'],
@@ -80,7 +100,7 @@ export const VAR_HELP = {
   eta: 'Arrival estimate, e.g. “ and should arrive in about 20 minutes”', link: 'The link for this message', invoice_number: 'Invoice number', amount: 'Amount, e.g. $125.00',
   due_date: 'Due date', kind: 'proposal or agreement', title: 'Proposal title', message: 'The note typed when sending (blank if none)', salesperson: 'Salesperson’s name',
   signer: 'Name of who signed', proposal_number: 'Proposal number (P-…)', deposit_note: 'Deposit sentence (blank when no deposit)', report_number: 'Report number (FIR-…)',
-  result: 'Pass / deficiencies', details: 'Report summary with deficiencies',
+  result: 'Pass / deficiencies', details: 'Report summary with deficiencies', reason: 'Why the payment was declined', retry: 'When it will be tried again (blank on the last try)', when: 'Day and time booked',
 };
 const SAMPLE = {
   customer: 'Pat Jones', company: 'Your Company', company_phone: '(555) 010-2000', tech: 'Mike', date: 'Tuesday, March 3', time: '9:00 AM', address: '12 Oak St, Springfield',
@@ -88,6 +108,7 @@ const SAMPLE = {
   amount: '$249.00', due_date: '2026-12-15', kind: 'proposal', title: '4-camera system', message: '', salesperson: 'Jen', signer: 'Pat Jones', proposal_number: 'P-1012',
   deposit_note: 'A deposit invoice has been created; you can pay it from your customer portal.\n\n', report_number: 'FIR-1003', result: 'Passed',
   details: 'Fire alarm inspection report FIR-1003\nJones Hardware\nInspected 2026-11-20 by Mike\n\nResult: Passed',
+  reason: 'Your card was declined', retry: 'We\'ll try again on Thursday, March 5.', when: 'Tuesday, March 3 at 8:00 AM',
 };
 
 export const fill = (tpl, vars) => String(tpl ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k] ?? '') : m));

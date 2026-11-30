@@ -1029,3 +1029,12 @@ tr.sel td { background: var(--primary-soft); }
 .set-list a:hover { background: var(--muted-soft); }
 .set-list a b { color: var(--primary); font-weight: 600; }
 .set-list .soon b { color: var(--text-3); font-weight: 600; }
+
+/* Portal: pick a time */
+.slot-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+.slot-day { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 76px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; font-weight: 600; color: var(--text); }
+.slot-day small { font-weight: 400; color: var(--text-3); font-size: 12px; }
+.slot-day.on, .slot-time.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.slot-day.on small { color: #e0e7ff; }
+.slot-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.slot-time { white-space: nowrap; font-size: 14px; padding: 10px 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; font-weight: 600; color: var(--text); }

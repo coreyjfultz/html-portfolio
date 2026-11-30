@@ -52,6 +52,21 @@ Guide: [20 — Stripe](20-integrations.md#stripe-card-and-bank-payments).
 
 Guides: [20 — Email](20-integrations.md#email-smtp), [18 — Twilio](18-phone-texting-and-twilio.md).
 
+## Automatic billing & booking
+
+| Setting | Default | What it does |
+|---|---|---|
+| Turn on automatic billing | off | Create, send and collect recurring invoices every day ([16](16-billing-and-accounting.md#automatic-billing-and-autopay)). |
+| Days before the 1st to create invoices | 10 | Unless the recurring charge has its own. |
+| Run each day after this hour | 7 | |
+| Retry declined autopay after | 3,7 | Days after the first decline. |
+| Let customers pick a time in the portal | on | [12 — Online booking](12-customers-and-sales.md#online-booking). |
+| When a customer books | hold & confirm | Or *instant*: assign a free technician and confirm. |
+| Slot length / minimum notice / days ahead | 2 h / 24 h / 14 days | |
+| Kinds of visit customers can book | service, maintenance, inspection, estimate | |
+
+**Preview** and **Run now**, and the **Autopay history**, are on the same tab.
+
 ## Message templates
 
 The wording of every email and text customers get, grouped: **Appointments** (confirmed/changed, on the way, survey), **Billing** (invoice with pay link, payment-method link, receipt), **Sales** (proposal ready to sign, signed copy), **Fire & inspections** (inspection report), **Customer portal** (invitation).

@@ -19,6 +19,7 @@ const GROUPS = [
     ['Invoices & tax', 'Numbering, tax rate, payment terms, invoice footer', S('company'), 'manage'],
     ['Merchant services (cards & bank)', 'Stripe: online payments, saved cards and bank accounts, autopay', S('payments'), 'manage'],
     ['QuickBooks', 'Connect QuickBooks Online, sync customers, invoices, payments and expenses', '#/accounting', 'billing'],
+    ['Automatic billing & autopay', 'Create, send and collect recurring invoices every day; autopay with retries', S('billing'), 'manage'],
     ['Raise monthly prices (RMR updating)', 'Increase recurring charges by % or $, with a preview first', S('rmr'), 'manage'],
     ['Budget', 'Monthly budget by category', '#/budget', 'billing'],
     ['Statements & auto statements', 'Monthly account statements by email', null],
@@ -44,6 +45,7 @@ const GROUPS = [
     ['Team chat', 'Messages between the team', '#/chat', 'all'],
   ]],
   ['Field work', [
+    ['Online booking', 'Customers pick a time for a visit in the portal', S('billing'), 'manage'],
     ['Work orders & job rules', 'Required photos, parts, signatures; what technicians can do', S('field'), 'manage'],
     ['Calendars', 'Outlook / Gmail calendar feeds and invites', S('calendars'), 'manage'],
     ['Tracking & maps', 'GPS, phone location while on the clock, address lookup', S('tracking'), 'manage'],
