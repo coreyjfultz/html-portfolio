@@ -4,7 +4,7 @@ This guide runs a complete Covenant Systems **demo** in a virtual machine (VM) o
 
 Allow **about 45 minutes** the first time, most of it waiting for downloads. After that, starting the demo takes a minute.
 
-> ⚠️ **For demos only.** The demo sign-ins and their password are written in this guide, and the secure phone link can be reached from the internet while it's on. Don't put real customers or real passwords in the demo, and turn the link off when you're not demoing. For the real company, use a proper server ([01](01-install-server.md)).
+> ⚠️ **For demos only.** The demo sign-ins and their password are written in this guide, and the secure phone link can be reached from the internet while it's on. Don't put real customers or real passwords in the demo, and turn the link off when you're not demoing. To look at your **own** data, use the separate [private company copy](#a-private-copy-with-your-companys-own-data). For the real company, use a proper server ([01](01-install-server.md)).
 
 ---
 
@@ -216,6 +216,46 @@ If `covenant-demo` isn't found, run the Step 4 installer again; it's safe to rep
 **Shutting down:** `sudo poweroff` in the VM (or close the VM window → *Power off*). **Next time:** start the VM, wait for the login prompt, then run `sudo covenant-demo status` for the new link. The app starts by itself.
 
 **Snapshot (optional):** in VirtualBox, **Take Snapshot** after Step 4. If anything ever goes wrong, restore the snapshot instead of reinstalling.
+
+---
+
+## A private copy with your company's own data
+
+Next to the demo company you can run a **private copy holding your real WorkHorse data**. It's a separate app on the same VM, on port **3001**: its own database, its own owner login with a strong password, and nothing shared with the demo. Use it to see your own customers, subscriptions, jobs and payment history in Covenant Systems before you switch over.
+
+**1. Copy the WorkHorse CSV files to the VM.** On your computer, put all the exported CSV files in one folder (e.g. `Documents\workhorse`), open PowerShell (Windows) or Terminal (Mac) **in that folder**, and run (with your VM user and address from Step 2):
+
+```bash
+ssh demo@192.168.1.57 "mkdir -p ~/workhorse"
+scp *.csv demo@192.168.1.57:~/workhorse/
+```
+
+**2. Create the private copy** (in the VM, over `ssh`):
+
+```bash
+sudo covenant-demo company ~/workhorse
+```
+
+It lists each file and what it was recognised as, imports everything (about half a minute), and prints:
+
+- the **owner login and password**: write it down, it isn't shown again;
+- the **monthly recurring revenue** and **payment history** totals next to WorkHorse's own numbers, so you can check nothing was missed;
+- the address to open: `http://<vm-address>:3001`.
+
+The company name is taken from the files (add it in quotes to choose your own: `sudo covenant-demo company ~/workhorse "Our Company"`).
+
+**3. Look around.** Customers, sites, recurring charges, products, service-call history with your technicians, proposals from deals, invoices and payments are all there. Texts and emails to customers are **switched off** in this copy, so nobody gets anything from it.
+
+| Command | What it does |
+|---|---|
+| `sudo covenant-demo company ~/workhorse` | Creates the copy, or — with newer CSVs — updates it (no duplicates). |
+| `sudo covenant-demo company-password` | Makes a new owner password (if it's lost). |
+| `sudo covenant-demo company-link-on` / `company-link-off` | A temporary secure link to open it on phones away from your network. Turn it off when you're done. |
+| `sudo covenant-demo company-remove` | Deletes the copy and all its data (asks you to type DELETE). |
+
+> 🔒 **It's real customer data.** Keep the owner password private, only turn the phone link on while you need it, and remove the copy (and the CSVs: `rm -r ~/workhorse`) when you no longer need them. Don't run **monthly billing** in it while WorkHorse is still billing the same customers.
+
+`sudo covenant-demo update` updates both the demo and the private copy; `status` shows both.
 
 ---
 

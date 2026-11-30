@@ -45,7 +45,7 @@ const EXTRAS = {
     `(SELECT COUNT(*) FROM locations l WHERE l.customer_id = t.id AND l.active = 1) AS location_count`,
     `(SELECT COUNT(*) FROM customers k WHERE k.parent_id = t.id) AS child_count`,
     `(SELECT created_at FROM customer_stage_log g WHERE g.customer_id = t.id ORDER BY g.id DESC LIMIT 1) AS stage_since`,
-    `(SELECT COALESCE(SUM(amount),0) FROM recurring_charges rc WHERE rc.customer_id = t.id AND rc.active = 1) AS mrr`,
+    `(SELECT COALESCE(SUM(rc.amount / (CASE rc.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) FROM recurring_charges rc WHERE rc.customer_id = t.id AND rc.active = 1) AS mrr`,
     `(SELECT COALESCE(SUM(i.total),0) FROM invoices i WHERE i.customer_id = t.id AND i.status NOT IN ('void','draft'))
       - (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN invoices i ON i.id = p.invoice_id
          WHERE i.customer_id = t.id AND i.status NOT IN ('void','draft')) AS balance`,

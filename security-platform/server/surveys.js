@@ -55,7 +55,8 @@ export function sendDueSurveys(db, now = new Date()) {
   const gap = Math.max(0, Number(s.survey_min_days) || 0);
   const calls = db.prepare(`SELECT sc.id, sc.customer_id, sc.call_type FROM service_calls sc JOIN customers c ON c.id = sc.customer_id
     WHERE sc.status = 'completed' AND sc.completed_at IS NOT NULL AND sc.completed_at <= ? AND sc.completed_at >= ? AND sc.technician_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM job_surveys j WHERE j.service_call_id = sc.id) AND COALESCE(c.no_surveys, 0) = 0`).all(cutoff, oldest);
+      AND NOT EXISTS (SELECT 1 FROM job_surveys j WHERE j.service_call_id = sc.id) AND COALESCE(c.no_surveys, 0) = 0
+      AND NOT EXISTS (SELECT 1 FROM import_map m WHERE m.tbl = 'service_calls' AND m.local_id = sc.id)`).all(cutoff, oldest);
   let n = 0;
   for (const c of calls) {
     if (skipTypes.includes(c.call_type)) continue;

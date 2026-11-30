@@ -348,7 +348,7 @@ export function buildRoutes() {
     };
     if (seesMoney) {
       const m = today.slice(0, 7);
-      out.mrr = round2(db.prepare(`SELECT COALESCE(SUM(rc.amount),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id
+      out.mrr = round2(db.prepare(`SELECT COALESCE(SUM(rc.amount / (CASE rc.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id
         WHERE rc.active = 1 AND c.status = 'active'`).get().s);
       const open = list(db, 'invoices', { status__in: 'sent,partial' }, user).filter(i => i.balance > 0);
       out.arTotal = round2(open.reduce((s, i) => s + i.balance, 0));
@@ -1237,7 +1237,7 @@ export function buildRoutes() {
     return ['residential', 'commercial'].map(type => {
       const q = (sql, ...p) => db.prepare(sql).get(type, ...p);
       const active = q(`SELECT COUNT(*) AS n FROM customers WHERE type = ? AND status = 'active'`).n;
-      const mrr = round2(q(`SELECT COALESCE(SUM(rc.amount),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id WHERE c.type = ? AND c.status = 'active' AND rc.active = 1`).s);
+      const mrr = round2(q(`SELECT COALESCE(SUM(rc.amount / (CASE rc.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id WHERE c.type = ? AND c.status = 'active' AND rc.active = 1`).s);
       const revenue = round2(q(`SELECT COALESCE(SUM(i.total),0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status NOT IN ('void','draft') AND i.issue_date BETWEEN ? AND ?`, from, to).s);
       const billed = q(`SELECT COALESCE(SUM(i.total),0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status IN ('sent','partial')`).s;
       const paid = q(`SELECT COALESCE(SUM(p.amount),0) AS s FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status IN ('sent','partial')`).s;

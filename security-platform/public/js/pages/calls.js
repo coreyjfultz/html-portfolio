@@ -45,7 +45,7 @@ export async function list(view, _, query) {
       const pr = { emergency: 0, high: 1, normal: 2, low: 3 };
       rows.sort((a, b) => (pr[a.priority] - pr[b.priority]) || (a.scheduled_start || '9').localeCompare(b.scheduled_start || '9'));
     }
-    mount($('[data-table]', view), callsTable(rows));
+    mount($('[data-table]', view), html`${rows.length >= 1000 ? html`<div class="note small" style="margin:10px">Showing the most recent 1,000. Search, or pick a technician or status, to find older jobs.</div>` : ''}${callsTable(rows)}`);
   };
   $('[data-group]', view).addEventListener('click', e => { if (e.target.dataset.v) { f.group = e.target.dataset.v; f.uninvoiced = false; $('[data-uninv]', view).checked = false; load(); } });
   $('[data-priority]', view).addEventListener('change', e => { f.priority = e.target.value; load(); });

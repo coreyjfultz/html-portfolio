@@ -33,8 +33,8 @@ export async function list(view, _, query) {
   $('[data-q]', view).value = filter.q;
   const load = async () => {
     $$('[data-type] button', view).forEach(b => b.classList.toggle('on', b.dataset.v === filter.type));
-    const rows = await R.list('customers', filter);
-    $('[data-count]', view).textContent = `${rows.length} customer${rows.length === 1 ? '' : 's'}`;
+    const rows = await R.list('customers', { ...filter, limit: 5000 });
+    $('[data-count]', view).textContent = rows.length >= 5000 ? 'First 5,000 shown: search or filter to narrow' : `${rows.length.toLocaleString('en-US')} customer${rows.length === 1 ? '' : 's'}`;
     mount($('[data-table]', view), dataTable({
       rows, href: c => `#/customers/${c.id}`, empty: 'No customers match.',
       columns: [

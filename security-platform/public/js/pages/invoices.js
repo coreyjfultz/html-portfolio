@@ -39,7 +39,7 @@ export async function list(view, _, query) {
       <div class="kpi"><div class="label">Drafts</div><div class="value">${all.filter(i => i.status === 'draft').length}</div><div class="hint">not yet sent</div></div>`);
     const total = rows.reduce((s, i) => s + (i.total || 0), 0);
     const bal = rows.reduce((s, i) => s + (i.balance || 0), 0);
-    mount($('[data-table]', view), invoiceTable(rows, rows.length ? html`<tr><td colspan="5">${rows.length} invoices</td><td class="num">${money(total)}</td><td class="num">${money(bal)}</td></tr>` : null));
+    mount($('[data-table]', view), invoiceTable(rows, rows.length ? html`<tr><td colspan="5">${rows.length >= 1000 ? 'Most recent 1,000 shown (search for older ones) · ' : ''}${rows.length.toLocaleString('en-US')} invoices</td><td class="num">${money(total)}</td><td class="num">${money(bal)}</td></tr>` : null));
   };
   $('[data-status]', view).addEventListener('click', e => { if (e.target.dataset.v) { f.status = e.target.dataset.v; load(); } });
   $('[data-kind]', view).addEventListener('change', e => { f.kind = e.target.value; load(); });
