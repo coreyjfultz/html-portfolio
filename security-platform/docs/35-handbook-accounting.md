@@ -111,6 +111,9 @@ The dashboard shows **Run monthly billing** until this month's invoices exist.
 
 ### Budget
 
+Once, after connecting QuickBooks: **Accounting → Past numbers from QuickBooks → Pull** (2–3 years back), and check which budget line each account goes to. Then the budget can start from real history and **Projection** shows where the year is heading.
+
+
 **Menu → Budget.** Once a year (and whenever plans change): **Set the budget**: start from last year's actual numbers plus or minus a percent, adjust lines, **Save budget**. Each month, check **Budget vs actual** (this month, quarter, year to date): red lines are income behind or spending over budget. The **Budget this month** card is on your dashboard ([16](16-billing-and-accounting.md#budget)).
 
 ---

@@ -57,6 +57,8 @@ const EXTRAS = {
   ],
   service_calls: [
     `(SELECT color FROM technicians x WHERE x.id = t.technician_id) AS technician_color`,
+    `(SELECT json_group_array(technician_id) FROM service_call_crew x WHERE x.service_call_id = t.id) AS helper_ids`,
+    `(SELECT group_concat(tt.name, ', ') FROM service_call_crew x JOIN technicians tt ON tt.id = x.technician_id WHERE x.service_call_id = t.id) AS helper_names`,
     `(SELECT type FROM customers c WHERE c.id = t.customer_id) AS customer_type`,
     `(SELECT phone FROM customers c WHERE c.id = t.customer_id) AS customer_phone`,
     `COALESCE((SELECT l.address || COALESCE(', ' || NULLIF(l.city,''), '') FROM locations l WHERE l.id = t.site_id AND COALESCE(l.address,'') <> ''),
@@ -109,9 +111,9 @@ export function techCustomerIds(db, user) {
   const now = nowLocal();
   const ids = new Set();
   if (user.technician_id) {
-    for (const r of db.prepare(`SELECT DISTINCT customer_id FROM service_calls WHERE technician_id = ? AND status <> 'cancelled' AND (
+    for (const r of db.prepare(`SELECT DISTINCT customer_id FROM service_calls WHERE (technician_id = ? OR id IN (SELECT service_call_id FROM service_call_crew WHERE technician_id = ?)) AND status <> 'cancelled' AND (
         (status NOT IN ('completed') AND (scheduled_start IS NULL OR scheduled_start >= datetime(?, '-7 days')))
-        OR (scheduled_start BETWEEN datetime(?, '-7 days') AND datetime(?, '+14 days')))`).all(user.technician_id, now, now, now)) ids.add(r.customer_id);
+        OR (scheduled_start BETWEEN datetime(?, '-7 days') AND datetime(?, '+14 days')))`).all(user.technician_id, user.technician_id, now, now, now)) ids.add(r.customer_id);
   }
   for (const r of db.prepare('SELECT customer_id FROM tech_access_grants WHERE user_id = ? AND expires_at > ?').all(user.id, now)) ids.add(r.customer_id);
   return ids;
@@ -181,10 +183,16 @@ export function list(db, name, query = {}, user) {
   const def = getDef(name);
   const where = [];
   const params = [];
-  const fieldNames = new Set(['id', ...def.fields.map(f => f.name)]);
+  const fieldNames = new Set(['id', ...def.fields.filter(f => !f.virtual).map(f => f.name)]);
   for (const [rawKey, value] of Object.entries(query)) {
     const [key, op] = rawKey.split('__');
     if (!fieldNames.has(key) || value === '') continue;
+    // A technician's jobs include the ones they help on.
+    if (name === 'service_calls' && key === 'technician_id' && !op && Number(value)) {
+      where.push('(t.technician_id = ? OR t.id IN (SELECT service_call_id FROM service_call_crew WHERE technician_id = ?))');
+      params.push(Number(value), Number(value));
+      continue;
+    }
     if (op === 'in' || op === 'not') {
       const vals = String(value).split(',');
       where.push(`t."${key}" ${op === 'not' ? 'NOT IN' : 'IN'} (${vals.map(() => '?').join(',')})`);
@@ -206,8 +214,8 @@ export function list(db, name, query = {}, user) {
   }
   // Technicians only see their own service calls unless asking for everything.
   if (name === 'service_calls' && isFieldRole(user?.role) && query.mine === '1' && user.technician_id) {
-    where.push('t.technician_id = ?');
-    params.push(user.technician_id);
+    where.push('(t.technician_id = ? OR t.id IN (SELECT service_call_id FROM service_call_crew WHERE technician_id = ?))');
+    params.push(user.technician_id, user.technician_id);
   }
   const expr = isScoped(user) && scopeExpr(name);
   if (expr) {
@@ -269,7 +277,7 @@ function coerce(f, v) {
 function cleanInput(def, body, isCreate, user) {
   const data = {};
   for (const f of def.fields) {
-    if (f.readonly) continue;
+    if (f.readonly || f.virtual) continue;
     // Fields only some roles may set (e.g. approving a job without a signature) are ignored for everyone else.
     if (f.roles && user && !f.roles.includes(user.role)) continue;
     if (f.type === 'secret') {
@@ -316,7 +324,7 @@ export function create(db, name, body, user, opts = {}) {
       .run(...keys.map(k => data[k]));
     const id = Number(info.lastInsertRowid);
     const row = raw(db, name, id);
-    HOOKS[name]?.afterSave?.(db, row, { isCreate: true, existing: null, user });
+    HOOKS[name]?.afterSave?.(db, row, { isCreate: true, existing: null, user, body });
     audit(db, user, 'create', name, id, null);
     return get(db, name, id);
   });
@@ -339,7 +347,7 @@ export function update(db, name, id, body, user) {
         .run(...keys.map(k => data[k]), Number(id));
     }
     const row = raw(db, name, id);
-    HOOKS[name]?.afterSave?.(db, row, { isCreate: false, existing, user });
+    HOOKS[name]?.afterSave?.(db, row, { isCreate: false, existing, user, body });
     audit(db, user, 'update', name, Number(id), keys.join(','));
     return get(db, name, id);
   });
@@ -448,10 +456,10 @@ export function findConflict(db, { id, technician_id, scheduled_start, duration_
   const start = toMinutes(scheduled_start);
   const end = start + Math.max(0.25, Number(duration_hours) || 1) * 60;
   const day = scheduled_start.slice(0, 10);
-  const others = db.prepare(`SELECT sc.id, sc.number, sc.scheduled_start, sc.duration_hours, c.name AS customer, t.name AS tech
-    FROM service_calls sc JOIN customers c ON c.id = sc.customer_id JOIN technicians t ON t.id = sc.technician_id
-    WHERE sc.technician_id = ? AND sc.id <> ? AND sc.status NOT IN ('cancelled', 'completed') AND sc.scheduled_start IS NOT NULL
-      AND substr(sc.scheduled_start, 1, 10) BETWEEN date(?, '-1 day') AND date(?, '+1 day')`).all(technician_id, id ?? 0, day, day);
+  const others = db.prepare(`SELECT sc.id, sc.number, sc.scheduled_start, sc.duration_hours, c.name AS customer, (SELECT name FROM technicians WHERE id = ?) AS tech
+    FROM service_calls sc JOIN customers c ON c.id = sc.customer_id
+    WHERE (sc.technician_id = ? OR sc.id IN (SELECT service_call_id FROM service_call_crew WHERE technician_id = ?)) AND sc.id <> ? AND sc.status NOT IN ('cancelled', 'completed') AND sc.scheduled_start IS NOT NULL
+      AND substr(sc.scheduled_start, 1, 10) BETWEEN date(?, '-1 day') AND date(?, '+1 day')`).all(technician_id, technician_id, technician_id, id ?? 0, day, day);
   for (const o of others) {
     const os = toMinutes(o.scheduled_start);
     const oe = os + Math.max(0.25, Number(o.duration_hours) || 1) * 60;
@@ -729,7 +737,10 @@ const HOOKS = {
       data.unit_cost = item.unit_cost ?? 0;
       if (data.unit_price == null) data.unit_price = item.unit_price ?? 0;
       if (data.location_id == null) {
-        const veh = call.technician_id && db.prepare("SELECT id FROM vehicles WHERE assigned_technician_id = ? AND status = 'in service' ORDER BY id LIMIT 1").get(call.technician_id);
+        const truckOf = tid => tid && db.prepare("SELECT id FROM vehicles WHERE assigned_technician_id = ? AND status = 'in service' ORDER BY id LIMIT 1").get(tid);
+        // A helper adding parts uses their own truck; otherwise the lead's.
+        const own = user?.technician_id && user.technician_id !== call.technician_id && db.prepare('SELECT 1 FROM service_call_crew WHERE service_call_id = ? AND technician_id = ?').get(data.service_call_id, user.technician_id) ? truckOf(user.technician_id) : null;
+        const veh = own || truckOf(call.technician_id);
         data.location_id = veh?.id || 0;
       }
     },

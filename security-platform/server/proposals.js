@@ -53,6 +53,7 @@ registerHooks('proposal_items', {
         if (data.unit_price == null) data.unit_price = item.unit_price ?? 0;
       }
     }
+    if (data.item_id && data.unit_cost == null && !existing?.unit_cost) data.unit_cost = db.prepare('SELECT unit_cost FROM inventory_items WHERE id = ?').get(data.item_id)?.unit_cost ?? null;
     const desc = 'description' in data ? data.description : existing?.description;
     if (!desc) throw new HttpError(400, 'Enter a description or pick an inventory item');
     if (data.unit_price == null && !existing) data.unit_price = 0;
@@ -199,6 +200,16 @@ export function decline(db, token, reason) {
   return { ok: true };
 }
 
+/** Sales' suggested crew and hours, for the office when it books the install. */
+function crewNote(db, p) {
+  let ids = [];
+  try { ids = JSON.parse(p.est_crew || '[]'); } catch { ids = []; }
+  const names = ids.map(id => db.prepare('SELECT name FROM technicians WHERE id = ?').get(Number(id))?.name).filter(Boolean);
+  const size = names.length || Number(p.est_crew_size) || 0;
+  if (!names.length && !p.est_hours && !size) return '';
+  return `\nSales estimate: ${size || 1} ${size > 1 ? 'people' : 'person'}${names.length ? ` (${names.join(', ')})` : ''}${p.est_hours ? `, about ${p.est_hours} h on site` : ''}.`;
+}
+
 /** Once signed: move the customer to Accepted, start monthly billing, create the install job and deposit invoice. */
 function afterSigned(db, id) {
   const p = raw(db, id);
@@ -206,16 +217,16 @@ function afterSigned(db, id) {
   const out = {};
   setStage(db, p.customer_id, 'accepted', { forwardOnly: true, user: sys, reason: `P-${p.number} signed by ${p.signed_by}` });
   if (p.monthly_amount > 0) {
-    create(db, 'recurring_charges', { customer_id: p.customer_id, description: p.monthly_description || 'Monthly service', amount: p.monthly_amount, frequency: p.billing_frequency || 'monthly', start_month: todayLocal().slice(0, 7), taxable: 0, active: 1 }, sys);
+    create(db, 'recurring_charges', { customer_id: p.customer_id, description: p.monthly_description || 'Monthly service', amount: p.monthly_amount, frequency: p.billing_frequency || 'monthly', start_month: todayLocal().slice(0, 7), taxable: 0, active: 1, system_type: p.category || 'alarm' }, sys);
     db.prepare("UPDATE customers SET status = 'active' WHERE id = ?").run(p.customer_id);
     out.recurring = true;
   }
   const items = db.prepare('SELECT * FROM proposal_items WHERE proposal_id = ?').all(id);
   if (items.length && p.kind !== 'monitoring agreement' && p.kind !== 'service agreement') {
     const call = create(db, 'service_calls', {
-      customer_id: p.customer_id, site_id: p.site_id, title: p.title, call_type: 'installation', system_type: 'other', status: 'new',
-      description: `From signed ${p.kind} P-${p.number}.\n\n${items.map(i => `• ${i.qty} × ${i.description}`).join('\n')}`,
-      duration_hours: 4,
+      customer_id: p.customer_id, site_id: p.site_id, title: p.title, call_type: 'installation', system_type: p.category || 'other', status: 'new',
+      description: `From signed ${p.kind} P-${p.number}.${crewNote(db, p)}\n\n${items.map(i => `• ${i.qty} × ${i.description}`).join('\n')}`,
+      duration_hours: Number(p.est_hours) > 0 ? Number(p.est_hours) : 4,
     }, sys);
     db.prepare('UPDATE proposals SET service_call_id = ? WHERE id = ?').run(call.id, id);
     out.service_call_id = call.id;

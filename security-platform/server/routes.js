@@ -21,6 +21,8 @@ import { registerTrackingRoutes } from './tracking.js';
 import { registerPhoneTrackRoutes } from './phonetrack.js';
 import { importExpenses, accountMapping, setAccountCategory } from './qboexpenses.js';
 import { registerBudgetRoutes } from './budget.js';
+import { isOnCrew } from './crew.js';
+import { profitability, jobCost, setLabor, refreshGasPrices, vehicleRates, GAS_REGIONS, estimateProposal } from './jobcost.js';
 import { registerInspectionRoutes } from './inspections.js';
 import { registerVehicleCheckRoutes } from './vehiclechecks.js';
 import { registerSurveyRoutes } from './surveys.js';
@@ -318,9 +320,10 @@ export function buildRoutes() {
     const isTech = isFieldRole(user.role);
     if (customerAccess(user.role) === 'none') return { today, no_customers: true, todayCalls: [], openCalls: 0, unassignedCalls: 0, emergencies: 0, customers: [], maintenance: [], lowStock: [] };
     const seesMoney = BILLING.includes(user.role);
-    const callWhere = isTech && user.technician_id ? `AND t.technician_id = ${Number(user.technician_id)}` : '';
+    const tid = Number(user.technician_id) || 0;
+    const callWhere = isTech && user.technician_id ? `AND (t.technician_id = ${tid} OR t.id IN (SELECT service_call_id FROM service_call_crew WHERE technician_id = ${tid}))` : '';
     const todayCalls = list(db, 'service_calls', { from: today, to: today, limit: 200 }, user)
-      .filter(c => !isTech || !user.technician_id || c.technician_id === user.technician_id)
+      .filter(c => !isTech || !user.technician_id || c.technician_id === user.technician_id || JSON.parse(c.helper_ids || '[]').includes(user.technician_id))
       .sort((a, b) => (a.scheduled_start || '').localeCompare(b.scheduled_start || ''));
     const out = {
       today,
@@ -615,6 +618,8 @@ ${s.company_name}` }));
   r('POST', '/api/proposals/:id/send', G.sales, ({ db, params, body, user }) =>
     sendForSignature(db, params.id, user, { email: body.email !== false, sms: !!body.sms, message: String(body.message || '').slice(0, 2000) }));
 
+  r('GET', '/api/proposals/:id/estimate', G.sales, ({ db, params }) => estimateProposal(db, Number(params.id)));
+  r('POST', '/api/proposals/:id/estimate', G.sales, ({ db, params, body }) => estimateProposal(db, Number(params.id), body || {}));
   r('POST', '/api/proposals/:id/in-person', G.sales, ({ db, params, user }) => openInPerson(db, Number(params.id), user));
   r('GET', '/api/proposals/:id/pdf', G.salesOrBilling, async ({ db, params, query, res }) => {
     const { buf, name } = await signedPdf(db, Number(params.id));
@@ -775,7 +780,7 @@ ${s.company_name}` }));
   // ------------------------------------------------------------ notifications
   r('POST', '/api/service_calls/:id/on-my-way', ALL, ({ db, params, body, user }) => {
     const call = get(db, 'service_calls', params.id, user);
-    if (isFieldRole(user.role) && user.technician_id && call.technician_id && call.technician_id !== user.technician_id) throw new HttpError(403, 'This job is assigned to someone else');
+    if (isFieldRole(user.role) && user.technician_id && call.technician_id && !isOnCrew(db, call, user.technician_id)) throw new HttpError(403, 'This job is assigned to someone else');
     const eta = Number(body.eta_minutes) > 0 ? Math.round(Number(body.eta_minutes)) : null;
     const updated = update(db, 'service_calls', call.id, { status: 'en route' }, user);
     if (getSettings(db).notify_on_way === '1') queue(() => notifyOnMyWay(db, updated, { etaMinutes: eta }));
@@ -1261,6 +1266,21 @@ ${s.company_name}` }));
     return { customers: [...byCust.values()].sort((a, b) => b.total - a.total), totals };
   });
 
+  r('GET', '/api/reports/profitability', BILLING, ({ db, query }) => {
+    const d = /^\d{4}-\d{2}-\d{2}$/;
+    const to = d.test(query.to || '') ? query.to : todayLocal();
+    const from = d.test(query.from || '') ? query.from : `${to.slice(0, 7)}-01`;
+    return profitability(db, { from, to, group: ['category', 'call_type', 'technician', 'customer_type'].includes(query.group) ? query.group : 'category' });
+  });
+  r('GET', '/api/service_calls/:id/cost', BILLING, ({ db, params }) => {
+    const call = db.prepare('SELECT sc.*, c.name AS customer_name, c.type AS customer_type FROM service_calls sc JOIN customers c ON c.id = sc.customer_id WHERE sc.id = ?').get(Number(params.id));
+    if (!call) throw new HttpError(404, 'Not found');
+    return jobCost(db, call);
+  });
+  r('PUT', '/api/service_calls/:id/labor', BILLING, ({ db, params, body, user }) => setLabor(db, Number(params.id), Number(body.technician_id), body, user));
+  r('GET', '/api/job-costing/rates', BILLING, ({ db }) => ({ ...vehicleRates(db, null), regions: Object.fromEntries(Object.entries(GAS_REGIONS).map(([k, v]) => [k, v[1]])),
+    history: db.prepare('SELECT week, price FROM gas_prices ORDER BY week DESC LIMIT 12').all() }));
+  r('POST', '/api/job-costing/gas-prices', BILLING, ({ db }) => refreshGasPrices(db));
   r('GET', '/api/reports/jobs', BILLING, ({ db, query }) => {
     const from = query.from || monthStart();
     const to = query.to || todayLocal();

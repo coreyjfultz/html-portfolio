@@ -68,6 +68,7 @@ const NAV = [
   { section: 'Insights', roles: G.billing },
   { href: '#/reports', label: 'Reports', ico: 'chart-line', roles: G.billing },
   { href: '#/budget', label: 'Budget', ico: 'list-checks', roles: G.billing },
+  { href: '#/profit', label: 'Profit by category', ico: 'chart-line', roles: G.billing },
   { href: '#/accounting', label: 'Accounting', ico: 'book-open', roles: G.billing },
   { href: '#/settings', label: 'Settings', ico: 'settings', roles: G.settings },
 ];
@@ -109,6 +110,7 @@ const ROUTES = [
   [/^expenses$/, 'expenses'],
   [/^money$/, 'money'],
   [/^budget$/, 'budget'],
+  [/^profit$/, 'profit'],
   [/^inventory$/, 'inventory', 'list'],
   [/^inventory\/(\d+)$/, 'inventory', 'detail'],
   [/^receiving$/, 'receiving', 'list'],

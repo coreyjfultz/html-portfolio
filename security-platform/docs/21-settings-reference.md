@@ -191,6 +191,16 @@ Guide: [18](18-phone-texting-and-twilio.md).
 | OSRM server | `https://router.project-osrm.org` |
 | Average speed for estimates (mph) | 30 |
 
+**Job costs: trucks & profit target** ([16](16-billing-and-accounting.md#profit-by-category))
+
+| Setting | Default |
+|---|---|
+| Target profit margin on jobs | 30% |
+| Average truck miles per gallon (each vehicle can have its own MPG) | 15 |
+| Wear & tear per mile | $0.25 |
+| Gas price | Set it here ($3.25), or the weekly published average (U.S. EIA, free API key, by region) |
+| Road miles per straight-line mile (estimates without GPS) | 1.3 |
+
 **Phone location while on the clock** ([15](15-inventory-trucks-and-fleet.md#phone-location-while-on-the-clock-optional))
 
 | Setting | Default |

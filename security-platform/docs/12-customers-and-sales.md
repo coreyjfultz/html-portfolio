@@ -167,6 +167,16 @@ The person putting the quote together can take pictures on the site visit of **w
 
 **Who:** sales, owners and administrators add and edit; accounting can view. Technicians and HR don't see survey photos. Installers can be shown them by the office, or use the job's notes.
 
+### Will this job make money? (internal estimate)
+
+On every proposal, sales sees **Will this job make money?** (never shown to the customer, not part of the signed document):
+
+- **Kind of work** (cameras, fire alarm…), **who will likely go** (tick technicians: their hourly cost is shown) or just a **crew size** (the average technician cost is used), **hours on site** each, **round-trip miles** (worked out from the office, or type it), **other costs** (permits, lift rental).
+- It works out, live: price (before tax) − equipment at cost (from inventory, or *Your cost* on a line) − labor (on site + driving, each person) − truck (miles × today's cost per mile) − other = **profit** and **margin**, marked *Profitable*, *Below target* or *Loses money*.
+- Monitoring/service fees are shown separately (per month and over the term).
+- **Similar past jobs:** how finished installs of that kind went in the last 12 months: average margin, hours on site, crew size, any that lost money, and whether they took longer than booked. Adjust hours or crew before you send.
+- **Save estimate.** When it's signed, the installation job gets the kind of work, the estimated hours, and the suggested crew in its notes for the office to book.
+
 ### Sending and signing
 
 - **Send** emails the customer a private link to review and sign (it needs email set up). Status goes *Draft → Sent*, and *Viewed* the first time they open it.

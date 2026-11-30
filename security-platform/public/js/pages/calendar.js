@@ -2,6 +2,8 @@ import { html, raw, mount, $, $$, fmtTime, todayStr, addDays, openForm, toast, l
 import { R, GET } from '../api.js';
 import { state, can } from '../app.js';
 
+const helpersOf = c => { try { return JSON.parse(c.helper_ids || '[]'); } catch { return []; } };
+
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export async function render(view, _, query) {
@@ -31,7 +33,7 @@ export async function render(view, _, query) {
 
   let calls = [], hols = [], offs = [], tasks = [];
   let focusDay = today.slice(0, 7) === month ? today : `${month}-01`;
-  const visible = () => calls.filter(c => c.technician_id ? selected.has(c.technician_id) : includeUnassigned);
+  const visible = () => calls.filter(c => c.technician_id ? selected.has(c.technician_id) || helpersOf(c).some(h => selected.has(h)) : includeUnassigned);
   // Tasks for a technician follow the tech chips; your own and office tasks always show.
   const visTasks = d => tasks.filter(t => t.date === d && (t.mine || !t.technician_id || selected.has(t.technician_id)));
   const techColor = id => techs.find(t => t.id === id)?.color || '#94a3b8';

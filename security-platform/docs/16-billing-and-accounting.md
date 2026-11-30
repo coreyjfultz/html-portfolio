@@ -125,7 +125,27 @@ Each expense shows where it came from: **Entered here**, **Supplier invoice** (m
 - Every line: budget, actual, difference and a progress bar. Income **ahead** of budget and spending **under** budget show green; income **behind** and spending **over** show red.
 - *Actual* income is invoiced sales (sent, partly paid, paid); *actual* spending is expenses by category, including supplier invoices and expenses from QuickBooks.
 
+**Projection** (tab): where the year is heading. Finished months are what happened; the rest follow the last 3 months' pace, shaped by last year's seasons; monitoring income uses today's monthly total; signed work not yet installed is added. Shows the projected year for every line against the budget, flags lines **heading over** (spending) or **behind** (income), and spending **on pace to go over this month** (e.g. 85% of the fuel budget used with 60% of the month gone). **Use this projection as the budget…** fills the budget from it.
+
+**Actual numbers from QuickBooks:** after pulling your history (below), choose **Actual numbers from: QuickBooks** on the Budget page, and *Start from last year's actual numbers* can use QuickBooks' numbers, so the budget and projection work from your real history, including years before the company used this app.
+
 The **Budget this month** dashboard card (accounting and owner dashboards by default) shows income, spending and profit against the budget, and which categories are over.
+
+---
+
+## Profit by category
+
+**Menu → Profit by category** (owners, administrators, accounting). What each kind of work really made, from every finished job's **direct costs** (crew time, materials at cost, truck, other job costs) against what it **billed** ([13](13-service-calls-and-scheduling.md#job-cost-what-the-job-really-cost)).
+
+- **Group by** kind of work (cameras, alarm, fire alarm, sprinkler, extinguisher, access control…), job type (installation, service, inspection…), **technician** (a crew's job is shared by each person's hours) or customer type. Pick the dates (this month, last month, last 3 months, year to date, last 12 months).
+- Each line: jobs, billed, labor, materials, truck, other, **profit**, **margin** (green at or above the target, amber below, red for a loss), how many jobs **lost money** or came in **under the target**.
+- **+ Monitoring:** monitoring and service-plan income (monthly invoices) is shown **separately**, counted toward its category by each plan's *Category* (on the customer's recurring charges), and included in the category's **Total** for the month or year.
+- Tap a line to list its jobs; tap a job for its cost breakdown.
+- **Shop & unassigned time:** clock time not spent on a job or driving to one, per person, with its cost. It isn't charged to any category.
+- **Overhead:** spending not tied to a job (rent, insurance, phones…). Parts, fuel, vehicle repairs and payroll are shown but **not added again**: they're already counted in jobs (parts when used, the truck cost per mile, labor and shop time).
+- **Operating profit (estimate)** = profit on jobs + monitoring − shop time − overhead.
+
+**Settings → Tracking & maps → Job costs:** target margin (default 30%), average truck MPG (each vehicle can have its own), wear & tear per mile (default $0.25), and the gas price: set it yourself, or the **weekly published average** from the U.S. Energy Information Administration for your region (free API key from eia.gov/opendata; updated daily).
 
 ---
 
@@ -170,6 +190,10 @@ With QuickBooks connected, **purchases** (credit card, check, cash) and **bills*
 - **Categories:** each QuickBooks expense account goes to a category here. The app guesses (e.g. *Automobile:Fuel* → Fuel, *Job Materials* → Parts & equipment); change any under *Which category each QuickBooks account goes to*, and that account's expenses move.
 - **Keeping in step:** amounts, dates and vendors are changed **in QuickBooks** and update here on the next import; deleted ones disappear. Here you can still set the category, vehicle, technician, job and notes.
 - Bill **payments** aren't imported (the bill is the expense). Card refunds/credits come in as negative amounts.
+
+### Past numbers from QuickBooks
+
+**Accounting → Past numbers from QuickBooks:** choose a starting year and **Pull from QuickBooks**: the Profit & Loss report, **month by month and account by account**, up to last month. Each income account goes to a budget income line (recurring, installations, service & repair, other) and each expense account to a category; the app guesses from the names and you can change any. Pull again any time to refresh (e.g. after your bookkeeper closes a month).
 
 ### Other accounting software (exports)
 

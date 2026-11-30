@@ -608,6 +608,47 @@ const [r2] = ingest(db, { source: 'email', fromEmail: 'ar@anixter.com', subject:
 db.prepare("UPDATE purchase_invoices SET vendor = 'Anixter', invoice_number = '99120', invoice_date = ? WHERE id = ?").run(day(-1), r2);
 await processInvoice(db, r2);
 
+// Profit by category demo: three months of finished jobs with real times, crews, parts and invoices.
+{
+  db.prepare(`UPDATE recurring_charges SET system_type = CASE WHEN lower(description) LIKE '%video%' OR lower(description) LIKE '%camera%' OR lower(description) LIKE '%cloud%' THEN 'camera'
+    WHEN lower(description) LIKE '%fire%' THEN 'fire alarm' WHEN lower(description) LIKE '%access%' THEN 'access control' ELSE 'alarm' END`).run();
+  db.prepare('UPDATE vehicles SET mpg = CASE WHEN id % 2 = 0 THEN 16 ELSE 13 END').run();
+  const custIds = db.prepare("SELECT id, type FROM customers WHERE status = 'active' AND lat IS NOT NULL ORDER BY id").all();
+  const p2 = n => String(n).padStart(2, '0');
+  const t = (d, h, m = 0) => `${d}T${p2(Math.floor(h + m / 60))}:${p2(Math.round((h % 1) * 60 + m) % 60)}`;
+  const tech = n => db.prepare('SELECT id FROM technicians WHERE name LIKE ?').get(`${n}%`);
+  const [jen, sam, mike] = ['Jen', 'Sam', 'Mike'].map(tech);
+  // [days ago, category, type, lead, helper, onsite hours (actual), booked hours, parts [[item, qty]], billed]
+  const plan = [
+    [84, 'camera', 'installation', jen, sam, 7.5, 6, [['cam4k', 8]], 3400], [77, 'camera', 'service', jen, null, 1.5, 1, [], 190],
+    [70, 'camera', 'installation', jen, sam, 9.5, 6, [['cam4k', 6]], 2450], [63, 'camera', 'service', jen, null, 2, 1, [], 145],
+    [56, 'camera', 'installation', jen, null, 6, 6, [['cam4k', 4]], 1900], [45, 'camera', 'service', sam, null, 1, 1, [], 165],
+    [80, 'fire alarm', 'inspection', mike, null, 4, 4, [], 650], [66, 'fire alarm', 'inspection', mike, sam, 7, 6, [], 980],
+    [59, 'fire alarm', 'service', mike, null, 3.5, 1.5, [['smoke', 2]], 260], [41, 'fire alarm', 'inspection', mike, null, 3, 3, [], 540],
+    [33, 'fire alarm', 'service', mike, null, 2.5, 1, [['smoke', 1]], 180], [20, 'fire alarm', 'inspection', mike, null, 5, 4, [], 720],
+    [82, 'alarm', 'installation', sam, null, 4, 4, [['door', 6], ['pir', 2]], 1150], [61, 'alarm', 'service', sam, null, 1, 1, [['bat', 1]], 135],
+    [48, 'alarm', 'service', sam, null, 0.75, 1, [['bat', 1]], 135], [27, 'alarm', 'installation', sam, null, 5, 3.5, [['door', 8], ['pir', 3]], 1250],
+    [74, 'extinguisher', 'inspection', sam, null, 1.5, 1, [], 220], [38, 'extinguisher', 'inspection', sam, null, 1, 1, [], 160],
+    [52, 'access control', 'installation', jen, mike, 8, 6, [['door', 2]], 2100], [24, 'access control', 'service', jen, null, 1.5, 1, [], 175],
+  ];
+  plan.forEach(([ago, cat, type, lead, helper, onsite, booked, parts, billed], i) => {
+    const d = day(-ago);
+    const cu = custIds[i % custIds.length];
+    const start = 8 + (i % 3);
+    const sc = create(db, 'service_calls', { customer_id: cu.id, title: `${type === 'installation' ? 'Install' : type === 'inspection' ? 'Inspection' : 'Service'}: ${cat}`, call_type: type, system_type: cat,
+      technician_id: lead.id, helper_ids: helper ? [helper.id] : [], scheduled_start: t(d, start), duration_hours: booked, status: 'scheduled', allow_conflict: true, notify: false }, sys);
+    const SKU = { cam4k: 'IPC-4K-T', bat: 'BAT-12V7', door: 'SNS-DW', pir: 'SNS-PIR', smoke: 'FA-SMK-PH' };
+    for (const [k, qty] of parts) {
+      const it = db.prepare('SELECT id, unit_cost, unit_price FROM inventory_items WHERE sku LIKE ? ORDER BY id LIMIT 1').get(SKU[k]) || db.prepare('SELECT id, unit_cost, unit_price FROM inventory_items ORDER BY id LIMIT 1').get();
+      db.prepare('INSERT INTO service_call_parts (service_call_id, item_id, qty, unit_cost, unit_price, location_id) VALUES (?,?,?,?,?,0)').run(sc.id, it.id, qty, it.unit_cost, it.unit_price);
+    }
+    const inv = create(db, 'invoices', { customer_id: cu.id, kind: type === 'installation' ? 'installation' : 'service', status: 'paid', issue_date: d }, sys);
+    create(db, 'invoice_items', { invoice_id: inv.id, description: `${type} — ${cat}`, qty: 1, unit_price: billed, taxable: 0 }, sys);
+    db.prepare(`UPDATE service_calls SET status = 'completed', en_route_at = ?, started_at = ?, completed_at = ?, labor_hours = ?, invoice_id = ? WHERE id = ?`)
+      .run(t(d, start - 0.5), t(d, start), t(d, start + onsite), onsite, inv.id, sc.id);
+  });
+}
+
 // Expenses that came in from QuickBooks (as if it were connected), and this year's budget.
 {
   const qb = db.prepare(`INSERT INTO expenses (date, category, vendor, description, amount, payment_method, notes, source, qbo_id, qbo_account) VALUES (?,?,?,?,?,?,?,'quickbooks',?,?)`);

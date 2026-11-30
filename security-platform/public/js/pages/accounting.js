@@ -69,7 +69,13 @@ export async function render(view, _, query) {
           <button class="btn">Save</button><button type="button" class="btn primary" data-qx-now>Import now</button></form>
         <p class="small muted">${st.expenses.last ? `Last import ${new Date(st.expenses.last).toLocaleString()}` : 'Not imported yet'} · ${st.expenses.count} from QuickBooks · ${st.expenses.linked} matched to expenses already here (received supplier invoices, receipts), so they're counted once.
           Amounts, dates and vendors are changed in QuickBooks; here you can change the category, vehicle, technician, job and notes.</p>
-        <div data-qx-map></div></div></div>` : ''}
+        <div data-qx-map></div></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Past numbers from QuickBooks</h2>
+        <div class="small muted">Profit & loss by month, for the Budget (actual numbers, projections, “start from last year”)</div></div></div>
+        <div class="card-body"><form class="row" data-qh style="flex-wrap:wrap;gap:12px;align-items:flex-end">
+          <div class="field" style="margin:0"><label for="qhy">From January of</label><select id="qhy" name="from_year">${[0, 1, 2, 3, 4, 5].map(n => { const y = new Date().getFullYear() - n; return html`<option ${n === 2 ? raw('selected') : ''}>${y}</option>`; })}</select></div>
+          <button class="btn primary">Pull from QuickBooks</button></form>
+          <div data-qh-map style="margin-top:10px"></div></div></div>` : ''}
     ${st.errors.length ? html`<div class="card" style="margin-top:16px"><div class="card-head"><h2>Sync problems</h2><span class="small muted">Fix the cause, then “Sync now” retries them</span></div><div class="card-body flush">${dataTable({
       rows: st.errors, href: e => e.entity === 'invoice' ? `#/invoices/${e.local_id}` : '',
       columns: [{ label: 'Record', render: e => `${e.entity} ${e.local_id}` }, { label: 'Problem', key: 'error' }, { label: 'When', key: 'synced_at' }] })}</div></div>` : ''}`);
@@ -118,6 +124,27 @@ export async function render(view, _, query) {
       try { const r = await PUT('/api/qbo/expense-accounts', { account: sel.dataset.acctCat, category: sel.value }); toast(`${r.updated} expense${r.updated === 1 ? '' : 's'} moved to ${sel.value}`); }
       catch (x) { toast(x.message, 'error'); }
     }));
+  }
+  $('[data-qh]', view)?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Pulling…';
+    try { const r = await POST('/api/qbo/actuals/pull', { from_year: Number(e.target.from_year.value) }); toast(`${r.months} months, ${r.accounts} accounts pulled`); refresh(); }
+    catch (x) { toast(x.message, 'error'); btn.disabled = false; btn.textContent = 'Pull from QuickBooks'; }
+  });
+  const qh = $('[data-qh-map]', view);
+  if (qh) {
+    const accts = await GET('/api/qbo/actuals/accounts').catch(() => []);
+    const INCOME = [['income:monthly', 'Recurring (monitoring & plans)'], ['income:installation', 'Installations'], ['income:service', 'Service & repair'], ['income:other', 'Other income']];
+    if (accts.length) mount(qh, html`<p class="small muted" style="margin-top:0">${accts[0].first ? `Pulled ${accts.reduce((a, x) => (x.first < a ? x.first : a), accts[0].first)} to ${accts.reduce((a, x) => (x.last > a ? x.last : a), accts[0].last)}.` : ''} Which budget line each account counts toward:</p>
+      ${dataTable({ rows: accts, columns: [
+        { label: 'QuickBooks account', render: a => html`${a.account} <span class="small muted">${a.kind}</span>` },
+        { label: 'Total', render: a => `$${Number(a.total).toLocaleString('en-US', { maximumFractionDigits: 0 })}`, cls: 'num' },
+        { label: 'Budget line', render: a => a.kind === 'income'
+          ? html`<select data-inc="${a.account}">${INCOME.map(([k, l]) => html`<option value="${k}" ${k === a.line ? raw('selected') : ''}>${l}</option>`)}</select>`
+          : html`<select data-exp="${a.account}">${CATS.map(c => html`<option ${`expense:${c}` === a.line ? raw('selected') : ''}>${c}</option>`)}</select>` },
+      ] })}`);
+    $$('[data-inc]', qh).forEach(s => s.addEventListener('change', async () => { try { await PUT('/api/qbo/actuals/income-map', { account: s.dataset.inc, line: s.value }); toast('Saved'); } catch (x) { toast(x.message, 'error'); } }));
+    $$('[data-exp]', qh).forEach(s => s.addEventListener('change', async () => { try { await PUT('/api/qbo/expense-accounts', { account: s.dataset.exp, category: s.value }); toast('Saved'); } catch (x) { toast(x.message, 'error'); } }));
   }
   const fmt = $('#fmt', view);
   fmt.addEventListener('change', () => { $('[data-help]', view).textContent = FORMATS.find(f => f[0] === fmt.value)[2]; });

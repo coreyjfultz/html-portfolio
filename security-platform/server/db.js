@@ -62,12 +62,15 @@ export const DEFAULT_SETTINGS = {
   voice_whisper: '1', voice_grant_hours: '24', oncall_notify: '1',
   tracking_provider: 'none', samsara_token: '', tracking_feed_url: '', tracking_feed_token: '', tracking_token: '', tracking_poll_minutes: '2',
   // Phone location while on the clock (off unless the owner turns it on)
+  // Job costing: truck cost per mile (gas price ÷ MPG + wear), profit target
+  vehicle_mpg: '15', vehicle_wear_per_mile: '0.25', gas_price: '3.25', gas_price_source: 'manual', eia_api_key: '', gas_region: 'US', road_factor: '1.3', target_margin: '30',
   phone_tracking: '0', phone_tracking_roles: 'technician', phone_tracking_every: '60', phone_tracking_keep_days: '30', phone_tracking_stale_min: '15', phone_tracking_policy: '',
   geocoder: 'off', google_maps_key: '', routing: 'estimate', osrm_url: 'https://router.project-osrm.org', avg_speed_mph: '30',
   travel_check: 'on', travel_buffer_min: '10', map_tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   stripe_secret: '', stripe_webhook_secret: '', stripe_ach: '1',
   qbo_client_id: '', qbo_client_secret: '', qbo_environment: 'sandbox', qbo_realm_id: '', qbo_company_name: '',
   qbo_access: '', qbo_refresh: '', qbo_access_expires: '', qbo_item_id: '', qbo_tax_item_id: '', qbo_auto_sync: '1', qbo_last_sync: '',
+  qbo_income_map: '', qbo_actuals_pulled: '', qbo_accounting_method: 'Accrual',
   qbo_import_expenses: '1', qbo_expenses_from: '', qbo_expenses_synced: '', qbo_expense_map: '', // expenses from QuickBooks (purchases and bills)
   export_income_account: '', export_tax_account: '',
   logo_key: '',
@@ -95,11 +98,11 @@ Object.assign(DEFAULT_TEMPLATES, {
 });
 Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
-export const SECRET_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
+export const SECRET_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
 export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
-export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'samsara_token', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
+export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
 function columnSql(f) {
   let sql = `"${f.name}" ${SQL_TYPES[f.type] || 'TEXT'}`;
@@ -122,7 +125,7 @@ function migrate(db) {
   // Tables generated from the shared schema. New fields added to schema.js are
   // added to existing databases automatically (ALTER TABLE ADD COLUMN).
   for (const [table, def] of Object.entries(RESOURCES)) {
-    const cols = def.fields.map(columnSql);
+    const cols = def.fields.filter(f => !f.virtual).map(columnSql);
     db.exec(`CREATE TABLE IF NOT EXISTS "${table}" (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       ${cols.join(',\n      ')},
@@ -130,7 +133,7 @@ function migrate(db) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
     )`);
     const existing = new Set(db.prepare(`PRAGMA table_info("${table}")`).all().map(c => c.name));
-    for (const f of def.fields) {
+    for (const f of def.fields.filter(f => !f.virtual)) {
       if (!existing.has(f.name)) {
         // SQLite can't add a REFERENCES column with a non-null default; plain add is fine.
         db.exec(`ALTER TABLE "${table}" ADD COLUMN ${columnSql(f)}`);
@@ -261,6 +264,14 @@ function migrate(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, clock_in);
     CREATE INDEX IF NOT EXISTS idx_expenses_qbo ON expenses(qbo_id);
+    -- Job costing: hours adjusted by the office per person, weekly gas prices.
+    CREATE TABLE IF NOT EXISTS job_labor (service_call_id INTEGER NOT NULL REFERENCES service_calls(id) ON DELETE CASCADE, technician_id INTEGER NOT NULL, onsite_hours REAL, drive_hours REAL, edited_by TEXT, PRIMARY KEY (service_call_id, technician_id));
+    CREATE TABLE IF NOT EXISTS gas_prices (week TEXT PRIMARY KEY, price REAL NOT NULL, source TEXT);
+    -- Helpers on a job (the job's technician_id is the lead).
+    CREATE TABLE IF NOT EXISTS service_call_crew (id INTEGER PRIMARY KEY AUTOINCREMENT, service_call_id INTEGER NOT NULL REFERENCES service_calls(id) ON DELETE CASCADE, technician_id INTEGER NOT NULL REFERENCES technicians(id) ON DELETE CASCADE, UNIQUE (service_call_id, technician_id));
+    CREATE INDEX IF NOT EXISTS idx_crew_tech ON service_call_crew(technician_id);
+    -- Past actual numbers pulled from QuickBooks (Profit & Loss by month and account).
+    CREATE TABLE IF NOT EXISTS qbo_actuals (month TEXT NOT NULL, account TEXT NOT NULL, kind TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY (month, account));
     -- Budget: planned amount per year, month and line (income kind or expense category).
     CREATE TABLE IF NOT EXISTS budget_lines (year INTEGER NOT NULL, month INTEGER NOT NULL, line TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY (year, month, line));
     CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date);

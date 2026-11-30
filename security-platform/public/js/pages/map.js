@@ -198,7 +198,8 @@ export async function vehicleLocationCard(card, v) {
 
 /** Settings → Tracking & maps */
 export async function settingsPane(pane, { settingsCards, wireSettingsCards }) {
-  const [s, setup, rolesRes] = await Promise.all([GET('/api/settings'), GET('/api/tracking/setup'), GET('/api/roles').catch(() => null)]);
+  const [s, setup0, rolesRes, rates] = await Promise.all([GET('/api/settings'), GET('/api/tracking/setup'), GET('/api/roles').catch(() => null), GET('/api/job-costing/rates').catch(() => null)]);
+  const setup = { ...setup0, rates, regions: rates?.regions };
   const roles = rolesList(rolesRes);
   const ptRoles = String(s.phone_tracking_roles || 'technician').split(',').filter(Boolean);
   mount(pane, settingsCards(s, [
@@ -232,6 +233,17 @@ export async function settingsPane(pane, { settingsCards, wireSettingsCards }) {
         <div class="field"><label for="st_phone_tracking_policy">Location policy people accept before their first tracked clock-in (leave blank for the standard wording)</label>
           <textarea id="st_phone_tracking_policy" name="phone_tracking_policy" rows="8" placeholder="${setup.default_policy || ''}">${s.phone_tracking_policy || ''}</textarea>
           <div class="small muted">Changing the wording asks everyone to accept it again.</div></div>` },
+    { title: 'Job costs: trucks & profit target', intro: html`<p class="muted" style="margin-top:0">Used for each job's truck cost and in Profit by category and sales' estimates. Now: <b>${'$' + Number(setup.rates?.per_mile || 0).toFixed(3)}/mile</b> (gas $${Number(setup.rates?.gas || 0).toFixed(2)}, ${setup.rates?.gas_source || ''}).</p>`,
+      fields: [
+        ['target_margin', 'Target profit margin on jobs (%)', 'number'],
+        ['vehicle_mpg', 'Average truck miles per gallon (each vehicle can have its own)', 'number'],
+        ['vehicle_wear_per_mile', 'Wear & tear per mile ($): tires, oil, repairs, depreciation', 'number'],
+        ['gas_price_source', 'Gas price', 'select', [['manual', 'Set it here'], ['eia', 'Weekly published average (U.S. EIA, free key)']]],
+        ['gas_price', 'Gas price per gallon ($), when set here', 'number'],
+        ['eia_api_key', 'EIA API key (free at eia.gov/opendata)', 'secret'],
+        ['gas_region', 'Region for the published price', 'select', Object.entries(setup.regions || { US: 'U.S. average' })],
+        ['road_factor', 'Road miles per straight-line mile (estimates without GPS)', 'number'],
+      ], extra: html`<div class="row" style="margin-top:10px"><button class="btn sm" data-gas>Update gas price now</button></div>` },
     { title: 'Scheduling', fields: [
       ['travel_check', 'Block booking a tech where they can’t get there in time (owners/admins can book anyway)', 'select', [['on', 'On'], ['off', 'Off']]],
       ['travel_buffer_min', 'Extra minutes between jobs', 'number'],
@@ -240,6 +252,10 @@ export async function settingsPane(pane, { settingsCards, wireSettingsCards }) {
   wireSettingsCards(pane, () => settingsPane(pane, { settingsCards, wireSettingsCards }));
   const rolesBox = $('[data-ptroles]', pane);
   rolesBox?.addEventListener('change', () => { $('[name=phone_tracking_roles]', pane).value = $$('input:checked', rolesBox).map(i => i.value).join(','); });
+  $('[data-gas]', pane)?.addEventListener('click', async () => {
+    try { const r = await POST('/api/job-costing/gas-prices'); toast(r.latest ? `Gas: $${r.latest.price} (week of ${r.latest.week})` : 'Updated'); settingsPane(pane, { settingsCards, wireSettingsCards }); }
+    catch (e) { toast(e.message, 'error'); }
+  });
   $('[data-geo]', pane)?.addEventListener('click', async e => {
     e.target.disabled = true; e.target.textContent = 'Looking up…';
     try { const r = await POST('/api/geocode/missing'); toast(`${r.found} addresses found`); } catch (err) { toast(err.message, 'error'); }

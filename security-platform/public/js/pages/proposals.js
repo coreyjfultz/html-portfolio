@@ -102,10 +102,12 @@ export async function detail(view, [id]) {
         <dt>Valid until</dt><dd>${fmtDate(p.valid_until)}</dd></dl>
         <p class="small muted" style="margin-bottom:0">When the customer signs: stage → Accepted${p.monthly_amount ? ', monthly billing starts' : ''}${items.length && !/monitoring|service/.test(p.kind) ? ', an installation job is created' : ''}${p.deposit_percent ? ', a deposit invoice is created' : ''}.</p></div></div>
     </div>` : ''}
+    ${can.sales() ? html`<div class="card no-print" style="margin-bottom:16px" data-estimate></div>` : ''}
     <div class="card no-print" style="margin-bottom:16px" data-survey></div>
     <div class="doc-frame">${renderDocument(doc, { signatureUrl: doc.signed ? `/api/proposals/${id}/signature` : null, logoUrl: doc.company.logo ? '/api/public/logo' : null, photoUrl: (kind, pid) => `/api/proposals/${id}/${kind}-photo/${pid}` })}</div>`);
   import('../survey-photos.js').then(m => R.list('locations', { customer_id: p.customer_id }).then(sites => m.surveyGallery($('[data-survey]', view), { customerId: p.customer_id, proposalId: Number(id), locked: p.status === 'signed', canEdit: can.sales() && p.status !== 'declined', sites, onChange: reload })));
 
+  if ($('[data-estimate]', view)) import('./estimate.js').then(m => m.estimateCard($('[data-estimate]', view), p, { editable }));
   $('[data-print]', view).addEventListener('click', () => window.print());
   $('[data-inperson]', view)?.addEventListener('click', async () => {
     if (!(await confirmDialog(html`This opens the signing screen on this device. Hand it to <b>${p.customer_id_label}</b> to read and sign. A signed PDF copy is emailed to the address they enter.`, { okLabel: 'Open signing screen' }))) return;

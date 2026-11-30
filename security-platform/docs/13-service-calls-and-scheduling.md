@@ -20,7 +20,8 @@ The office (owners, administrators, sales, accounting, and custom roles such as 
 | **System** | Camera, alarm, fire alarm, sprinkler, extinguisher, access control, other. |
 | **Priority** | Low, Normal, High, **Emergency** (emergencies show at the top of the dashboard and can be booked on holidays). |
 | **Status** | New → Scheduled → En route → In progress → Completed (or On hold / Cancelled). Mostly changes by itself as the tech works. |
-| **Technician** | Who's doing it. Leave empty for *Unassigned*. |
+| **Technician** | Who's doing it (the **lead**). Leave empty for *Unassigned*. |
+| **Also on this job** | For jobs that need more than one person (camera installs, fire work): tick everyone else who goes. Each helper sees the job on their day, calendar and map, can work it (On my way, photos, parts from **their own** truck, job chat), and is checked for double booking, time off and blocked time like the lead. The job shows in each person's row on the dispatch board. |
 | **Scheduled for** | Date and start time. Setting it changes the status to *Scheduled*. |
 | **Est. duration (hours)** | How long to block on the calendar. |
 | **Problem / work requested** | What the customer reported or what's to be done. |
@@ -185,6 +186,18 @@ Anything missing is listed and **alerts the office**. Until the check is done (o
 **Menu → Customer ratings** (owners/admins): company average, response rate, on-time %, low scores, and per technician: average rating, responses, on-time %, low scores, a 6-month trend and every comment. Period: last 30 / 90 days / 12 months / all time. The office can also send a survey manually from any completed job.
 
 ---
+
+## Job cost (what the job really cost)
+
+On every job, office roles see a **Job cost** card ([16](16-billing-and-accounting.md#profit-by-category) explains the report):
+
+- **Labor:** each person on the crew: **time on site** (from *started* to *completed*, recorded automatically as the tech taps through the job) plus **driving** (from *On my way* to *started*), × their **hourly cost** (on the technician's record). Without those times: the *actual labor hours* on the job, else its booked duration (marked *estimated time*).
+- **Materials:** parts used on the job, at what they cost the company.
+- **Truck:** miles × (gas price ÷ the truck's MPG + wear & tear per mile). Miles come from the lead's phone location if shared; otherwise from the previous job (or the office) to this one, and back to the office after the last job of the day.
+- **Other:** expenses attached to the job (lift rental, permit, subcontractor).
+- **Billed:** the invoice (before tax). **Profit** and **margin**, flagged if it lost money or came in under the target margin.
+
+**Adjust** changes one person's hours (e.g. a helper who left early); it's noted with your name.
 
 ## From job to invoice
 

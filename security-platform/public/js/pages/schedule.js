@@ -2,6 +2,8 @@ import { html, mount, $, $$, fmtTime, todayStr, addDays, openForm, toast, loadin
 import { R } from '../api.js';
 import { can } from '../app.js';
 
+const helpersOf = c => { try { return JSON.parse(c.helper_ids || '[]'); } catch { return []; } };
+
 const OPEN = 'new,scheduled,in progress,on hold';
 const mondayOf = d => { const dt = new Date(d + 'T12:00:00'); const wd = (dt.getDay() + 6) % 7; return addDays(d, -wd); };
 
@@ -27,7 +29,8 @@ export async function render(view, _, query) {
     ]);
     const today = todayStr();
     const lanes = [...techs.map(t => ({ id: t.id, name: t.name, color: t.color })), { id: null, name: 'Unassigned', color: '#94a3b8' }];
-    const cellJobs = (techId, day) => calls.filter(c => (c.technician_id ?? null) === techId && c.scheduled_start?.slice(0, 10) === day)
+    // A job shows in the lead's row and in each helper's row.
+    const cellJobs = (techId, day) => calls.filter(c => ((c.technician_id ?? null) === techId || (techId && helpersOf(c).includes(techId))) && c.scheduled_start?.slice(0, 10) === day)
       .sort((a, b) => a.scheduled_start.localeCompare(b.scheduled_start));
     const job = c => html`<a class="job ${c.status === 'completed' ? 'done' : ''} ${c.priority === 'emergency' ? 'emergency' : ''}" style="--c:${c.technician_color || '#94a3b8'}"
         href="#/calls/${c.id}" draggable="${can.schedule() ? 'true' : 'false'}" data-job="${c.id}">
@@ -47,7 +50,7 @@ export async function render(view, _, query) {
         <div class="hd">Technician</div>
         ${days.map(d => html`<div class="hd ${d === today ? 'today' : ''}">${new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' })}</div>`)}
         ${lanes.map(l => {
-          const hours = calls.filter(c => (c.technician_id ?? null) === l.id).reduce((s, c) => s + (c.duration_hours || 0), 0);
+          const hours = calls.filter(c => (c.technician_id ?? null) === l.id || (l.id && helpersOf(c).includes(l.id))).reduce((s, c) => s + (c.duration_hours || 0), 0);
           const pct = Math.min(100, Math.round(hours / 40 * 100));
           return html`<div class="tech"><span><span class="dot" style="background:${l.color}"></span> ${l.name}</span>
               ${l.id ? html`<div class="small muted">${hours} h booked / 40</div><div class="load-bar ${hours > 40 ? 'over' : ''}"><span style="width:${pct}%"></span></div>` : ''}</div>

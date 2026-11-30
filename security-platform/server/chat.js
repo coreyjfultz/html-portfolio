@@ -2,6 +2,7 @@
 // (tech ↔ office). Messages arrive live over Server-Sent Events while the app is open, and as
 // a push notification on phones/computers that allowed notifications when it isn't.
 import { G, isFieldRole } from '../public/js/schema.js';
+import { wholeCrew, isOnCrew } from './crew.js';
 import { getSettings } from './db.js';
 import { HttpError, nowLocal } from './resources.js';
 import { decodeImage, saveImage, sendImage } from './media.js';
@@ -28,8 +29,8 @@ export function memberIds(db, c) {
   const ids = new Set(db.prepare('SELECT user_id FROM chat_members WHERE channel_id = ?').all(c.id).map(r => r.user_id));
   if (c.kind === 'job') {
     for (const u of db.prepare("SELECT id FROM users WHERE active = 1 AND role IN ('owner','admin')").all()) ids.add(u.id);
-    const call = db.prepare('SELECT technician_id FROM service_calls WHERE id = ?').get(c.service_call_id);
-    if (call?.technician_id) for (const u of db.prepare('SELECT id FROM users WHERE active = 1 AND technician_id = ?').all(call.technician_id)) ids.add(u.id);
+    const call = db.prepare('SELECT id, technician_id FROM service_calls WHERE id = ?').get(c.service_call_id);
+    if (call) for (const t of wholeCrew(db, call)) for (const u of db.prepare('SELECT id FROM users WHERE active = 1 AND technician_id = ?').all(t)) ids.add(u.id);
   }
   const active = new Set(db.prepare('SELECT id FROM users WHERE active = 1').all().map(r => r.id));
   return [...ids].filter(id => active.has(id));
@@ -65,7 +66,8 @@ export function listChannels(db, user) {
   ensureTeamChannel(db);
   const rows = db.prepare(`SELECT * FROM chat_channels c WHERE archived = 0 AND (
       kind = 'team' OR EXISTS (SELECT 1 FROM chat_members m WHERE m.channel_id = c.id AND m.user_id = ?)
-      OR (kind = 'job' AND (? OR EXISTS (SELECT 1 FROM service_calls sc JOIN users u ON u.technician_id = sc.technician_id WHERE sc.id = c.service_call_id AND u.id = ?))))`)
+      OR (kind = 'job' AND (? OR EXISTS (SELECT 1 FROM service_calls sc JOIN users u ON u.id = ? WHERE sc.id = c.service_call_id AND u.technician_id IS NOT NULL
+        AND (sc.technician_id = u.technician_id OR sc.id IN (SELECT service_call_id FROM service_call_crew WHERE technician_id = u.technician_id))))))`)
     .all(user.id, isManager(user) ? 1 : 0, user.id);
   return rows.map(c => summary(db, c, user)).sort((a, b) => (b.last?.at || '').localeCompare(a.last?.at || '') || a.title.localeCompare(b.title));
 }
@@ -283,7 +285,7 @@ export function registerChatRoutes(r) {
   r('POST', '/api/service_calls/:id/chat', G.all, ({ db, params, user }) => {
     const call = db.prepare('SELECT id, technician_id FROM service_calls WHERE id = ?').get(Number(params.id));
     if (!call) throw new HttpError(404, 'Service call not found');
-    if (isFieldRole(user.role) && call.technician_id !== user.technician_id) throw new HttpError(403, 'This job is assigned to someone else');
+    if (isFieldRole(user.role) && !isOnCrew(db, call, user.technician_id)) throw new HttpError(403, 'This job is assigned to someone else');
     let c = db.prepare("SELECT * FROM chat_channels WHERE kind = 'job' AND service_call_id = ?").get(call.id);
     if (!c) {
       const id = Number(db.prepare("INSERT INTO chat_channels (kind, service_call_id, created_by) VALUES ('job', ?, ?)").run(call.id, user.id).lastInsertRowid);

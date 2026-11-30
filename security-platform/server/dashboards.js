@@ -74,9 +74,10 @@ export function registerDashboardRoutes(r) {
     if (query.unscheduled === '1' && !tech) where.push(`(${dated} OR (sc.scheduled_start IS NULL AND sc.status NOT IN ('completed','cancelled')))`);
     else where.push(dated);
     args.push(from, to);
-    if (tech) { where.push('sc.technician_id = ?'); args.push(Number(user.technician_id) || -1); }
+    const crew = '(sc.technician_id = ? OR sc.id IN (SELECT service_call_id FROM service_call_crew WHERE technician_id = ?))';
+    if (tech) { where.push(crew); args.push(Number(user.technician_id) || -1, Number(user.technician_id) || -1); }
     else if (query.technician_id === 'none') where.push('sc.technician_id IS NULL');
-    else if (Number(query.technician_id)) { where.push('sc.technician_id = ?'); args.push(Number(query.technician_id)); }
+    else if (Number(query.technician_id)) { where.push(crew); args.push(Number(query.technician_id), Number(query.technician_id)); }
     if (query.open === '1') where.push("sc.status NOT IN ('completed','cancelled')");
     const rows = db.prepare(`SELECT sc.id, sc.number, sc.title, sc.status, sc.priority, sc.call_type, sc.scheduled_start, sc.duration_hours,
         sc.customer_id, sc.site_id, sc.technician_id, c.name AS customer, c.phone AS customer_phone, t.name AS tech_name, t.color,

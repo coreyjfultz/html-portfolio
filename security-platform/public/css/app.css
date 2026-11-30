@@ -963,3 +963,17 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ledger tr.in td:nth-child(6) { color: var(--good, #16a34a); font-weight: 600; }
 .ledger tr.out td:nth-child(7) { color: var(--text); }
 .ledger .ledger-lines > td { background: var(--surface-2); padding-left: 28px; }
+
+/* Pick several (e.g. helpers on a job) */
+.refs-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.refs-opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 99px; cursor: pointer; font-size: 14px; }
+.refs-opt:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+
+/* Profit estimate & job cost */
+.est-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .est-grid { grid-template-columns: 1fr; } }
+.est-table td { vertical-align: top; }
+.est-table .est-total td { font-size: 16px; font-weight: 700; border-top: 2px solid var(--border); }
+.pj-detail > td { background: var(--surface-2); }
+.cost-breakdown .t { background: var(--surface); }
+tr.sel td { background: var(--primary-soft); }

@@ -109,7 +109,7 @@ export async function detail(view, [id]) {
         <dt>Phone</dt><dd>${cust.phone ? html`<a href="tel:${cust.phone}" data-dial data-customer="${cust.id}" data-call="${c.id}">${cust.phone}</a>` : '—'}</dd>
         <dt>Address</dt><dd>${addr || '—'} ${addr ? html`<a class="small" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}">Directions ↗</a>` : ''}</dd>
         ${cust.access_notes ? html`<dt>Site access</dt><dd style="white-space:pre-wrap">${cust.access_notes}</dd>` : ''}
-        <dt>Technician</dt><dd>${c.technician_id_label ? html`<span class="dot" style="background:${c.technician_color}"></span> ${c.technician_id_label}` : html`<span class="muted">Unassigned</span>`}</dd>
+        <dt>Technician</dt><dd>${c.technician_id_label ? html`<span class="dot" style="background:${c.technician_color}"></span> ${c.technician_id_label}` : html`<span class="muted">Unassigned</span>`}${c.helper_names ? html`<div class="small">with ${c.helper_names}</div>` : ''}</dd>
         <dt>Scheduled</dt><dd>${c.scheduled_start ? fmtDateTime(c.scheduled_start) : '—'} ${c.duration_hours ? html`<span class="muted">(${c.duration_hours} h est.)</span>` : ''}</dd>
         <dt>Problem / request</dt><dd style="white-space:pre-wrap">${c.description || '—'}</dd>
         ${c.status === 'completed' ? html`<dt>Completed</dt><dd>${fmtDateTime(c.completed_at)}</dd>
@@ -145,6 +145,7 @@ export async function detail(view, [id]) {
       <div class="card span2" data-equipment-card></div>
       <div class="card span2" data-materials-card></div>
       <div class="card" data-photos-card></div>
+      ${office ? html`<div class="card" data-jobcost></div>` : ''}
       <div class="card hidden" data-mon-card></div>
       <div class="card span2"><div class="card-head"><div><h2>Messages to customer & tech</h2><div class="small muted">Texts, emails and calendar invites sent for this job</div></div></div>
         <div class="card-body flush">${dataTable({
@@ -158,7 +159,7 @@ export async function detail(view, [id]) {
           ] })}</div></div>
     </div>`);
 
-  $('[data-edit]', view).addEventListener('click', () => openForm('service_calls', { record: c, onSaved: reload, onDeleted: () => { location.hash = '#/calls'; }, allowDelete: office, ...(can.schedule() ? {} : { hide: ['customer_id', 'site_id', 'technician_id', 'scheduled_start', 'duration_hours'] }) }));
+  $('[data-edit]', view).addEventListener('click', () => openForm('service_calls', { record: c, onSaved: reload, onDeleted: () => { location.hash = '#/calls'; }, allowDelete: office, ...(can.schedule() ? {} : { hide: ['customer_id', 'site_id', 'technician_id', 'helper_ids', 'scheduled_start', 'duration_hours'] }) }));
   $('[data-onway]', view)?.addEventListener('click', () => promptForm({
     title: 'Let the customer know you’re on the way',
     intro: html`<p class="muted" style="margin-top:0">${cust.name} gets a text${cust.email ? ' and email' : ''} (per their preferences).</p>`,
@@ -181,6 +182,7 @@ export async function detail(view, [id]) {
   drawPhotos($('[data-photos-card]', view), c);
   import('./truckstock.js').then(m => m.materialsCard($('[data-materials-card]', view), c));
   import('./equipment.js').then(m => m.jobEquipmentCard($('[data-equipment-card]', view), c));
+  if ($('[data-jobcost]', view)) import('./profit.js').then(m => m.jobCostCard($('[data-jobcost]', view), c.id));
   if ($('[data-survey]', view)) import('./ratings.js').then(m => m.jobSurveyBlock($('[data-survey]', view), c));
   if ($('[data-inspections-card]', view)) import('./inspections.js').then(m => m.reportsCard($('[data-inspections-card]', view), { customer_id: c.customer_id, service_call_id: c.id, site_id: c.site_id, title: 'Inspection reports for this job' }));
   drawMonitoring($('[data-mon-card]', view), c, reload);

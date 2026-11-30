@@ -63,6 +63,7 @@ export function renderValue(f, row, resource) {
   const v = row[f.name];
   switch (f.type) {
     case 'ref': case 'location': return row[`${f.name}_label`] ?? (v == null ? '—' : v);
+    case 'refs': return row[f.name.replace(/_ids$/, '_names')] || '—';
     case 'money': return money(v);
     case 'number': return num(v);
     case 'date': return fmtDate(v);
@@ -191,6 +192,15 @@ async function fieldHtml(f, value, record) {
         ${opts.map(o => html`<option value="${o.id}" ${o.id === value ? raw('selected') : ''} ${f.dependsOn ? raw(`data-parent="${o[f.dependsOn]}"`) : ''}>${fmt(o)}</option>`)}</select>`;
       break;
     }
+    case 'refs': {
+      // Pick several (e.g. everyone else on a job). The value is a list of ids.
+      const opts = await refOptions(f.ref);
+      let chosen = value;
+      if (typeof chosen === 'string') { try { chosen = JSON.parse(chosen); } catch { chosen = []; } }
+      chosen = new Set((Array.isArray(chosen) ? chosen : []).map(Number));
+      input = html`<div class="refs-pick" id="${id}" data-refs="${f.name}" role="group" aria-label="${f.label}">${opts.map(o => html`<label class="refs-opt"><input type="checkbox" value="${o.id}" ${chosen.has(o.id) ? raw('checked') : ''}> <span>${o.name || o.label || `#${o.id}`}</span></label>`)}</div>`;
+      break;
+    }
     case 'location': {
       const opts = await locationOptions();
       input = html`<select id="${id}" name="${f.name}"><option value="">Auto (tech's vehicle, else warehouse)</option>
@@ -221,6 +231,11 @@ export function readForm(form, fields) {
   const out = {};
   for (const f of fields) {
     if (f.readonly) continue;
+    if (f.type === 'refs') {
+      const box = form.querySelector(`[data-refs="${f.name}"]`);
+      if (box) out[f.name] = [...box.querySelectorAll('input:checked')].map(i => Number(i.value));
+      continue;
+    }
     const el = form.elements[f.name];
     if (!el) continue;
     if (f.type === 'checkbox') out[f.name] = el.checked ? 1 : 0;

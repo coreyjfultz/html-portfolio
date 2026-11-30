@@ -101,10 +101,16 @@ export function ledger(db, { from, to, type = 'all', source = '' }) {
 }
 
 export function registerBudgetRoutes(r) {
-  r('GET', '/api/budget', BILLING, ({ db, query }) => {
+  r('GET', '/api/budget', BILLING, async ({ db, query }) => {
     const year = Number(query.year) || Number(todayLocal().slice(0, 4));
-    return { year, lines: budgetLines(), budget: getBudget(db, year), actual: actuals(db, year), last_year: actuals(db, year - 1), today: todayLocal() };
+    const qb = await import('./qbohistory.js');
+    return { year, lines: budgetLines(), budget: getBudget(db, year), actual: actuals(db, year), last_year: actuals(db, year - 1), today: todayLocal(),
+      qbo_actual: qb.qboActualsByLine(db, year), qbo_last_year: qb.qboActualsByLine(db, year - 1) };
   });
+  r('GET', '/api/budget/projection', BILLING, ({ db, query }) => projection(db, Number(query.year) || Number(todayLocal().slice(0, 4)), query.source === 'quickbooks' ? 'quickbooks' : 'app'));
+  r('POST', '/api/qbo/actuals/pull', BILLING, async ({ db, body, user }) => (await import('./qbohistory.js')).pullActuals(db, { fromYear: body.from_year, user }));
+  r('GET', '/api/qbo/actuals/accounts', BILLING, async ({ db }) => (await import('./qbohistory.js')).actualsAccounts(db));
+  r('PUT', '/api/qbo/actuals/income-map', BILLING, async ({ db, body, user }) => (await import('./qbohistory.js')).setIncomeLine(db, String(body.account || ''), String(body.line || ''), user));
   r('PUT', '/api/budget', BILLING, ({ db, body, user }) => saveBudget(db, Number(body.year), body.budget, user));
   r('GET', '/api/budget/summary', BILLING, ({ db, query }) => monthSummary(db, /^\d{4}-\d{2}$/.test(query.month || '') ? query.month : todayLocal().slice(0, 7)));
   r('GET', '/api/ledger', BILLING, ({ db, query }) => {
@@ -115,3 +121,67 @@ export function registerBudgetRoutes(r) {
   });
 }
 export { sum };
+
+// ------------------------------------------------------------------ where the year is heading
+/**
+ * Projection for a year: months already finished are what happened; the rest follow the last three
+ * months' pace, shaped by last year's seasons, with monitoring income at today's monthly total and
+ * signed-but-not-installed work added. Flags lines heading over (spending) or behind (income).
+ */
+export async function projection(db, year, source = 'app') {
+  const { qboActualsByLine } = await import('./qbohistory.js');
+  const lines = budgetLines();
+  const today = todayLocal();
+  const curY = Number(today.slice(0, 4)), curM = Number(today.slice(5, 7)) - 1;
+  const fill = o => Object.fromEntries(lines.map(l => [l.key, o?.[l.key] || Array(12).fill(0)]));
+  const qbThis = qboActualsByLine(db, year), qbPrev = qboActualsByLine(db, year - 1);
+  const useQb = source === 'quickbooks' && qbThis;
+  const act = useQb ? fill(qbThis) : actuals(db, year);
+  const appPrev = actuals(db, year - 1);
+  const appPrevTotal = Object.values(appPrev).flat().reduce((t, v) => t + v, 0);
+  const prev = source === 'quickbooks' && qbPrev ? fill(qbPrev) : appPrevTotal ? appPrev : qbPrev ? fill(qbPrev) : appPrev;
+  const budget = getBudget(db, year);
+  const lastDone = year < curY ? 11 : year > curY ? -1 : curM - 1;
+  const mrr = round2(db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM recurring_charges WHERE active = 1').get().n);
+  const backlog = round2(db.prepare(`SELECT COALESCE(SUM(p.subtotal),0) AS n FROM proposals p LEFT JOIN service_calls sc ON sc.id = p.service_call_id
+    WHERE p.status = 'signed' AND (sc.id IS NULL OR sc.status <> 'completed')`).get().n);
+  const projected = {};
+  for (const l of lines) {
+    const hist = [...prev[l.key], ...act[l.key]];
+    const at = m => hist[12 + m];
+    const recentIdx = [lastDone - 2, lastDone - 1, lastDone].map(m => 12 + m).filter(i => i >= 0);
+    const avgPrev = prev[l.key].reduce((t, v) => t + v, 0) / 12;
+    const season = m => avgPrev > 0 ? Math.min(2, Math.max(0.5, prev[l.key][((m % 12) + 12) % 12] / avgPrev)) : 1;
+    const recentVals = recentIdx.map(i => hist[i]);
+    const recentSeason = recentIdx.map(i => season(i - 12)).reduce((t, v) => t + v, 0) / (recentIdx.length || 1);
+    const base = recentVals.length ? recentVals.reduce((t, v) => t + v, 0) / recentVals.length / (recentSeason || 1) : avgPrev;
+    projected[l.key] = Array.from({ length: 12 }, (_, m) => {
+      if (m <= lastDone) return at(m);
+      let v = base * season(m);
+      if (l.key === 'income:monthly' && mrr > 0) v = mrr;
+      if (year === curY && m === curM) v = Math.max(v, at(m)); // this month: at least what's already happened
+      return round2(v);
+    });
+    if (l.key === 'income:installation' && backlog > 0) { const m = year === curY ? Math.min(11, curM + 1) : year > curY ? 0 : null; if (m != null) projected[l.key][m] = round2(projected[l.key][m] + backlog); }
+  }
+  const yr = arr => round2(arr.reduce((t, v) => t + (v || 0), 0));
+  const flags = [];
+  const hasBudget = Object.values(budget).some(a => a.some(Boolean));
+  for (const l of lines) {
+    const b = yr(budget[l.key]), p = yr(projected[l.key]);
+    if (!b) continue;
+    if (l.group === 'expense' && p > b * 1.05 && p - b > 50) flags.push({ key: l.key, label: l.label, group: l.group, kind: 'over', budget: b, projected: p, diff: round2(p - b) });
+    if (l.group === 'income' && p < b * 0.95 && b - p > 50) flags.push({ key: l.key, label: l.label, group: l.group, kind: 'behind', budget: b, projected: p, diff: round2(b - p) });
+  }
+  // This month's pace (spending so far vs how much of the month has gone by).
+  const pace = [];
+  if (year === curY) {
+    const dim = new Date(curY, curM + 1, 0).getDate();
+    const frac = Math.max(0.1, Number(today.slice(8, 10)) / dim);
+    for (const l of lines.filter(l => l.group === 'expense')) {
+      const b = budget[l.key][curM], a = act[l.key][curM];
+      if (b > 0 && a / frac > b * 1.1 && a > 0) pace.push({ label: l.label, budget: b, so_far: a, on_pace: round2(a / frac), used_pct: Math.round(a / b * 100), month_pct: Math.round(frac * 100) });
+    }
+  }
+  return { year, source: useQb ? 'quickbooks' : 'app', has_quickbooks: !!qbThis, has_budget: hasBudget, lines, budget, actual: act, projected, last_done: lastDone, mrr, backlog, flags: flags.sort((a, b) => b.diff - a.diff), pace };
+}

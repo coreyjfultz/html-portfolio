@@ -113,6 +113,10 @@ Who sees them: sales, owners, administrators; accounting can view. They're inter
 - **Yearly billing** is popular with businesses; some companies give a small discount (lower the monthly fee on the yearly option).
 - Keep the scope readable by a non-technical customer; put technical detail in the survey photo notes.
 
+### Check it makes money before you send
+
+Fill in **Will this job make money?** on the proposal ([12](12-customers-and-sales.md#will-this-job-make-money-internal-estimate)): kind of work, who's likely to go and for how long. If it says *Below target* or *Loses money*, adjust the price, the scope or the crew (two cheaper techs for fewer hours can beat one senior tech for a full day). Read the **similar past jobs** line: if installs like this usually run 20% over, plan for it. Save the estimate so the office books the right crew and hours.
+
 ---
 
 ## 6. Sending, viewing and signing

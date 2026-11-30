@@ -39,6 +39,7 @@ Customers can also **request service** in the portal; those arrive as new servic
 
 ## 3. Dispatching
 
+- **Crews:** for jobs that need more than one person, the job's technician is the lead and **Also on this job** adds the helpers; everyone is checked for conflicts and sees the job. Signed proposals come with sales' suggested crew and hours in the job notes.
 - **Calendar:** month view; filter by technician; double-click a day to book.
 - **Dispatch board:** a week, a row per tech. **Drag** a job to move or reassign (the same checks apply); double-click an empty cell to add. Unscheduled jobs wait below.
 - **Jobs map:** today's or this week's jobs as pins by technician, plus unscheduled jobs, to group nearby work ([13](13-service-calls-and-scheduling.md#the-jobs-map)).
@@ -79,6 +80,7 @@ Details: [15](15-inventory-trucks-and-fleet.md).
 2. Open each: check the resolution text (it prints on the invoice), parts and hours.
 3. **Create invoice** (if you have billing permission; otherwise accounting does). Labor, parts and the customer's signature are filled in.
 4. Not billable (warranty/callback)? Make sure **billable** is off.
+5. Check the **Job cost** card: if a helper left early or the times are off, **Adjust** their hours so profit reports are right.
 
 Customers get a short **survey** after completion; low scores alert the owner.
 

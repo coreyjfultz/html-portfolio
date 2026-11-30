@@ -23,7 +23,7 @@ Everything a field technician needs to know to use Covenant Systems every day: t
 
 ## 2. What you can see
 
-- **Your jobs**, and the customers on your schedule from **7 days ago to 14 days ahead** (plus any open job assigned to you). For those customers you see their sites, systems, stored passwords (with **Show**), monitoring accounts and history.
+- **Your jobs** (including jobs where you're a **helper** on someone else's crew), and the customers on your schedule from **7 days ago to 14 days ahead** (plus any open job assigned to you). For those customers you see their sites, systems, stored passwords (with **Show**), monitoring accounts and history.
 - **Other customers are hidden** on purpose. If you need one (looking at a system before a quote, helping a coworker), ask the office; an owner or administrator can give you **temporary access** for a few hours or days.
 - If you answer an **after-hours call** through the company line, you can see that caller's account for 24 hours.
 - You don't see billing, invoices, prices paid, or other people's time off details.

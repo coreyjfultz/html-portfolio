@@ -55,6 +55,8 @@ Turn off alerts you don't want in the related settings (e.g. *Also alert on cloc
 |---|---|
 | How much recurring revenue do we have? | Dashboard: **MRR** (monthly recurring revenue). Reports → Residential vs commercial (MRR and ARR by segment). Quarterly and yearly charges count at their monthly rate. |
 | Are we making money? | Reports → **Profit & loss** by month (billed, collected, expenses by category, labor cost, net). |
+| Which kind of work makes money (cameras? fire?) and which jobs lost money? | **Profit by category**: real crew time, materials, truck and other costs per job, by kind of work or technician, with monitoring income alongside. |
+| Where is the year heading? | **Budget → Projection**, with lines heading over budget flagged. |
 | Are we on budget? | **Budget** → *Budget vs actual* (this month, quarter, year to date); the **Budget this month** dashboard card. |
 | Where did the money go? | **Money in & out**: invoices and expenses together, including supplier invoices and QuickBooks. |
 | Which jobs lose money? | Reports → **Job profitability** (billed vs parts, labor, expenses; margin). |

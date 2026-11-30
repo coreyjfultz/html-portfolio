@@ -11,20 +11,27 @@ export async function render(view, _, query = {}) {
   loading(view);
   const thisYear = Number(new Date().getFullYear());
   const year = Number(query.year) || thisYear;
-  const tab = query.tab === 'plan' ? 'plan' : 'compare';
+  const tab = ['plan', 'projection'].includes(query.tab) ? query.tab : 'compare';
+  const source = query.source === 'quickbooks' ? 'quickbooks' : 'app';
   const d = await GET('/api/budget', { year });
   const now = new Date(d.today + 'T12:00:00');
   const hasBudget = Object.values(d.budget).some(a => a.some(Boolean));
-  const go = q => location.replace(`#/budget?${new URLSearchParams({ year, tab, ...q })}`);
+  const go = q => location.replace(`#/budget?${new URLSearchParams({ year, tab, source, ...q })}`);
+  // Actual numbers from this app, or from QuickBooks (pulled on the Accounting page).
+  if (source === 'quickbooks' && d.qbo_actual) d.actual = Object.fromEntries(d.lines.map(l => [l.key, d.qbo_actual[l.key] || Array(12).fill(0)]));
   mount(view, html`
     <div class="page-head"><div><h1>Budget</h1><div class="sub">What you plan to bring in and spend, against what actually happened</div></div>
       <div class="actions"><select data-year aria-label="Year">${[thisYear - 2, thisYear - 1, thisYear, thisYear + 1].map(y => html`<option ${y === year ? raw('selected') : ''}>${y}</option>`)}</select></div></div>
-    <div class="tabs"><button class="${tab === 'compare' ? 'on' : ''}" data-tab="compare">Budget vs actual</button><button class="${tab === 'plan' ? 'on' : ''}" data-tab="plan">Set the budget</button></div>
+    <div class="tabs"><button class="${tab === 'compare' ? 'on' : ''}" data-tab="compare">Budget vs actual</button><button class="${tab === 'projection' ? 'on' : ''}" data-tab="projection">Projection</button><button class="${tab === 'plan' ? 'on' : ''}" data-tab="plan">Set the budget</button></div>
+    ${d.qbo_actual || d.qbo_last_year ? html`<div class="filters"><span class="small muted">Actual numbers from</span><div class="seg" data-source>${[['app', 'This app'], ['quickbooks', 'QuickBooks']].map(([v, l]) => html`<button data-v="${v}" class="${source === v ? 'on' : ''}">${l}</button>`)}</div>
+      ${source === 'quickbooks' && !d.qbo_actual ? html`<span class="small" style="color:var(--warn)">No QuickBooks numbers for ${year} yet: pull them on the Accounting page.</span>` : ''}</div>` : ''}
     <div data-body></div>`);
   $('[data-year]', view).addEventListener('change', e => go({ year: e.target.value }));
   $$('[data-tab]', view).forEach(b => b.addEventListener('click', () => go({ tab: b.dataset.tab })));
+  $$('[data-source] button', view).forEach(b => b.addEventListener('click', () => go({ source: b.dataset.v })));
   const body = $('[data-body]', view);
   if (tab === 'plan') return planner(body, d, year);
+  if (tab === 'projection') return projectionTab(body, year, source);
   if (!hasBudget) {
     mount(body, html`<div class="card"><div class="empty">No budget for ${year} yet. <a href="#/budget?year=${year}&tab=plan">Set the budget</a>: you can start from last year's actual numbers.</div></div>`);
     return;
@@ -111,10 +118,13 @@ function planner(body, d, year) {
     inp.value = ''; sums();
   }));
   $('[data-fill-last]', body).addEventListener('click', async () => {
-    const pct = prompt(`Start from ${year - 1}'s actual numbers. Adjust by what percent? (e.g. 5 for 5% more, -10 for 10% less, 0 for the same)`, '5');
+    const appTotal = Object.values(d.last_year).flat().reduce((t, v) => t + v, 0);
+    const useQb = d.qbo_last_year && (!appTotal || confirm(`Use ${year - 1}'s numbers from QuickBooks? (Cancel = this app's numbers)`));
+    const pct = prompt(`Start from ${year - 1}'s actual numbers${useQb ? ' (QuickBooks)' : ''}. Adjust by what percent? (e.g. 5 for 5% more, -10 for 10% less, 0 for the same)`, '5');
     if (pct === null) return;
     const f = 1 + (Number(pct) || 0) / 100;
-    for (const l of d.lines) plan[l.key] = d.last_year[l.key].map(v => Math.round(v * f));
+    const src = useQb ? d.qbo_last_year : d.last_year;
+    for (const l of d.lines) plan[l.key] = (src[l.key] || Array(12).fill(0)).map(v => Math.round(v * f));
     $$('[data-k]', body).forEach(c => { c.value = plan[c.dataset.k][Number(c.dataset.i)] || ''; });
     sums();
     toast(`Filled from ${year - 1}${Number(pct) ? ` ${Number(pct) > 0 ? '+' : ''}${Number(pct)}%` : ''}. Adjust anything, then Save.`);
@@ -123,6 +133,38 @@ function planner(body, d, year) {
     try { await PUT('/api/budget', { year, budget: plan }); toast('Budget saved'); location.replace(`#/budget?year=${year}&tab=compare`); }
     catch (e) { toast(e.message, 'error'); }
   });
+}
+
+function projectionTab(body, year, source) {
+  mount(body, html`<div class="empty">Working it out…</div>`);
+  GET('/api/budget/projection', { year, source }).then(p => {
+    const yr = a => r2(a.reduce((t, v) => t + (v || 0), 0));
+    const sumG = (g, o) => r2(p.lines.filter(l => l.group === g).reduce((t, l) => t + yr(o[l.key]), 0));
+    const inc = { b: sumG('income', p.budget), p: sumG('income', p.projected) }, exp = { b: sumG('expense', p.budget), p: sumG('expense', p.projected) };
+    const done = p.last_done + 1;
+    const row = l => { const b = yr(p.budget[l.key]), pr = yr(p.projected[l.key]); if (!b && !pr) return '';
+      const diff = r2(pr - b), good = l.group === 'expense' ? diff <= 0 : diff >= 0;
+      return html`<tr><td>${l.label}</td><td class="num">${money0(yr(p.actual[l.key].slice(0, done)))}</td><td class="num">${money0(pr)}</td><td class="num">${b ? money0(b) : '—'}</td>
+        <td class="num">${b ? html`<span class="badge ${good ? 'good' : 'bad'}">${diff >= 0 ? '+' : '−'}${money0(Math.abs(diff))}</span>` : ''}</td></tr>`; };
+    mount(body, html`
+      ${p.pace.length ? html`<div class="err-box" style="margin-bottom:12px">⚠️ This month, on pace to go over: ${p.pace.map((x, i) => html`${i ? '; ' : ''}<b>${x.label}</b> ${money0(x.so_far)} spent (${x.used_pct}% of budget with ${x.month_pct}% of the month gone)`)}</div>` : ''}
+      ${p.flags.length ? html`<div class="note" style="margin-bottom:12px"><b>Heading for the year:</b> ${p.flags.map((x, i) => html`${i ? '; ' : ''}${x.label} ${x.kind === 'over' ? html`<span style="color:var(--bad)">over by ${money0(x.diff)}</span>` : html`<span style="color:var(--bad)">behind by ${money0(x.diff)}</span>`}`)}</div>`
+        : p.has_budget ? html`<div class="note good" style="margin-bottom:12px">✓ Every line is on track for the year.</div>` : html`<div class="note" style="margin-bottom:12px">No budget for ${year} to compare with. <a href="#/budget?year=${year}&tab=plan">Set the budget</a>, or use the projection as a starting point.</div>`}
+      <div class="grid g3" style="margin-bottom:16px">
+        <div class="card"><div class="card-body"><div class="small muted">Income for ${year} (projected)</div><div class="stat">${money0(inc.p)}</div><div class="small">budget ${money0(inc.b)}</div></div></div>
+        <div class="card"><div class="card-body"><div class="small muted">Spending (projected)</div><div class="stat">${money0(exp.p)}</div><div class="small">budget ${money0(exp.b)}</div></div></div>
+        <div class="card"><div class="card-body"><div class="small muted">Profit (projected)</div><div class="stat">${money0(inc.p - exp.p)}</div><div class="small">budget ${money0(inc.b - exp.b)}</div></div></div></div>
+      <div class="card"><div class="card-body flush"><div class="table-wrap"><table class="t bud-table">
+        <thead><tr><th>Line</th><th class="num">So far (${done} mo)</th><th class="num">Projected year</th><th class="num">Budget</th><th class="num">Difference</th></tr></thead>
+        <tbody><tr class="bud-group"><td colspan="5">Income</td></tr>${p.lines.filter(l => l.group === 'income').map(row)}
+          <tr class="bud-group"><td colspan="5">Spending</td></tr>${p.lines.filter(l => l.group === 'expense').map(row)}</tbody></table></div></div></div>
+      <p class="small muted">How it's worked out: finished months are what happened${p.source === 'quickbooks' ? ' (QuickBooks)' : ''}; the rest follow the last 3 months' pace, shaped by last year's seasons. Monitoring income uses today's monthly total (${money0(p.mrr)}/month)${p.backlog ? `, and ${money0(p.backlog)} of signed work not yet installed is added next month` : ''}.</p>
+      <div class="row"><button class="btn" data-use>Use this projection as the ${year} budget…</button></div>`);
+    $('[data-use]', body).addEventListener('click', async () => {
+      if (!(await confirmDialog(`Replace the ${year} budget with this projection? You can still change any line afterwards.`, { okLabel: 'Use projection' }))) return;
+      try { await PUT('/api/budget', { year, budget: p.projected }); toast('Budget set from the projection'); location.replace(`#/budget?year=${year}&tab=plan`); } catch (e) { toast(e.message, 'error'); }
+    });
+  }).catch(e => mount(body, html`<div class="err-box">${e.message}</div>`));
 }
 
 /** Dashboard card: this month's budget at a glance. */
