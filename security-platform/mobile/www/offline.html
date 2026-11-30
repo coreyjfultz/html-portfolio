@@ -4,16 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Covenant Systems</title>
-<link rel="stylesheet" href="app.css">
+<!-- Styles and icon are inlined: this page shows when the company's server can't be reached,
+     and the app then can't load anything else (keep in step with app.css / icon.svg). -->
+<style>
+:root {
+  --bg: #f4f6fb; --card: #fff; --text: #0f172a; --muted: #64748b; --line: #d6dce8;
+  --primary: #1d4ed8; --primary-hover: #1e40af; --err: #b91c1c; --soft: #eff6ff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b1220; --card: #111a2e; --text: #e5e9f2; --muted: #94a3b8; --line: #26324a; --primary: #4f8df5; --primary-hover: #6aa0f7; --err: #f87171; --soft: #13213d; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+.wrap { max-width: 420px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 56px) 24px calc(env(safe-area-inset-bottom) + 24px); }
+.logo { width: 64px; height: 64px; display: block; margin-bottom: 18px; }
+.logo.company { border-radius: 14px; background: #fff; object-fit: cover; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+.sub { color: var(--muted); margin: 0 0 28px; }
+label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+input { width: 100%; font-size: 17px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+input:focus { outline: 2px solid var(--primary); outline-offset: -1px; border-color: var(--primary); }
+button { width: 100%; margin-top: 16px; padding: 14px; font-size: 17px; font-weight: 600; border: 0; border-radius: 10px; background: var(--primary); color: #fff; }
+button:active { background: var(--primary-hover); }
+button:disabled { opacity: .6; }
+button.ghost { background: transparent; color: var(--primary); border: 1px solid var(--line); }
+.hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.msg { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; }
+.msg.err { color: var(--err); }
+.found { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+.found img { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; background: #fff; }
+.found b { display: block; }
+.found span { display: block; font-size: 13px; color: var(--muted); }
+.foot { margin-top: 28px; font-size: 13px; color: var(--muted); }
+</style>
 </head>
 <body>
 <main class="wrap">
-  <img class="logo" id="logo" src="icon.svg" alt="">
+  <img class="logo" id="logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjExMiIgZmlsbD0iIzBmMWIyZCIvPgogIDxwYXRoIGQ9Ik0yNTYgODQgNDAwIDEzOHYxMDhjMCA5Mi02MCAxNjAtMTQ0IDE4Ni04NC0yNi0xNDQtOTQtMTQ0LTE4NlYxMzh6IiBmaWxsPSIjMWQ0ZWQ4Ii8+CiAgPHBhdGggZD0iTTI1NiA4NCA0MDAgMTM4djEwOGMwIDkyLTYwIDE2MC0xNDQgMTg2eiIgZmlsbD0iIzI1NjNlYiIvPgogIDxwYXRoIGQ9Im0xOTYgMjU4IDQ0IDQ0IDg0LTkyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMzQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K" alt="">
   <h1 id="title">Can't reach your company</h1>
   <p class="sub">Covenant Systems couldn't connect to <b id="where">your company's server</b>. Check that you have internet (Wi-Fi or mobile data), then try again.</p>
   <button id="retry" type="button">Try again</button>
   <button id="change" type="button" class="ghost">Change company</button>
-  <p class="foot">Still not working? The server may be down for maintenance. Call your office.</p>
+  <p class="foot">Still not working? The server may be down for maintenance, or your company may have given you a new address: tap <b>Change company</b> and enter it. Otherwise, call your office.</p>
 </main>
 <script>
 (function () {
