@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import CoreLocation
+import WebKit
 
 /// Remembers which company's Covenant Systems server the app opens (UserDefaults), and switches.
 enum CompanyStore {
@@ -95,6 +96,15 @@ public class CompanyPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func reload(_ call: CAPPluginCall) {
         call.resolve()
         MainViewController.restart()
+    }
+
+    /// Buttons on the "can't reach your company" screen, which is shown from inside the app where
+    /// the JavaScript bridge isn't available: they open /__covenant/retry or /__covenant/change.
+    public override func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
+        guard let url = navigationAction.request.url, url.host == "localhost", url.path.hasPrefix("/__covenant/") else { return nil }
+        if url.path == "/__covenant/change" { UserDefaults.standard.removeObject(forKey: CompanyStore.urlKey) }
+        MainViewController.restart()
+        return true
     }
 }
 

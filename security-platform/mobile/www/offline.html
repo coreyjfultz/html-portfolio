@@ -61,8 +61,10 @@ button.ghost { background: transparent; color: var(--primary); border: 1px solid
     }
   } catch (e) { /* nothing saved */ }
   call('get').then(function (r) { if (r && r.url) document.getElementById('where').textContent = r.url.replace(/^https?:\/\//, ''); }).catch(function () {});
-  document.getElementById('retry').onclick = function () { call('reload').catch(function () { history.back(); }); };
-  document.getElementById('change').onclick = function () { call('reset'); };
+  // The app's bridge usually isn't available on this screen: these addresses are caught by the app.
+  var go = function (action) { location.href = '/__covenant/' + action; };
+  document.getElementById('retry').onclick = function () { this.textContent = 'Connecting…'; call('reload').catch(function () { go('retry'); }); };
+  document.getElementById('change').onclick = function () { call('reset').catch(function () { go('change'); }); };
 })();
 </script>
 </body>

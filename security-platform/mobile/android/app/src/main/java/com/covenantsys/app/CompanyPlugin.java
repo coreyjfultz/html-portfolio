@@ -122,6 +122,22 @@ public class CompanyPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /**
+     * Buttons on the "can't reach your company" screen. That screen is shown from inside the app
+     * (https://localhost/offline.html), where the app's JavaScript bridge isn't available, so its
+     * buttons open /__covenant/retry or /__covenant/change instead and we act on them here.
+     */
+    @Override
+    public Boolean shouldOverrideLoad(Uri url) {
+        String path = url.getPath();
+        if (!"localhost".equalsIgnoreCase(url.getHost()) || path == null || !path.startsWith("/__covenant/")) return null;
+        if (path.equals("/__covenant/change")) {
+            getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_URL).apply();
+        }
+        restart(); // "retry": open the saved company address again
+        return true;
+    }
+
     private void restart() {
         Activity a = getActivity();
         if (a != null) a.runOnUiThread(a::recreate);
