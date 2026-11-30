@@ -2,6 +2,7 @@
 // everything sent. Sending happens after the database change is saved and never
 // blocks or breaks the request that triggered it.
 import { getSettings, DEFAULT_TEMPLATES } from './db.js';
+import { customerForMessage, smsStatusUrl } from './comms.js';
 import { decrypt } from './security.js';
 import { callToEvent, buildCalendar } from './calendar.js';
 
@@ -60,9 +61,11 @@ export function queue(task) {
 }
 export const notifyIdle = () => chain;
 
-function log(db, { channel, to, subject, body, status, error, related }) {
-  db.prepare(`INSERT INTO notifications (channel, to_addr, subject, body, status, error, related_type, related_id)
-    VALUES (?,?,?,?,?,?,?,?)`).run(channel, to || '', subject || null, body || '', status, error || null, related?.type || null, related?.id || null);
+function log(db, { channel, to, subject, body, status, error, related, customerId, sentBy, providerId }) {
+  // Messages to a customer also show on the customer's Communications tab.
+  const cust = customerId ?? customerForMessage(db, related, to);
+  db.prepare(`INSERT INTO notifications (channel, to_addr, subject, body, status, error, related_type, related_id, customer_id, direction, sent_by, provider_id)
+    VALUES (?,?,?,?,?,?,?,?,?,'out',?,?)`).run(channel, to || '', subject || null, body || '', status, error || null, related?.type || null, related?.id || null, cust || null, sentBy || null, providerId || null);
 }
 
 // ---------------------------------------------------------------- senders
@@ -75,39 +78,40 @@ export function normalizePhone(p) {
   return null;
 }
 
-export async function sendEmail(db, { to, subject, text, html, icalEvent, attachments, related }) {
+export async function sendEmail(db, { to, subject, text, html, icalEvent, attachments, related, sentBy, customerId }) {
   const cfg = mailConfig(db);
-  if (!to) return log(db, { channel: 'email', to, subject, body: text, status: 'skipped', error: 'No email address', related });
-  if (!cfg.ok) return log(db, { channel: 'email', to, subject, body: text, status: 'skipped', error: 'Email is not set up (Settings → Notifications)', related });
+  if (!to) return log(db, { channel: 'email', to, subject, body: text, status: 'skipped', error: 'No email address', related, sentBy, customerId });
+  if (!cfg.ok) return log(db, { channel: 'email', to, subject, body: text, status: 'skipped', error: 'Email is not set up (Settings → Notifications)', related, sentBy, customerId });
   try {
     const t = await getTransport(cfg);
     const name = getSettings(db).company_name;
     await t.sendMail({ from: { name, address: cfg.from }, to, subject, text, html: html || emailHtml(db, text), icalEvent, attachments });
-    log(db, { channel: 'email', to, subject, body: attachments?.length ? `${text}\n\n[Attached: ${attachments.map(x => x.filename).join(', ')}]` : text, status: 'sent', related });
+    log(db, { channel: 'email', to, subject, body: attachments?.length ? `${text}\n\n[Attached: ${attachments.map(x => x.filename).join(', ')}]` : text, status: 'sent', related, sentBy, customerId });
     return true;
   } catch (e) {
-    log(db, { channel: 'email', to, subject, body: text, status: 'failed', error: e.message, related });
+    log(db, { channel: 'email', to, subject, body: text, status: 'failed', error: e.message, related, sentBy, customerId });
     return false;
   }
 }
 
-export async function sendSms(db, { to, body, related }) {
+export async function sendSms(db, { to, body, related, sentBy, customerId }) {
   const cfg = smsConfig(db);
   const phone = normalizePhone(to);
-  if (!phone) return log(db, { channel: 'sms', to, body, status: 'skipped', error: 'No valid mobile number', related });
-  if (!cfg.ok) return log(db, { channel: 'sms', to: phone, body, status: 'skipped', error: 'Texting is not set up (Settings → Notifications)', related });
+  if (!phone) return log(db, { channel: 'sms', to, body, status: 'skipped', error: 'No valid mobile number', related, sentBy, customerId });
+  if (!cfg.ok) return log(db, { channel: 'sms', to: phone, body, status: 'skipped', error: 'Texting is not set up (Settings → Notifications)', related, sentBy, customerId });
   try {
     const res = await fetch(`${cfg.api}/2010-04-01/Accounts/${encodeURIComponent(cfg.sid)}/Messages.json`, {
       method: 'POST',
       headers: { Authorization: 'Basic ' + Buffer.from(`${cfg.sid}:${cfg.token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ To: phone, From: cfg.from, Body: body }),
+      // Twilio reports back whether it was delivered (shown on the customer's Communications tab).
+      body: new URLSearchParams({ To: phone, From: cfg.from, Body: body, ...(smsStatusUrl(db) ? { StatusCallback: smsStatusUrl(db) } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.message || `Twilio error ${res.status}`);
-    log(db, { channel: 'sms', to: phone, body, status: 'sent', related });
+    log(db, { channel: 'sms', to: phone, body, status: 'sent', related, sentBy, customerId, providerId: data.sid });
     return true;
   } catch (e) {
-    log(db, { channel: 'sms', to: phone, body, status: 'failed', error: e.message, related });
+    log(db, { channel: 'sms', to: phone, body, status: 'failed', error: e.message, related, sentBy, customerId });
     return false;
   }
 }

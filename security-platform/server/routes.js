@@ -21,6 +21,7 @@ import { registerTrackingRoutes } from './tracking.js';
 import { registerPhoneTrackRoutes } from './phonetrack.js';
 import { importExpenses, accountMapping, setAccountCategory } from './qboexpenses.js';
 import { registerBudgetRoutes } from './budget.js';
+import { registerCommsRoutes, smsInboundUrl, smsStatusUrl } from './comms.js';
 import { isOnCrew } from './crew.js';
 import { profitability, jobCost, setLabor, refreshGasPrices, vehicleRates, GAS_REGIONS, estimateProposal } from './jobcost.js';
 import { registerInspectionRoutes } from './inspections.js';
@@ -227,7 +228,7 @@ export function buildRoutes() {
     for (const k of SECRET_SETTINGS) { s[`${k}__set`] = !!s[k]; delete s[k]; }
     for (const k of INTERNAL_SETTINGS) delete s[k];
     if (!MANAGE.includes(user.role)) for (const k of PRIVATE_SETTINGS) delete s[k];
-    else { s.email_ready = mailConfig(db).ok; s.sms_ready = smsConfig(db).ok; }
+    else { s.email_ready = mailConfig(db).ok; s.sms_ready = smsConfig(db).ok; s.sms_inbound_url = smsInboundUrl(db); s.sms_status_ok = !!smsStatusUrl(db); }
     return s;
   });
   r('PUT', '/api/settings', G.settings, ({ db, body, user }) => {
@@ -495,6 +496,7 @@ export function buildRoutes() {
   registerTrackingRoutes(r);
   registerPhoneTrackRoutes(r);
   registerBudgetRoutes(r);
+  registerCommsRoutes(r);
 
   // ------------------------------------------------------------ fire inspection reports
   registerInspectionRoutes(r);

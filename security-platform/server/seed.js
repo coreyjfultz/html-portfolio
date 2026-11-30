@@ -649,6 +649,26 @@ await processInvoice(db, r2);
   });
 }
 
+// Communications demo: confirmations, "on my way", invoices, a failed text, a reply.
+{
+  const ins = db.prepare(`INSERT INTO notifications (channel, to_addr, subject, body, status, error, related_type, related_id, customer_id, direction, sent_by, provider_id, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?, datetime('now','localtime', ?))`);
+  const cs = db.prepare("SELECT id, name, contact_name, email, phone FROM customers WHERE status = 'active' AND phone IS NOT NULL ORDER BY id LIMIT 4").all();
+  const company = 'Demo Security & Fire';
+  cs.forEach((c, i) => {
+    const first = (c.contact_name || c.name).split(' ')[0];
+    const ph = '+1' + String(c.phone).replace(/\D/g, '').slice(-10);
+    const job = db.prepare('SELECT id FROM service_calls WHERE customer_id = ? ORDER BY id LIMIT 1').get(c.id)?.id || null;
+    const inv = db.prepare("SELECT id, number, total FROM invoices WHERE customer_id = ? AND status <> 'draft' ORDER BY id DESC LIMIT 1").get(c.id);
+    ins.run('email', c.email || '', `${company}: your appointment is confirmed`, `Hi ${first},\n\nYour appointment is confirmed. We'll text you when your technician is on the way.`, 'sent', null, 'service_call', job, c.id, 'out', null, null, `-${9 + i} days`);
+    ins.run('sms', ph, null, `${company}: your appointment is confirmed. Reply to this text with any questions.`, 'delivered', null, 'service_call', job, c.id, 'out', null, `SMdemo${i}a`, `-${9 + i} days`);
+    ins.run('sms', ph, null, `${company}: your technician is on the way, about 20 minutes out.`, i === 1 ? 'failed' : 'delivered', i === 1 ? 'Unknown phone number' : null, 'service_call', job, c.id, 'out', null, `SMdemo${i}b`, `-${7 + i} days`);
+    if (i === 0) ins.run('sms', ph, null, 'Great, thanks! Gate code is 4412.', 'received', null, 'customer', c.id, c.id, 'in', null, 'SMdemoin', `-${7 + i} days`);
+    if (inv) ins.run('email', c.email || '', `Invoice #${inv.number} from ${company}`, `Hi ${first},\n\nYour invoice for $${Number(inv.total).toFixed(2)} is ready. You can pay online from the link below.`, 'sent', null, 'invoice', inv.id, c.id, 'out', null, null, `-${3 + i} days`);
+    if (i === 2) ins.run('sms', ph, null, `Hi ${first}, just checking the new keypad is working well for you. Call us any time!`, 'delivered', null, 'customer', c.id, c.id, 'out', 'Demo Owner', `SMdemo${i}c`, '-1 days');
+  });
+}
+
 // Expenses that came in from QuickBooks (as if it were connected), and this year's budget.
 {
   const qb = db.prepare(`INSERT INTO expenses (date, category, vendor, description, amount, payment_method, notes, source, qbo_id, qbo_account) VALUES (?,?,?,?,?,?,?,'quickbooks',?,?)`);

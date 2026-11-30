@@ -49,6 +49,7 @@ Opening a customer shows a header (name, type, stage, phone/email buttons, direc
 | **Proposals** | Proposals and agreements for this customer. |
 | **Site survey** | Photos taken on a site visit, marked up to show where equipment goes, with notes ([below](#site-survey-photos)). Sales, owners, admins and accounting. |
 | **Billing** | Invoices, payments, saved payment methods, recurring charges (monthly, quarterly, every 6 months or yearly). |
+| **Communications** | Every email and text sent to the customer (appointment confirmations, "on my way", invoices, proposals, portal invites, messages from the office), texts they sent back, and calls through the company number, newest first. Each shows **Sent**, **Delivered** or **Not delivered** with the reason (e.g. *Unknown phone number*, *Landline*, *Replied STOP*), who sent it and a link to the job, invoice or proposal. **💬 Text** and **✉️ Email** send the customer a message from here. Office roles only. |
 
 Fire inspection reports for the customer are listed under **Fire inspections** (menu) and on their systems.
 

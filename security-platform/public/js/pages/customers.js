@@ -1,4 +1,4 @@
-import { RESOURCES, STAGES, STAGE_INFO, PAYMENT_METHODS, isFieldRole, G } from '../schema.js';
+import { RESOURCES, STAGES, STAGE_INFO, PAYMENT_METHODS, isFieldRole, G, customerAccess } from '../schema.js';
 import {
   html, raw, icon, mount, $, $$, money, fmtDate, badge, typeBadge, stageBadge, relDays, dataTable, fieldColumns, openForm, renderValue,
   loading, toast, secretView, confirmDialog, openModal, fmtDateTime,
@@ -96,6 +96,7 @@ export async function detail(view, [id], query) {
     ['calls', 'Service calls', openCalls.length || null],
     ...(office ? [['billing', 'Billing', billing[1].filter(i => i.balance > 0 && i.status !== 'draft').length || null]] : []),
     ['contacts', 'Contacts', contacts.length || null],
+    ...(customerAccess(state.user.role) === 'all' && !isFieldRole(state.user.role) ? [['messages', 'Communications']] : []),
   ];
   const addr = (a, city, st, zip) => [a, [city, st].filter(Boolean).join(', ') + (zip ? ' ' + zip : '')].filter(x => x && x.trim()).join(', ');
   const billingAddr = addr(c.billing_address, c.city, c.state, c.zip);
@@ -268,6 +269,7 @@ export async function detail(view, [id], query) {
   if (tab === 'equipment') import('./equipment.js').then(m => m.customerEquipmentTab(pane, c));
   if (tab === 'survey') { mount(pane, html`<div class="card" data-survey></div>`); import('../survey-photos.js').then(m => m.surveyGallery($('[data-survey]', pane), { customerId: c.id, canEdit: G.sales.includes(state.user.role), sites: locs })); }
 
+  if (tab === 'messages') import('./comms.js').then(m => m.communicationsTab(pane, c));
   if (tab === 'calls') {
     mount(pane, html`<div class="card"><div class="card-head"><h2>Service history</h2>${can.createCalls() ? html`<button class="btn sm" data-nc>+ Service call</button>` : ''}</div>
       <div class="card-body flush">${dataTable({

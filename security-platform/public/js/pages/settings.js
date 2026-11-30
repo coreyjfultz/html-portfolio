@@ -116,7 +116,8 @@ export async function render(view, _, query) {
         <div class="card"><div class="card-head"><h2>Text messages (Twilio)</h2>${s2.sms_ready ? html`<span class="badge good">Ready</span>` : html`<span class="badge warn">Not set up</span>`}</div><div class="card-body form-grid">
           ${inp('twilio_sid', 'Account SID', { ph: 'AC…' })}${inp('twilio_token', 'Auth token', { type: 'password', ph: s2.twilio_token__set ? 'Saved — leave blank to keep' : '' })}
           ${inp('twilio_from', 'Texting number', { ph: '+15555550100', help: 'A Twilio number registered for business texting (A2P 10DLC).' })}
-          <div class="field"><label>&nbsp;</label><button type="button" class="btn" data-test="sms">Send test text</button></div></div></div>
+          <div class="field"><label>&nbsp;</label><button type="button" class="btn" data-test="sms">Send test text</button></div>
+          ${s2.sms_inbound_url ? html`<div class="field full small"><b>Customer replies:</b> in Twilio, open this number → Messaging → “A message comes in” → Webhook, and paste <span class="mono" style="word-break:break-all">${s2.sms_inbound_url}</span>. Replies then show on the customer's <b>Communications</b> tab and alert the office. ${s2.sms_status_ok ? 'Delivery reports (delivered / not delivered) come back by themselves.' : 'Delivery reports need the public https web address set (Company & billing).'}</div>` : ''}</div></div>
       </div>
       <div class="card"><div class="card-head"><h2>When to send</h2></div><div class="card-body stack" style="gap:10px">
         ${chk('notify_on_schedule', 'Confirm with the customer when a job is scheduled or moved (email and/or text, per customer)')}

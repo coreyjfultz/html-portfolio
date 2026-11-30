@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS = {
   truck_count_day: '5', truck_count_reminders: '1', inventory_manager_id: '', readiness_required: '1', readiness_spares: '1',
   alert_email: '1', alert_sms: '0', alert_phone: '',
   office_address: '', office_lat: '', office_lng: '', office_radius_m: '300', clock_alert: '1', clock_alert_out: '0', clock_allow_jobsite: '1',
-  voice_enabled: '0', voice_number: '', voice_token: '', office_phone: '', office_days: '1,2,3,4,5', office_open: '08:00', office_close: '17:00',
+  voice_enabled: '0', voice_number: '', voice_token: '', sms_token: '', office_phone: '', office_days: '1,2,3,4,5', office_open: '08:00', office_close: '17:00',
   voice_greeting: 'Thank you for calling {company}.', voice_after_hours: 'Our office is closed. Please hold while we connect you to the technician on call.',
   voice_voicemail: 'Sorry, we could not reach anyone right now. Please leave your name, number and address after the tone and we will call you right back.',
   voice_whisper: '1', voice_grant_hours: '24', oncall_notify: '1',
@@ -102,7 +102,7 @@ export const SECRET_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', '
 // Managed by the system only: never sent to the browser, never set through the settings form.
 export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
-export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
+export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
 function columnSql(f) {
   let sql = `"${f.name}" ${SQL_TYPES[f.type] || 'TEXT'}`;
@@ -587,6 +587,26 @@ function migrate(db) {
       COMMIT; PRAGMA foreign_keys = ON;`);
   }
 
+  // Communications per customer: who it was to, which way, who sent it, the provider's message id.
+  const ncols = new Set(db.prepare('PRAGMA table_info(notifications)').all().map(c => c.name));
+  if (!ncols.has('customer_id')) {
+    db.exec('ALTER TABLE notifications ADD COLUMN customer_id INTEGER');
+    // Link earlier messages to their customer (not the ones sent to staff).
+    db.exec(`UPDATE notifications SET customer_id = CASE related_type
+        WHEN 'customer' THEN related_id
+        WHEN 'invoice' THEN (SELECT customer_id FROM invoices WHERE id = related_id)
+        WHEN 'proposal' THEN (SELECT customer_id FROM proposals WHERE id = related_id)
+        WHEN 'service_call' THEN (SELECT customer_id FROM service_calls WHERE id = related_id) END
+      WHERE related_type IN ('customer','invoice','proposal','service_call')
+        AND lower(to_addr) NOT IN (SELECT lower(email) FROM users WHERE email IS NOT NULL)
+        AND lower(to_addr) <> lower(COALESCE((SELECT value FROM settings WHERE key = 'company_email'), ''))`);
+  }
+  if (!ncols.has('direction')) db.exec("ALTER TABLE notifications ADD COLUMN direction TEXT NOT NULL DEFAULT 'out'");
+  if (!ncols.has('sent_by')) db.exec('ALTER TABLE notifications ADD COLUMN sent_by TEXT');
+  if (!ncols.has('provider_id')) db.exec('ALTER TABLE notifications ADD COLUMN provider_id TEXT');
+  if (!ncols.has('updated_at')) db.exec('ALTER TABLE notifications ADD COLUMN updated_at TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_customer ON notifications(customer_id, id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_provider ON notifications(provider_id)');
   if (!db.prepare('PRAGMA table_info(route_cache)').all().some(c => c.name === 'meters')) db.exec('ALTER TABLE route_cache ADD COLUMN meters REAL');
   if (!db.prepare('PRAGMA table_info(qbo_map)').all().some(c => c.name === 'dirty')) db.exec('ALTER TABLE qbo_map ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT');
@@ -613,6 +633,7 @@ function migrate(db) {
   db.prepare("UPDATE settings SET value = ? WHERE key = 'calendar_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
   db.prepare("UPDATE settings SET value = ? WHERE key = 'voice_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
   db.prepare("UPDATE settings SET value = ? WHERE key = 'tracking_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'sms_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
   for (const t of db.prepare('SELECT id FROM technicians WHERE calendar_token IS NULL').all()) {
     db.prepare('UPDATE technicians SET calendar_token = ? WHERE id = ?').run(randomBytes(18).toString('base64url'), t.id);
   }

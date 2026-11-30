@@ -29,6 +29,8 @@ For the people who run the day: answering calls, booking and dispatching jobs, k
 4. The app checks the schedule: double booking, time off, blocked time, travel time, holidays. If there's a conflict it tells you why; pick another time or tech, or (owner/admin) **Book anyway** with a reason.
 5. The customer gets a confirmation (email/text per their preference). The tech gets a notification and it's on their calendar.
 
+**Did they get it?** The customer's **Communications** tab shows every email, text and call with them, whether each text was **delivered**, and any texts they sent back. Text or email them from there; it's all kept in one place.
+
 Customers can also **request service** in the portal; those arrive as new service calls (status *New*) for you to schedule.
 
 **You book the jobs, techs work them.** Technicians can't create, move, reassign, cancel or delete service calls (unless the owner turned on *Technicians can create service calls* for on-call). When a tech messages that a job needs to move or the customer wants more work, you reschedule it or book the new call. Follow-up jobs from failed fire inspections arrive as *New* and unassigned for you to schedule.
