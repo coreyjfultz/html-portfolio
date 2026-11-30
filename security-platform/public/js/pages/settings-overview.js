@@ -59,7 +59,7 @@ const GROUPS = [
   ['Data', [
     ['Backup', 'Automatic backups, off-site copies, restore', S('data'), 'manage'],
     ['Activity log', 'Who changed what, and when', S('audit'), 'manage'],
-    ['Imports', 'Bring customers, sites, systems and history from WorkHorse or spreadsheets', null],
+    ['Import from WorkHorse', 'Customers, sites, subscriptions, products, jobs, deals and payment history from WorkHorse CSV exports', S('import'), 'manage'],
     ['Deleted items', 'Recover customers and records that were deleted', null],
   ]],
 ];

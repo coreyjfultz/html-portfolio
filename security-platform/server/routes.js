@@ -24,6 +24,7 @@ import { registerBudgetRoutes } from './budget.js';
 import { registerCommsRoutes, smsInboundUrl, smsStatusUrl } from './comms.js';
 import { registerCommissionRoutes } from './commissions.js';
 import { registerReportHubRoutes } from './reporthub.js';
+import { registerImportRoutes } from './importer.js';
 import { validStockLocation } from './offices.js';
 import { isOnCrew } from './crew.js';
 import { profitability, jobCost, setLabor, refreshGasPrices, vehicleRates, GAS_REGIONS, estimateProposal } from './jobcost.js';
@@ -505,6 +506,7 @@ export function buildRoutes() {
   registerCommissionRoutes(r);
   registerReportHubRoutes(r);
   registerTemplateRoutes(r);
+  registerImportRoutes(r);
   registerRmrRoutes(r);
 
   // ------------------------------------------------------------ fire inspection reports

@@ -188,13 +188,14 @@ async function syncPayment(db, id) {
 export async function syncAll(db, { user } = {}) {
   const result = { invoices: 0, payments: 0, errors: [] };
   const invoices = db.prepare(`SELECT i.id, i.number FROM invoices i LEFT JOIN qbo_map m ON m.entity = 'invoice' AND m.local_id = i.id
-    WHERE i.status <> 'draft' AND (m.local_id IS NULL OR m.error IS NOT NULL OR m.dirty = 1)
+    WHERE i.status <> 'draft' AND (m.local_id IS NULL OR m.error IS NOT NULL OR m.dirty = 1) AND COALESCE(m.qbo_id, '') NOT LIKE 'skip:%'
       AND NOT (i.status = 'void' AND m.qbo_id IS NULL) ORDER BY i.id LIMIT 500`).all();
   for (const i of invoices) {
     try { await syncInvoice(db, i.id); result.invoices++; } catch (e) { mapSet(db, 'invoice', i.id, null, null, e.message); result.errors.push(`Invoice #${i.number}: ${e.message}`); }
   }
   const payments = db.prepare(`SELECT p.id FROM payments p LEFT JOIN qbo_map m ON m.entity = 'payment' AND m.local_id = p.id
-    WHERE m.qbo_id IS NULL ORDER BY p.id LIMIT 500`).all();
+    WHERE m.qbo_id IS NULL AND NOT EXISTS (SELECT 1 FROM payments x JOIN qbo_map im ON im.entity = 'invoice' AND im.local_id = x.invoice_id AND im.qbo_id LIKE 'skip:%' WHERE x.id = p.id)
+    ORDER BY p.id LIMIT 500`).all();
   for (const p of payments) {
     try { await syncPayment(db, p.id); result.payments++; } catch (e) { mapSet(db, 'payment', p.id, null, null, e.message); result.errors.push(`Payment ${p.id}: ${e.message}`); }
   }

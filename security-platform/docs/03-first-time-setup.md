@@ -120,3 +120,34 @@ With two or three people, walk through a full day using a **test customer**:
 7. Make a backup, run a restore test.
 
 Then delete the test customer (or mark it inactive) and you're ready.
+
+---
+
+## Moving your data from WorkHorse
+
+**Settings → Import (WorkHorse)** (owners and administrators).
+
+1. In WorkHorse, export these lists to CSV: **Sites**, **Companies**, **Contacts** (and the contact ↔ account relationships), **Subscriptions**, **Products**, **Work orders**, **Deals**, **Leads** and **Transactions**. Estimates and calendar exports can be uploaded too; they're recognised and left out.
+2. **Upload CSV files** — all at once is fine. Each file is recognised by its columns and the list says what it will become.
+3. Press **Import**. A large company takes about half a minute.
+4. Check the numbers on screen against WorkHorse: **monthly recurring revenue** (before tax) and the **payments history** total should both say ✅ *matches*. Then spot-check a few customers you know well.
+
+| From WorkHorse | Becomes |
+|---|---|
+| Companies (accounts) | Commercial customers |
+| Sites | Each site under its company, or — for people without a company — a residential customer. The oldest site date becomes *Customer since*. |
+| Contact ↔ account relationships, Contacts | Contacts on commercial customers; phones, emails and billing addresses |
+| Subscriptions | Recurring charges, price **before tax** (taxed ones marked taxable), billed here starting with WorkHorse's **next invoice date** |
+| Products | Inventory items and prices (cost, sell price, brand, category) |
+| Work orders | Service-call history with technicians (and helpers), times converted to local time. Not "waiting to be invoiced". |
+| Deals | Proposals with salesperson, monthly amount and status (deals still at *Lead* are skipped). CS numbers fill the monitoring account #. |
+| Leads | Prospects in the pipeline (skipped if they're already a customer) |
+| Transactions | Invoices (numbered `WH-…`) and payments, including voided payments and refunds; declined payments show in the *Card & bank payment declines* report |
+
+**Quiet by design:** nothing imported texts or emails customers, nothing is sent to QuickBooks (it's already there from WorkHorse), and no commissions are created from old deals. Customers with a live subscription or activity in the last two years are **active**; the rest are kept as **inactive** past customers.
+
+**Importing again** with newer exports (for example the day you switch over) **updates** what's there and adds what's new — nothing is duplicated. **Remove imported data** (owner) takes everything that came from WorkHorse back out, leaving anything you added yourself.
+
+**Until you switch over:** don't run monthly billing here for real customers while WorkHorse is still billing them.
+
+What WorkHorse exports don't include yet (ask WorkHorse support for them if you can): saved cards and bank accounts (these move processor-to-processor, not by CSV), invoice line items, central-station account details (zones, call lists, passcodes), and photos/documents.

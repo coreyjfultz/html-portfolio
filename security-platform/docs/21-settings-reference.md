@@ -66,6 +66,10 @@ The wording of every email and text customers get, grouped: **Appointments** (co
 
 Raise recurring charges for many customers at once: **Raise by %** and/or **add $**, or **set the price**, rounded to the cent, to **.99**, or up to the whole dollar. Narrow it by system, billing frequency, residential/commercial, office, "only charges under $…" and description. **Preview** lists every change (untick anyone to leave out); **Apply** saves them, used from the next bill, and records it in the activity log.
 
+## Import (WorkHorse)
+
+Upload WorkHorse CSV exports, import, check the totals, import again later, or remove imported data. See [03 — Moving your data from WorkHorse](03-first-time-setup.md#moving-your-data-from-workhorse).
+
 ## All settings (overview)
 
 The first Settings tab lists every setting in groups (Company, Billing & payments, Sales & deals, Monitoring, Messages, Field work, People, Data) with a search box, each linking to where it's changed. Items marked **coming** aren't built yet.

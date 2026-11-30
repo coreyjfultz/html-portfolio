@@ -156,7 +156,7 @@ export function createServer(db) {
       const token = cookies.sid;
       const user = sessionUser(db, token);
       const query = Object.fromEntries(url.searchParams);
-      const big = inbound || pathname === '/api/receiving/upload' || pathname === '/api/pay/documents' || /\/(photos|signature|sign|logo|icon|file)$/.test(pathname);
+      const big = inbound || pathname === '/api/receiving/upload' || pathname === '/api/import/upload' || pathname === '/api/pay/documents' || /\/(photos|signature|sign|logo|icon|file)$/.test(pathname);
       const body = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await readBody(req, big ? 40_000_000 : 1_000_000) : {};
       const https = secureCookies || isHttps(req);
       const setCookie = t => res.setHeader('Set-Cookie', t

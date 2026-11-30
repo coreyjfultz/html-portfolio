@@ -267,6 +267,11 @@ function migrate(db) {
     -- Job costing: hours adjusted by the office per person, weekly gas prices.
     CREATE TABLE IF NOT EXISTS job_labor (service_call_id INTEGER NOT NULL REFERENCES service_calls(id) ON DELETE CASCADE, technician_id INTEGER NOT NULL, onsite_hours REAL, drive_hours REAL, edited_by TEXT, PRIMARY KEY (service_call_id, technician_id));
     CREATE TABLE IF NOT EXISTS gas_prices (week TEXT PRIMARY KEY, price REAL NOT NULL, source TEXT);
+    -- Moving in from WorkHorse: uploaded exports, and which record each WorkHorse ID became.
+    CREATE TABLE IF NOT EXISTS import_files (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT, rows INTEGER, content TEXT NOT NULL,
+      uploaded_by TEXT, uploaded_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+    CREATE TABLE IF NOT EXISTS import_map (source TEXT NOT NULL, kind TEXT NOT NULL, ext_id TEXT NOT NULL, tbl TEXT NOT NULL, local_id INTEGER NOT NULL, PRIMARY KEY (source, kind, ext_id));
+    CREATE INDEX IF NOT EXISTS idx_import_map_local ON import_map(tbl, local_id);
     -- Edited wording of customer emails/texts (blank = the original), and saved replies.
     CREATE TABLE IF NOT EXISTS message_templates (key TEXT PRIMARY KEY, subject TEXT, email TEXT, sms TEXT, updated_at TEXT, updated_by TEXT);
     CREATE TABLE IF NOT EXISTS message_snippets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'both', subject TEXT, body TEXT NOT NULL,
