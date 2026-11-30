@@ -4,7 +4,7 @@ import { html, mount, $, $$, fmtDate, fmtTime, toast, openModal, pickPhotos, res
 import { GET, POST, api } from '../api.js';
 import { state } from '../app.js';
 import { G } from '../schema.js';
-import { listeners, refreshBadge, pushState, enablePush, disablePush } from '../chat-live.js';
+import { listeners, refreshBadge, pushState, enablePush, disablePush, isLive } from '../chat-live.js';
 
 const KIND_ICON = { team: '📣', group: '👥', direct: '', job: '🔧' };
 let unsubscribe = null;
@@ -108,24 +108,34 @@ async function conversation(box, id, rerender) {
   const markRead = () => POST(`/api/chat/channels/${id}/read`, { last_id: msgs.at(-1)?.id }).then(refreshBadge).catch(() => {});
   markRead();
   // Live updates for this conversation
+  const addMessages = (list2) => {
+    const fresh = list2.filter(m => !msgs.some(x => x.id === m.id));
+    if (!fresh.length) return;
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    msgs.push(...fresh); msgs.sort((a, b) => a.id - b.id);
+    draw(atBottom || fresh.some(m => m.user_id === me));
+    if (!document.hidden) markRead();
+  };
   const onEvent = ev => {
     if (ev.channel_id !== id) { if (ev.type === 'message') rerenderList(); return; }
-    if (ev.type === 'message' && !msgs.some(m => m.id === ev.message.id)) {
-      const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-      msgs.push(ev.message); draw(atBottom || ev.message.user_id === me);
-      if (!document.hidden) markRead();
-    }
+    if (ev.type === 'message') addMessages([ev.message]);
     if (ev.type === 'deleted') { const m = msgs.find(x => x.id === ev.message_id); if (m) { m.deleted = true; draw(false); } }
   };
   let listTimer;
   const rerenderList = () => { clearTimeout(listTimer); listTimer = setTimeout(() => { if (location.hash === `#/chat/${id}`) rerender(); }, 400); };
   listeners.add(onEvent);
-  unsubscribe = () => listeners.delete(onEvent);
+  // If the live connection isn't getting through (some networks and tunnels block it), look for
+  // new messages every few seconds instead, and whenever the app comes back to the screen.
+  const catchUp = () => GET(`/api/chat/channels/${id}/messages`, { after: msgs.at(-1)?.id || 0 }).then(addMessages).catch(() => {});
+  const poll = setInterval(() => { if (!document.hidden && !isLive()) catchUp(); }, 4000);
+  const onVisible = () => { if (!document.hidden) catchUp(); };
+  document.addEventListener('visibilitychange', onVisible);
+  unsubscribe = () => { listeners.delete(onEvent); clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); };
   window.addEventListener('hashchange', () => unsubscribe?.(), { once: true });
 
   const text = $('[data-text]', box);
   const send = async (payload) => {
-    try { await POST(`/api/chat/channels/${id}/messages`, payload); } catch (e) { toast(e.message, 'error'); return false; }
+    try { addMessages([await POST(`/api/chat/channels/${id}/messages`, payload)]); } catch (e) { toast(e.message, 'error'); return false; }
     return true;
   };
   text.addEventListener('input', () => { text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 140)}px`; });

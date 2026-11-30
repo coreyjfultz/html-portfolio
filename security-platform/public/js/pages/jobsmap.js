@@ -4,7 +4,7 @@
 import { html, mount, $, $$, fmtDate, fmtTime, badge, loading, esc, todayStr, addDays } from '../ui.js';
 import { GET } from '../api.js';
 import { can } from '../app.js';
-import { loadLeaflet, pin } from './map.js';
+import { loadLeaflet, pin, touchFriendly } from './map.js';
 
 const RANGES = [['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'This week'], ['date', 'Pick a day']];
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -53,7 +53,7 @@ function popupHtml(c) {
  */
 export async function drawJobs(el, calls, { office, tiles, compact = false } = {}) {
   const L = await loadLeaflet();
-  const map = L.map(el, { scrollWheelZoom: !compact, zoomControl: !compact });
+  const map = touchFriendly(L.map(el, { scrollWheelZoom: !compact, zoomControl: !compact }), el);
   L.tileLayer(tiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
   const pts = [];
   if (office) { L.marker([office.lat, office.lng], { icon: pin(L, '#0f172a', '🏢', 'office'), title: 'Office' }).addTo(map).bindPopup('Office'); pts.push([office.lat, office.lng]); }
@@ -84,7 +84,7 @@ export async function render(view, _, query = {}) {
   numberJobs(d.calls);
   const mapped = d.calls.filter(c => c.point);
   const label = from === to ? (from === todayStr() ? 'Today' : fmtDate(from)) : `${fmtDate(from)} – ${fmtDate(to)}`;
-  const go = patch => { const q = { ...f, ...patch }; const s = new URLSearchParams(Object.entries({ range: q.range, day: q.day, tech: q.tech, open: q.open ? '1' : '', unscheduled: q.unscheduled ? '1' : '' }).filter(([, v]) => v)); location.hash = `#/jobs-map${s.toString() ? `?${s}` : ''}`; };
+  const go = patch => { const q = { ...f, ...patch }; const s = new URLSearchParams(Object.entries({ range: q.range, day: q.day, tech: q.tech, open: q.open ? '1' : '', unscheduled: q.unscheduled ? '1' : '' }).filter(([, v]) => v)); location.replace(`#/jobs-map${s.toString() ? `?${s}` : ''}`); };
 
   // Side list, grouped by day then by tech.
   const groups = [];

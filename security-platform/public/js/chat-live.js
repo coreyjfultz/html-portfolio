@@ -6,6 +6,10 @@ import { inApp, appPushState, enableAppPush, disableAppPush } from './native.js'
 
 let source = null;
 let myId = null;
+let live = false;
+let badgeTimer = null;
+/** Is the live connection delivering right now? (If not, the chat page checks for new messages itself.) */
+export const isLive = () => live && source?.readyState === 1;
 export const listeners = new Set();
 
 export async function refreshBadge() {
@@ -21,6 +25,11 @@ export function startChat(user) {
   refreshBadge();
   if (!('EventSource' in window)) return;
   source = new EventSource('/api/chat/stream');
+  source.addEventListener('open', () => { live = true; });
+  source.addEventListener('error', () => { live = false; });
+  // Without a working live connection, keep the unread badge fresh anyway.
+  clearInterval(badgeTimer);
+  badgeTimer = setInterval(() => { if (!isLive() && !document.hidden) refreshBadge(); }, 30000);
   source.addEventListener('message', e => {
     const ev = JSON.parse(e.data);
     listeners.forEach(fn => fn(ev));
@@ -38,7 +47,13 @@ export function startChat(user) {
   source.addEventListener('call', e => { const ev = JSON.parse(e.data); import('./call.js').then(m => m.onCallEvent(ev)); });
   for (const t of ['read', 'deleted']) source.addEventListener(t, e => { const ev = JSON.parse(e.data); listeners.forEach(fn => fn({ ...ev, type: t })); refreshBadge(); });
 }
-export function stopChat() { source?.close(); source = null; }
+export function stopChat() { source?.close(); source = null; live = false; clearInterval(badgeTimer); }
+
+// Phones pause the app in the background and the live connection can drop: reconnect on return.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || myId == null) return;
+  if (!source || source.readyState === 2) startChat({ id: myId }); else refreshBadge();
+});
 
 // ---------------------------------------------------------------- push notifications on this device
 const urlB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));

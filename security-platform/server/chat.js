@@ -172,8 +172,9 @@ export function registerChatRoutes(r) {
   r('GET', '/api/chat/channels/:id/messages', G.all, ({ db, params, user, query }) => {
     const c = channelOr404(db, params.id);
     assertMember(db, c, user);
-    const before = Number(query.before) || 1e15;
     const limit = Math.min(Number(query.limit) || 50, 200);
+    if (query.after) return db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND id > ? ORDER BY id LIMIT ?').all(c.id, Number(query.after) || 0, limit).map(shape);
+    const before = Number(query.before) || 1e15;
     return db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(c.id, before, limit).reverse().map(shape);
   });
   r('POST', '/api/chat/channels/:id/messages', G.all, ({ db, params, user, body }) => {
@@ -295,7 +296,7 @@ export function registerChatRoutes(r) {
   // Live stream of chat events for this user.
   r('GET', '/api/chat/stream', G.all, ({ user, res, req }) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-    res.write('retry: 5000\n\n');
+    res.write(`:${' '.repeat(2048)}\nretry: 5000\n\n`); // padding: some proxies hold back small streams
     if (!streams.has(user.id)) streams.set(user.id, new Set());
     streams.get(user.id).add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);

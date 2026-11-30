@@ -940,3 +940,10 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .map-pin .pin.person.stale { filter: grayscale(1); opacity: .6; }
 .route-map { height: 55vh; min-height: 320px; border-radius: 10px; }
 .route-stop { font: 600 11px/1 Inter, sans-serif; color: #fff; background: #0f172a; border-radius: 6px; padding: 3px 6px; white-space: nowrap; }
+
+/* Maps on phones: one finger scrolls the page, two fingers move the map. */
+.map-hint { position: absolute; inset: 0; z-index: 1001; display: grid; place-items: center; padding: 20px; text-align: center; background: rgba(15, 23, 42, .55); color: #fff; font-weight: 600; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.map-hint.show { opacity: 1; }
+@media (max-width: 900px) { .livemap { height: 45vh; min-height: 260px; } .dash-map { height: 240px; } }
+/* Map controls stay under the top bar and menus when the page scrolls. */
+.leaflet-container { isolation: isolate; z-index: 0; }

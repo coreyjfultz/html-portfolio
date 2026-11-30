@@ -19,6 +19,29 @@ export function loadLeaflet() {
   return leaflet;
 }
 
+/**
+ * On phones and tablets, one finger scrolls the page and two fingers move/zoom the map, so a
+ * map never traps the screen. A short hint explains it when someone swipes over the map.
+ */
+export function touchFriendly(map, el) {
+  if (!matchMedia('(pointer: coarse)').matches) return map;
+  map.dragging.disable();
+  if (map.tap) map.tap.disable();
+  const hint = document.createElement('div');
+  hint.className = 'map-hint';
+  hint.textContent = 'Use two fingers to move the map';
+  el.append(hint);
+  let timer, startY = null;
+  el.addEventListener('touchstart', e => { startY = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (e.touches.length !== 1 || startY == null || Math.abs(e.touches[0].clientY - startY) < 12) return;
+    hint.classList.add('show');
+    clearTimeout(timer);
+    timer = setTimeout(() => hint.classList.remove('show'), 1400);
+  }, { passive: true });
+  return map;
+}
+
 const ago = t => {
   if (!t) return 'no signal';
   const m = Math.round((Date.now() - new Date(t)) / 60000);
@@ -74,7 +97,7 @@ export async function render(view, _, query = {}) {
   try { L = await loadLeaflet(); } catch (e) { mount($('#livemap', view), html`<div class="empty">${e.message}</div>`); return; }
   const el = $('#livemap', view);
   if (!el) return;
-  const map = L.map(el, { scrollWheelZoom: true });
+  const map = touchFriendly(L.map(el, { scrollWheelZoom: true }), el);
   L.tileLayer(d.tiles, { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
   const pts = [];
   if (d.office) { L.marker([d.office.lat, d.office.lng], { icon: pin(L, '#0f172a', '🏢', 'office'), title: 'Office' }).addTo(map).bindPopup('Office'); pts.push([d.office.lat, d.office.lng]); }
@@ -131,7 +154,7 @@ async function showRoute(userId, name, tiles) {
     <div class="route-map" data-rmap></div>
     <p class="small muted" style="margin-bottom:0">Only times on the clock are recorded. Viewing a route is noted in the Activity log.</p>` });
   const L = await loadLeaflet();
-  const map = L.map($('[data-rmap]', el));
+  const map = touchFriendly(L.map($('[data-rmap]', el)), $('[data-rmap]', el));
   L.tileLayer(tiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
   const layer = L.layerGroup().addTo(map);
   const load = async () => {
