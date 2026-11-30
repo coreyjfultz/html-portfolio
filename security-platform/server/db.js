@@ -587,6 +587,7 @@ function migrate(db) {
       COMMIT; PRAGMA foreign_keys = ON;`);
   }
 
+  if (!db.prepare('PRAGMA table_info(route_cache)').all().some(c => c.name === 'meters')) db.exec('ALTER TABLE route_cache ADD COLUMN meters REAL');
   if (!db.prepare('PRAGMA table_info(qbo_map)').all().some(c => c.name === 'dirty')) db.exec('ALTER TABLE qbo_map ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT');
   if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'supervisor_id')) db.exec('ALTER TABLE users ADD COLUMN supervisor_id INTEGER REFERENCES users(id) ON DELETE SET NULL; ALTER TABLE users ADD COLUMN job_title TEXT;');

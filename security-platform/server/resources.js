@@ -157,6 +157,13 @@ function canDelete(name, def, user) {
   return G.billing.includes(user.role) && canWrite(def, user);
 }
 
+/** Fields only some roles may see (e.g. a technician's hourly cost): removed for everyone else. */
+export function hideFields(name, row, user) {
+  if (!row || !user) return row;
+  for (const f of RESOURCES[name].fields) if (f.readGroup && !(G[f.readGroup] || []).includes(user.role)) delete row[f.name];
+  return row;
+}
+
 export function present(name, row) {
   if (!row) return row;
   const def = RESOURCES[name];
@@ -225,7 +232,7 @@ export function list(db, name, query = {}, user) {
   }
   const limit = Math.min(parseInt(query.limit, 10) || 1000, 5000);
   const sql = `${selectSql(name)} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${def.order || 't.id DESC'} LIMIT ${limit}`;
-  return db.prepare(sql).all(...params).map(r => present(name, r));
+  return db.prepare(sql).all(...params).map(r => hideFields(name, present(name, r), user));
 }
 
 export function get(db, name, id, user) {
@@ -233,7 +240,7 @@ export function get(db, name, id, user) {
   const row = db.prepare(`${selectSql(name)} WHERE t.id = ?`).get(Number(id));
   if (!row) throw new HttpError(404, 'Not found');
   if (user) assertRowVisible(db, name, row, user);
-  return present(name, row);
+  return hideFields(name, present(name, row), user);
 }
 
 function raw(db, name, id) {

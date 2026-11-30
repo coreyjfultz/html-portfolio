@@ -618,8 +618,8 @@ ${s.company_name}` }));
   r('POST', '/api/proposals/:id/send', G.sales, ({ db, params, body, user }) =>
     sendForSignature(db, params.id, user, { email: body.email !== false, sms: !!body.sms, message: String(body.message || '').slice(0, 2000) }));
 
-  r('GET', '/api/proposals/:id/estimate', G.sales, ({ db, params }) => estimateProposal(db, Number(params.id)));
-  r('POST', '/api/proposals/:id/estimate', G.sales, ({ db, params, body }) => estimateProposal(db, Number(params.id), body || {}));
+  r('GET', '/api/proposals/:id/estimate', G.sales, ({ db, params, user }) => estimateProposal(db, Number(params.id), {}, user));
+  r('POST', '/api/proposals/:id/estimate', G.sales, ({ db, params, body, user }) => estimateProposal(db, Number(params.id), body || {}, user));
   r('POST', '/api/proposals/:id/in-person', G.sales, ({ db, params, user }) => openInPerson(db, Number(params.id), user));
   r('GET', '/api/proposals/:id/pdf', G.salesOrBilling, async ({ db, params, query, res }) => {
     const { buf, name } = await signedPdf(db, Number(params.id));

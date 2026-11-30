@@ -977,3 +977,5 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .pj-detail > td { background: var(--surface-2); }
 .cost-breakdown .t { background: var(--surface); }
 tr.sel td { background: var(--primary-soft); }
+
+.auto-miles { padding: 9px 0; }

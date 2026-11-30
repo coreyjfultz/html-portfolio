@@ -233,3 +233,43 @@ test('projection: where the year is heading, and what is on pace to go over', as
   assert.ok(p.flags.find(f => f.label === 'Installations' && f.kind === 'behind'));
   assert.equal(p.mrr, 60, 'monitoring income at today’s monthly total');
 });
+
+test("pay rates: only the owner sees them in estimates; only owner/admin/accounting get technicians' hourly cost", async () => {
+  const p = db.prepare("SELECT id FROM proposals WHERE title = '6 cameras'").get();
+  const bySales = (await sales.post(`/api/proposals/${p.id}/estimate`, { crew: [ids.t1, ids.t2], hours: 5 })).data;
+  assert.equal(bySales.show_rates, false);
+  assert.ok(bySales.techs.every(t => !('rate' in t)));
+  assert.ok(bySales.crew.every(c => !('rate' in c) && !('cost' in c)));
+  assert.equal(bySales.avg_rate, undefined);
+  assert.ok(bySales.labor > 0, 'the combined labor cost still counts');
+  const byOwner = (await owner.post(`/api/proposals/${p.id}/estimate`, { crew: [ids.t1, ids.t2], hours: 5 })).data;
+  assert.equal(byOwner.show_rates, true);
+  assert.equal(byOwner.crew.find(c => c.name === 'Tess').rate, 40);
+  assert.equal(byOwner.labor, bySales.labor);
+  assert.equal(byOwner.miles_how.startsWith('estimated'), true, 'no road routing set up: straight line × road factor');
+  for (const c of [sales, tess]) {
+    const list = (await c.get('/api/r/technicians')).data;
+    assert.ok(list.length && list.every(t => !('hourly_cost' in t)), 'hourly cost hidden');
+    assert.ok(!('hourly_cost' in (await c.get(`/api/r/technicians/${ids.t1}`)).data));
+  }
+  assert.equal((await owner.get(`/api/r/technicians/${ids.t1}`)).data.hourly_cost, 40);
+});
+
+test('miles by road when routing is on (OSRM), cached', async () => {
+  const osrm = http.createServer((req, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ routes: [{ duration: 900, distance: 12874.75 }] })); });
+  await new Promise(r => osrm.listen(0, '127.0.0.1', r));
+  process.env.OSRM_BASE = `http://127.0.0.1:${osrm.address().port}`;
+  await owner.put('/api/settings', { routing: 'osrm' });
+  const p = db.prepare("SELECT id FROM proposals WHERE title = '6 cameras'").get();
+  const e = (await sales.post(`/api/proposals/${p.id}/estimate`, { crew: [ids.t1], hours: 4, miles: null })).data;
+  assert.equal(e.auto_miles, 16, '8 road miles each way');
+  assert.equal(e.drive_hours, 0.5, '15 minutes each way');
+  assert.match(e.miles_how, /by road \(OSRM\)/);
+  osrm.close();
+  const again = (await sales.post(`/api/proposals/${p.id}/estimate`, { crew: [ids.t1], hours: 4, miles: null })).data;
+  assert.equal(again.auto_miles, 16, 'served from the cache');
+  const typed = (await sales.post(`/api/proposals/${p.id}/estimate`, { crew: [ids.t1], hours: 4, miles: 30 })).data;
+  assert.equal(typed.miles, 30); assert.equal(typed.miles_typed, true);
+  delete process.env.OSRM_BASE;
+  await owner.put('/api/settings', { routing: 'estimate' });
+});

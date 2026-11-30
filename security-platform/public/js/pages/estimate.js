@@ -18,12 +18,16 @@ export async function estimateCard(el, p, { editable }) {
       <div class="card-body est-grid">
         <form class="stack" data-est style="gap:10px">
           <div class="field"><label for="e_cat">Kind of work</label><select id="e_cat" name="category" ${editable ? '' : raw('disabled')}><option value="">Choose…</option>${CATS.map(c => html`<option ${c === st.category ? raw('selected') : ''}>${c}</option>`)}</select></div>
-          <div class="field"><label>Who will likely go</label><div class="refs-pick">${e.techs.map(t => html`<label class="refs-opt"><input type="checkbox" value="${t.id}" data-crew ${st.crew.includes(t.id) ? raw('checked') : ''} ${editable ? '' : raw('disabled')}> <span>${t.name} <span class="muted">${t.rate ? `${money0(t.rate)}/h` : 'no cost set'}</span></span></label>`)}</div>
-            <span class="help">Not sure yet? Leave everyone unticked and set the crew size: the average technician cost (${money(e.avg_rate)}/h) is used.</span></div>
+          <div class="field"><label>Who will likely go</label><div class="refs-pick">${e.techs.map(t => html`<label class="refs-opt"><input type="checkbox" value="${t.id}" data-crew ${st.crew.includes(t.id) ? raw('checked') : ''} ${editable ? '' : raw('disabled')}> <span>${t.name}${e.show_rates ? html` <span class="muted">${t.rate ? `${money0(t.rate)}/h` : 'no cost set'}</span>` : ''}</span></label>`)}</div>
+            <span class="help">Not sure yet? Leave everyone unticked and set the crew size: the average technician cost is used.${e.show_rates ? ` (${money(e.avg_rate)}/h)` : ''}</span></div>
           <div class="form-grid">
             <div class="field"><label for="e_size">Crew size</label><input id="e_size" name="crew_size" type="number" min="1" step="1" value="${st.crew.length || st.crew_size}" ${st.crew.length || !editable ? raw('disabled') : ''}></div>
             <div class="field"><label for="e_h">Hours on site, each</label><input id="e_h" name="hours" type="number" min="0" step="0.25" value="${st.hours}" ${editable ? '' : raw('disabled')}></div>
-            <div class="field"><label for="e_mi">Round-trip miles</label><input id="e_mi" name="miles" type="number" min="0" step="1" value="${st.miles}" placeholder="${e.auto_miles ?? ''}" ${editable ? '' : raw('disabled')}><span class="help">${e.auto_miles != null ? `Blank = ${e.auto_miles} from the office` : 'Address not on the map yet'}</span></div>
+            <div class="field"><label for="e_mi">Round-trip miles</label>
+              ${st.editMiles || e.miles_typed || e.auto_miles == null
+                ? html`<input id="e_mi" name="miles" type="number" min="0" step="0.1" value="${st.miles}" placeholder="${e.auto_miles ?? 'miles'}" ${editable ? '' : raw('disabled')}>
+                  <span class="help">${e.auto_miles != null ? html`Worked out: ${e.auto_miles} mi. ${editable ? html`<a href="#" data-automiles>Use that</a>` : ''}` : e.miles_problem || ''}</span>`
+                : html`<div class="auto-miles"><b>${e.auto_miles} mi</b> <span class="small muted">from the office and back, ${e.miles_how}</span>${editable ? html` <a href="#" class="small" data-editmiles>change</a>` : ''}</div><input type="hidden" name="miles" value="">`}</div>
             <div class="field"><label for="e_o">Other costs</label><input id="e_o" name="other" type="number" min="0" step="1" value="${st.other}" placeholder="Permits, lift…" ${editable ? '' : raw('disabled')}></div>
           </div>
           ${editable ? html`<div><button class="btn primary" type="submit">Save estimate</button></div>` : ''}
@@ -32,7 +36,7 @@ export async function estimateCard(el, p, { editable }) {
           <table class="t est-table"><tbody>
             <tr><td>Price (before tax)</td><td class="num"><b>${money(e.price)}</b></td></tr>
             <tr><td>Equipment & materials at cost${e.missing_costs ? html`<div class="small" style="color:var(--warn)">${e.missing_costs} line${e.missing_costs === 1 ? ' has' : 's have'} no cost (labor/service lines are fine)</div>` : ''}</td><td class="num">− ${money(e.materials)}</td></tr>
-            <tr><td>Labor: ${e.crew.map(c => `${c.name} ${c.hours} h × ${money0(c.rate)}`).join(', ')}<div class="small muted">${e.hours} h on site + ${e.drive_hours} h driving, each</div></td><td class="num">− ${money(e.labor)}</td></tr>
+            <tr><td>Labor: ${e.show_rates ? e.crew.map(c => `${c.name} ${c.hours} h × ${money0(c.rate)}`).join(', ') : `${e.crew.map(c => c.name).join(', ')}`}<div class="small muted">${e.hours} h on site + ${e.drive_hours} h driving, each${e.show_rates ? '' : ' · combined cost of the crew'}</div></td><td class="num">− ${money(e.labor)}</td></tr>
             <tr><td>Truck: ${e.miles} mi × ${money(e.rates.per_mile)}<div class="small muted">gas ${money(e.rates.gas)} ÷ ${e.rates.mpg} mpg + ${money(e.rates.wear)} wear</div></td><td class="num">− ${money(e.truck)}</td></tr>
             ${e.other ? html`<tr><td>Other costs</td><td class="num">− ${money(e.other)}</td></tr>` : ''}
             <tr class="est-total"><td>Profit</td><td class="num" style="color:${e.profit < 0 ? 'var(--bad)' : 'var(--good)'}">${money(e.profit)}${e.margin != null ? html`<div class="small">${e.margin}% margin (target ${e.target}%)</div>` : ''}</td></tr>
@@ -59,6 +63,8 @@ export async function estimateCard(el, p, { editable }) {
       draw();
       if (focus) $(`[name="${focus}"]`, el)?.focus();
     }, 350); };
+    $('[data-editmiles]', el)?.addEventListener('click', ev => { ev.preventDefault(); st.editMiles = true; st.miles = e.auto_miles ?? ''; draw(); $('#e_mi', el)?.focus(); });
+    $('[data-automiles]', el)?.addEventListener('click', ev => { ev.preventDefault(); st.editMiles = false; st.miles = ''; form.miles.value = ''; recalc(); });
     form.addEventListener('input', recalc);
     form.addEventListener('change', recalc);
     form.addEventListener('submit', async ev => {

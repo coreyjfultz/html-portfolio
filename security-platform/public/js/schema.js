@@ -335,7 +335,7 @@ export const RESOURCES = {
       { name: 'color', label: 'Calendar color', type: 'color', default: '#2563eb' },
       { name: 'calendar_token', label: 'Calendar feed key', type: 'text', readonly: true, hidden: true },
       { name: 'twilio_number', label: 'Direct business number (optional)', type: 'tel', help: 'A Twilio number just for this tech. Calls to it ring their phone, and calls they make from the app show it. Leave blank to use the shared company number.' },
-      { name: 'hourly_cost', label: 'Hourly cost to company', type: 'money', help: 'Wage + taxes/benefits. Used for profit estimates.' },
+      { name: 'hourly_cost', label: 'Hourly cost to company', type: 'money', readGroup: 'billing', help: 'Wage + taxes/benefits. Used for profit estimates. Only owners, administrators and accounting see it.' },
       { name: 'bill_rate', label: 'Default billing rate / hr', type: 'money' },
       { name: 'active', label: 'Active', type: 'checkbox', default: 1, list: true },
       { name: 'notes', label: 'Notes', type: 'textarea', full: true },

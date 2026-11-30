@@ -171,7 +171,9 @@ The person putting the quote together can take pictures on the site visit of **w
 
 On every proposal, sales sees **Will this job make money?** (never shown to the customer, not part of the signed document):
 
-- **Kind of work** (cameras, fire alarm…), **who will likely go** (tick technicians: their hourly cost is shown) or just a **crew size** (the average technician cost is used), **hours on site** each, **round-trip miles** (worked out from the office, or type it), **other costs** (permits, lift rental).
+- **Kind of work** (cameras, fire alarm…), **who will likely go** (tick technicians) or just a **crew size** (the average technician cost is used), **hours on site** each, and **other costs** (permits, lift rental).
+- **Round-trip miles** are worked out by themselves from the **office location** to the customer's address and back: by real roads when road routing is on (*Settings → Tracking & maps → Drive times from*: OSRM or Google), otherwise estimated from the map. The address is looked up on the map if it hasn't been yet. **change** lets you type miles instead.
+- **Pay rates stay private:** only the **owner** sees each technician's hourly cost here; everyone else sees names and the crew's combined labor cost. (Technicians' hourly cost is visible only to owners, administrators and accounting anywhere in the app.)
 - It works out, live: price (before tax) − equipment at cost (from inventory, or *Your cost* on a line) − labor (on site + driving, each person) − truck (miles × today's cost per mile) − other = **profit** and **margin**, marked *Profitable*, *Below target* or *Loses money*.
 - Monitoring/service fees are shown separately (per month and over the term).
 - **Similar past jobs:** how finished installs of that kind went in the last 12 months: average margin, hours on site, crew size, any that lost money, and whether they took longer than booked. Adjust hours or crew before you send.

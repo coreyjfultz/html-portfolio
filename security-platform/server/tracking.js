@@ -148,6 +148,54 @@ export function knownMinutes(db, a, b) {
   return c ? { minutes: c.minutes, source: 'route' } : { minutes: estimateMinutes(db, a, b), source: 'estimate' };
 }
 /** Ask the routing service for a real drive time (cached). Falls back to the estimate. */
+/**
+ * One-way road trip a → b: { miles, minutes, how }. Real road routes with OSRM or Google (cached);
+ * otherwise straight-line distance × the road factor at the average speed.
+ */
+export async function routeTrip(db, a, b) {
+  const s = getSettings(db);
+  const cached = db.prepare('SELECT minutes, meters, source FROM route_cache WHERE from_key = ? AND to_key = ? AND meters IS NOT NULL').get(key(a), key(b));
+  if (cached) return { miles: Math.round(cached.meters / 1609.344 * 100) / 100, minutes: cached.minutes, how: `by road (${cached.source === 'google' ? 'Google Maps' : 'OSRM'})` };
+  try {
+    let seconds = null, meters = null;
+    if (s.routing === 'osrm') {
+      const base = (process.env.OSRM_BASE || s.osrm_url || 'https://router.project-osrm.org').replace(/\/$/, '');
+      const r = await (await fetch(`${base}/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`, { headers: { 'User-Agent': UA } })).json();
+      seconds = r.routes?.[0]?.duration; meters = r.routes?.[0]?.distance;
+    } else if (s.routing === 'google') {
+      const k = secret(db, 'google_maps_key', 'GOOGLE_MAPS_KEY');
+      const base = process.env.GOOGLE_MAPS_BASE || 'https://maps.googleapis.com';
+      const r = await (await fetch(`${base}/maps/api/distancematrix/json?origins=${a.lat},${a.lng}&destinations=${b.lat},${b.lng}&key=${encodeURIComponent(k)}`)).json();
+      const el = r.rows?.[0]?.elements?.[0];
+      seconds = el?.duration?.value; meters = el?.distance?.value;
+    }
+    if (Number.isFinite(seconds) && Number.isFinite(meters)) {
+      db.prepare(`INSERT INTO route_cache (from_key, to_key, minutes, meters, source, updated_at) VALUES (?,?,?,?,?,datetime('now','localtime'))
+        ON CONFLICT(from_key, to_key) DO UPDATE SET minutes = excluded.minutes, meters = excluded.meters, source = excluded.source, updated_at = excluded.updated_at`).run(key(a), key(b), Math.round(seconds / 60), meters, s.routing);
+      return { miles: Math.round(meters / 1609.344 * 100) / 100, minutes: Math.round(seconds / 60), how: `by road (${s.routing === 'google' ? 'Google Maps' : 'OSRM'})` };
+    }
+  } catch { /* fall through to the estimate */ }
+  const road = Math.max(1, Number(s.road_factor) || 1.3);
+  const miles = Math.round(distanceM(a, b) / 1609.344 * road * 100) / 100;
+  return { miles, minutes: Math.round(miles / Math.max(10, Number(s.avg_speed_mph) || 30) * 60), how: 'estimated (turn on road routing in Settings → Tracking & maps for exact road miles)' };
+}
+
+/** Map point for a proposal's or job's site/customer, looking the address up if it isn't on the map yet. */
+export async function pointFor(db, { customer_id, site_id }) {
+  const p = jobPoint(db, { customer_id, site_id });
+  if (p) return { point: p };
+  const table = site_id ? 'locations' : 'customers';
+  const row = site_id ? db.prepare('SELECT id, address, city, state, zip FROM locations WHERE id = ?').get(site_id)
+    : db.prepare("SELECT id, COALESCE(NULLIF(service_address,''), billing_address) AS address, COALESCE(NULLIF(service_city,''), city) AS city, state, zip FROM customers WHERE id = ?").get(customer_id);
+  if (!row?.address) return { problem: 'The customer has no address yet. Add it to work out the miles.' };
+  if (!['nominatim', 'google'].includes(getSettings(db).geocoder)) return { problem: 'Turn on address lookup (Settings → Tracking & maps) so the miles can be worked out.' };
+  try {
+    const g = await geocode(db, addrOf(row));
+    db.prepare(`UPDATE ${table} SET lat = ?, lng = ? WHERE id = ?`).run(g.lat, g.lng, row.id);
+    return { point: g };
+  } catch { return { problem: 'The address couldn’t be found on the map. Check it, or type the miles.' }; }
+}
+
 export async function routeMinutes(db, a, b) {
   const s = getSettings(db);
   try {

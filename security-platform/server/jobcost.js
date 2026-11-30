@@ -13,7 +13,7 @@ import { getSettings } from './db.js';
 import { registerHooks, round2, nowLocal, todayLocal, HttpError } from './resources.js';
 import { audit, decrypt } from './security.js';
 import { distanceM, officePoint } from './timeclock.js';
-import { jobPoint } from './tracking.js';
+import { jobPoint, routeTrip, pointFor } from './tracking.js';
 import { wholeCrew } from './crew.js';
 import { RESOURCES } from '../public/js/schema.js';
 
@@ -240,7 +240,7 @@ export function setLabor(db, callId, techId, { onsite_hours, drive_hours }, user
  * driving) at their hourly cost, the truck's miles, and other costs. `o` overrides what's saved
  * (crew, crew_size, hours, miles, other) so the screen can try options before saving.
  */
-export function estimateProposal(db, id, o = {}) {
+export async function estimateProposal(db, id, o = {}, user = null) {
   const p = db.prepare('SELECT * FROM proposals WHERE id = ?').get(id);
   if (!p) throw new HttpError(404, 'Not found');
   const c = cfg(db);
@@ -254,10 +254,17 @@ export function estimateProposal(db, id, o = {}) {
   const avgRate = (() => { const r = techs.filter(t => t.hourly_cost > 0); return r.length ? round2(r.reduce((s, t) => s + t.hourly_cost, 0) / r.length) : 0; })();
   const size = crewIds.length || Math.max(1, Number(o.crew_size ?? p.est_crew_size) || 1);
   const hours = Number(o.hours ?? p.est_hours) || 0;
-  const site = jobPoint(db, p);
-  const autoMiles = site && c.office ? round2(distanceM(c.office, site) * 2 * c.road / M_PER_MI) : null;
-  const miles = o.miles != null && o.miles !== '' ? Number(o.miles) : p.est_miles != null ? Number(p.est_miles) : (autoMiles ?? 0);
-  const driveHours = round2(miles / c.mph);
+  // Round trip from the office, by road when routing is on (the address is looked up if needed).
+  let autoMiles = null, autoMinutes = null, milesHow = null, milesProblem = null;
+  if (!c.office) milesProblem = 'Set the office location (Settings → Field rules) so the miles can be worked out.';
+  else {
+    const site = await pointFor(db, p);
+    if (site.point) { const t = await routeTrip(db, c.office, site.point); autoMiles = round2(t.miles * 2); autoMinutes = t.minutes * 2; milesHow = t.how; }
+    else milesProblem = site.problem;
+  }
+  const typed = o.miles != null && o.miles !== '' ? Number(o.miles) : p.est_miles != null && o.miles === undefined ? Number(p.est_miles) : null;
+  const miles = typed ?? autoMiles ?? 0;
+  const driveHours = round2(typed == null && autoMinutes != null ? autoMinutes / 60 : miles / c.mph);
   const people = crewIds.length
     ? crewIds.map(tid => { const t = techs.find(x => x.id === tid) || db.prepare('SELECT id, name, hourly_cost FROM technicians WHERE id = ?').get(tid) || { id: tid, name: 'Technician', hourly_cost: 0 }; return { technician_id: t.id, name: t.name, rate: Number(t.hourly_cost) || 0 }; })
     : Array.from({ length: size }, (_, i) => ({ technician_id: null, name: `Average technician${size > 1 ? ` ${i + 1}` : ''}`, rate: avgRate }));
@@ -294,12 +301,16 @@ export function estimateProposal(db, id, o = {}) {
     }
   }
   const monthly = Number(p.monthly_amount) || 0;
+  // Pay rates are the owner's business: everyone else sees names and the combined labor cost only.
+  const showRates = user?.role === 'owner';
+  const crewOut = showRates ? people : people.map(({ rate, cost: _c, ...q }) => q);
   return {
-    proposal_id: p.id, price, materials, labor, truck, other, cost, profit, margin, target: c.target,
+    proposal_id: p.id, price, materials, labor, truck, other, cost, profit, margin, target: c.target, show_rates: showRates,
+    miles_typed: typed != null, miles_how: typed != null ? 'typed in' : milesHow, miles_problem: milesProblem,
     verdict: !price ? 'no price yet' : profit < 0 ? 'loses money' : margin < c.target ? 'below target' : 'profitable',
     lines, missing_costs: lines.filter(l => l.cost == null).length,
-    crew: people, crew_ids: crewIds, crew_size: size, hours, miles, auto_miles: autoMiles, drive_hours: driveHours, rates,
+    crew: crewOut, crew_ids: crewIds, crew_size: size, hours, miles, auto_miles: autoMiles, drive_hours: driveHours, rates,
     recurring: monthly ? { monthly, term: Number(p.term_months) || null, over_term: Number(p.term_months) ? round2(monthly * Number(p.term_months)) : null } : null,
-    history, techs: techs.map(t => ({ id: t.id, name: t.name, rate: Number(t.hourly_cost) || 0 })), avg_rate: avgRate, category: cat || null,
+    history, techs: techs.map(t => ({ id: t.id, name: t.name, ...(showRates ? { rate: Number(t.hourly_cost) || 0 } : {}) })), ...(showRates ? { avg_rate: avgRate } : {}), category: cat || null,
   };
 }
