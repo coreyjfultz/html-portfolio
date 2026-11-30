@@ -159,3 +159,28 @@ test('upload, import, check the numbers, import again, remove', async () => {
   assert.equal(db.prepare('SELECT COUNT(*) n FROM invoices').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM import_map').get().n, 0);
 });
+
+test('contacts export: phones, cells, billing address; placeholder emails are dropped', async () => {
+  for (const [name, text] of [['sites.csv', SITES], ['companies.csv', COMPANIES]]) await owner.post('/api/import/upload', { name, text });
+  await owner.post('/api/import/upload', { name: 'transactions.csv', text: TX.replace('jane@doe.test', 'jane@workhorse.com') });
+  const CONTACTS = csv([['ID', 'Office', 'Inline note', 'Name', 'First Name', 'Last Name', 'Address', 'Address 2', 'City', 'County', 'Country', 'State', 'Zip code', 'Phone', 'Cell', 'Email', 'Email 2', 'Customer Since', 'Site IDs', 'Sites', 'Site Addresses', 'Account IDs', 'Accounts', 'Related Contact IDs', 'Related Contacts'],
+    ['701', 'X', '', 'Jane Doe', 'Jane', 'Doe', 'PO Box 9', '', 'Richmond', '', 'US', 'IN', '47375', '', '5550104000', 'jane99@wh.com', 'jane.real@mail.test', '2019-03-04', '5003', '', '', '', '', '', ''],
+    ['702', 'X', '', 'Sam Gone', 'Sam', 'Gone', '7 Gone Rd', '', 'Richmond', '', 'US', 'IN', '47374', '5550105000', '5550105000', 'email@email.com', '', '2015-01-01', '5004', '', '', '', '', '', ''],
+    ['700', 'X', '', 'Pat Manager', 'Pat', 'Manager', '1 Depot Rd', '', 'Springfield', '', 'US', 'IN', '47001', '5550106000', '', 'pat@acme.test', '', '2024-01-01', '5001', '', '', '900', 'Acme Storage', '', '']]);
+  assert.equal((await owner.post('/api/import/upload', { name: 'contacts.csv', text: CONTACTS })).data.kind, 'contacts');
+  const r = await owner.post('/api/import/workhorse/run', {});
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const jane = db.prepare("SELECT * FROM customers WHERE name = 'Jane Doe'").get();
+  assert.equal(jane.email, 'jane.real@mail.test', 'placeholder skipped, second email used');
+  assert.equal(jane.phone, '(555) 010-3000', 'the site phone stays');
+  assert.equal(jane.alt_phone, '(555) 010-9999', 'the cell from payments stays');
+  assert.equal(jane.created_at.slice(0, 10), '2019-03-04', 'customer since');
+  const sam = db.prepare("SELECT * FROM customers WHERE name = 'Sam Gone'").get();
+  assert.equal(sam.email, null);
+  assert.equal(sam.phone, '(555) 010-5000');
+  assert.equal(sam.alt_phone, null, 'same number as the phone: not repeated');
+  const pat = db.prepare("SELECT * FROM contacts WHERE name = 'Pat Manager'").get();
+  assert.equal(pat.email, 'pat@acme.test');
+  assert.equal(pat.phone, '(555) 010-6000');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM customers WHERE email LIKE '%@workhorse.com' OR email LIKE '%@wh.com' OR email = 'email@email.com'").get().n, 0);
+});

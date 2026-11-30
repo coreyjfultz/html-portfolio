@@ -136,7 +136,7 @@ Then delete the test customer (or mark it inactive) and you're ready.
 |---|---|
 | Companies (accounts) | Commercial customers |
 | Sites | Each site under its company, or — for people without a company — a residential customer. The oldest site date becomes *Customer since*. |
-| Contact ↔ account relationships, Contacts | Contacts on commercial customers; phones, emails and billing addresses |
+| Contact ↔ account relationships, Contacts | Contacts on commercial customers; phones, cells, emails and *customer since* dates. Made-up addresses WorkHorse fills in when there's no real email (…@workhorse.com, …@wh.com, email@email.com, or your own office's address) are left out, and the second email is used when there is one. |
 | Subscriptions | Recurring charges, price **before tax** (taxed ones marked taxable), billed here starting with WorkHorse's **next invoice date** |
 | Products | Inventory items and prices (cost, sell price, brand, category) |
 | Work orders | Service-call history with technicians (and helpers), times converted to local time. Not "waiting to be invoiced". |

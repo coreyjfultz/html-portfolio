@@ -76,7 +76,12 @@ export function records(text) {
 // ------------------------------------------------------------------ helpers
 const money = v => { const n = Number(String(v ?? '').replace(/[$,\s]/g, '')); return Number.isFinite(n) ? round2(n) : 0; };
 const phone = v => { const d = String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(v || '').trim(); };
-const email = v => { const e = String(v || '').trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && !/@wh\.com$/.test(e) ? e : ''; };
+// WorkHorse fills in made-up addresses when there's no real one (…@workhorse.com, …@wh.com, email@email.com),
+// and sometimes the office's own address. Those would bounce or land in your own inbox, so they're left out.
+let ownDomain = '';
+export const placeholderEmail = e => /@(workhorse\.com|wh\.com|email\.com|example\.(com|org|net)|test\.com|none\.com|noemail\.com)$/.test(e)
+  || /^(none|noemail|no-email|no\.email|na|n\/a|unknown|email)@/.test(e) || (ownDomain && e.endsWith(`@${ownDomain}`));
+const email = v => { const e = String(v || '').trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && !placeholderEmail(e) ? e : ''; };
 const low = v => String(v || '').trim().toLowerCase();
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12, january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
 const p2 = n => String(n).padStart(2, '0');
@@ -161,6 +166,8 @@ function patch(db, table, id, row, { keepLocal = [] } = {}) {
 
 export function runImport(db, files, user) {
   const s = getSettings(db);
+  ownDomain = (String(s.company_email || '').split('@')[1] || '').toLowerCase();
+  if (['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'aol.com', 'icloud.com'].includes(ownDomain)) ownDomain = '';
   const tz = s.timezone || 'America/New_York';
   const map = mapOf(db);
   const by = kind => files.filter(f => f.kind === kind).flatMap(f => records(f.content).rows);
@@ -258,18 +265,21 @@ export function runImport(db, files, user) {
     for (const c of by('contacts')) {
       const ext = c['Contact ID'] || c.ID;
       const name = [c['First Name'], c['Last Name']].filter(Boolean).join(' ');
-      const data = { email: email(c.Email) || undefined, phone: phone(c.Phone || c['Phone Number'] || c.Cell) || undefined, alt_phone: phone(c.Cell || c['Cell Phone']) || undefined };
+      const main = phone(c.Phone || c['Phone Number'] || c.Cell || c['Cell Phone']), cell = phone(c.Cell || c['Cell Phone']);
+      const data = { email: email(c.Email) || email(c['Email 2']) || undefined, phone: main || undefined, alt_phone: cell && cell !== main ? cell : undefined };
       const cust = ext ? map.get('contact', ext) : null;
+      const since = date(c['Customer Since']);
+      if (cust && since) db.prepare('UPDATE customers SET created_at = ? WHERE id = ? AND substr(created_at,1,10) > ?').run(`${since} 00:00`, cust, since);
       if (cust) {
         patch(db, 'customers', cust, { ...data, billing_address: c.Address || undefined, city: c.City || undefined, state: c.State || undefined, zip: c['Zip code'] || c['Zip Code'] || c.Zip || undefined, contact_name: name || undefined },
           { keepLocal: ['email', 'phone', 'alt_phone', 'billing_address', 'city', 'state', 'zip'] });
         rep('contacts').updated++;
       }
       // The same person as a contact on companies.
-      for (const m of db.prepare("SELECT local_id FROM import_map WHERE source = ? AND kind = 'account_contact' AND ext_id LIKE ?").all(SOURCE, `%:${ext}`)) {
-        patch(db, 'contacts', m.local_id, { email: data.email, phone: data.phone || data.alt_phone }, { keepLocal: ['email', 'phone'] });
-      }
-      if (!cust) rep('contacts').skipped++;
+      const onCompanies = db.prepare("SELECT local_id FROM import_map WHERE source = ? AND kind = 'account_contact' AND ext_id LIKE ?").all(SOURCE, `%:${ext}`);
+      for (const m of onCompanies) patch(db, 'contacts', m.local_id, { email: data.email, phone: data.phone || data.alt_phone }, { keepLocal: ['email', 'phone'] });
+      if (!cust && onCompanies.length) rep('contacts').updated++;
+      if (!cust && !onCompanies.length) rep('contacts').skipped++; // no site and no company: nothing to attach them to
     }
 
     // 5. Subscriptions → recurring charges (billing here starts at WorkHorse's next invoice date)
@@ -451,6 +461,13 @@ export function runImport(db, files, user) {
           notes: [ps === 'voided' ? 'Voided payment (reverses an earlier one)' : ps === 'refunded' ? 'Refund' : '', m === 'credit_memo' ? 'Credit memo' : m === 'bad_debt' ? 'Written off (bad debt)' : '', r['Taken By'] ? `Taken by ${r['Taken By']}` : '', r['Paid By'] === 'automatically' ? 'Autopay' : ''].filter(Boolean).join(' · ') || undefined,
         });
         if (isNewP) qbSkip.run('payment', pid);
+      }
+    }
+
+    // Placeholder emails from an earlier import (or typed into WorkHorse) are cleared.
+    for (const t of ['customers', 'contacts']) {
+      for (const r of db.prepare(`SELECT x.id, x.email FROM "${t}" x JOIN import_map m ON m.local_id = x.id AND m.source = ? AND m.tbl = ? WHERE COALESCE(x.email,'') <> ''`).all(SOURCE, t)) {
+        if (placeholderEmail(low(r.email))) { db.prepare(`UPDATE "${t}" SET email = NULL WHERE id = ?`).run(r.id); rep('placeholder_emails').updated++; }
       }
     }
 
