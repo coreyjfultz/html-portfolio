@@ -153,6 +153,12 @@ Tell the office it's signed (or they'll see the new job). Mention anything speci
 
 ---
 
+### Your commission and your base
+
+**Menu → Customers → Commissions & goals** shows every deal you've signed, the commission on it, and whether it's **waiting** (install or payment still to come), **earned** or **paid**. Your plan is at the top. The **Goals** tab and the **Sales goals** card on your dashboard show your month against your base (sales, new monthly revenue, deals) and whether you're on pace. You're recorded as the salesperson on every proposal you create; ask the office if a deal is under the wrong name.
+
+---
+
 ## 8. Your timecard, time off and tasks
 
 - **Time clock:** clock in when you start and out when you finish, from the phone or computer. Each punch records where you are at that moment; site visits are normal. Forgot a punch? Message HR/the office the same day ([17](17-the-team.md#time-clock)).

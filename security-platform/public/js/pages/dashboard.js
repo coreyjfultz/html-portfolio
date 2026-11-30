@@ -36,6 +36,7 @@ export async function render(view) {
   if (has('clock')) import('./timeclock.js').then(m => m.clockWidget($('[data-clock]', view)));
   if (has('tasks')) import('./tasks.js').then(m => m.myTasksCard($('[data-mytasks]', view)));
   if (has('budget')) import('./budget.js').then(m => m.budgetCard($('[data-budgetcard]', view)));
+  if (has('goals')) import('./commissions.js').then(m => m.goalsCard($('[data-goalscard]', view)));
   if (has('map') && !d.no_customers) import('./jobsmap.js').then(m => m.jobsMapCard($('[data-jobsmap]', view)));
   if (alerts.length && has('alerts')) wireAlerts(view, () => render(view));
   GET('/api/org/me').then(o => {
@@ -122,6 +123,8 @@ function renderCard(id, { d, onTest, alerts, alertRow, outToday, office }) {
     case 'budget':
       if (!office) return '';
       return card(id, html`<div class="card" data-budgetcard><div class="card-head"><h2>Budget this month</h2></div><div class="card-body small muted">Loading…</div></div>`);
+    case 'goals':
+      return card(id, html`<div class="card" data-goalscard><div class="card-head"><h2>Sales goals</h2></div><div class="card-body small muted">Loading…</div></div>`);
     case 'overdue':
       if (!office) return '';
       return card(id, html`<div class="card"><div class="card-head"><h2>Overdue invoices</h2><a href="#/reports?tab=aging" class="small">Aging report →</a></div>

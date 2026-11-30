@@ -12,6 +12,7 @@ import { queue, sendEmail, appUrl } from './notify.js';
 import { checkoutForInvoice, checkoutForSetup, listMethods, removeMethod, setDefaultMethod, stripeConfig } from './payments.js';
 import { sendImage } from './media.js';
 import { signingUrl } from './proposals.js';
+import { render as renderMessage } from './templates.js';
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const newToken = () => crypto.randomBytes(24).toString('base64url');
@@ -85,9 +86,8 @@ export function invite(db, customerId, user, { email: overrideEmail } = {}) {
   } else db.prepare('UPDATE portal_users SET customer_id = ? WHERE id = ?').run(c.id, u.id);
   const token = setToken(db, u.id, 'invite', 14);
   const link = portalLink(db, `accept/${token}`);
-  const s = getSettings(db);
-  queue(() => sendEmail(db, { to: email, related: { type: 'customer', id: c.id }, subject: `Your ${s.company_name} customer portal`,
-    text: `Hi ${c.contact_name || c.name},\n\nYou're invited to your ${s.company_name} customer portal. There you can view and pay invoices, update your payment method, see your service history and photos, request service or new equipment, and sign agreements.\n\nSet your password to get started (link valid for 14 days):\n${link}\n\n${s.company_name}${s.company_phone ? '\n' + s.company_phone : ''}` }));
+  const msg = renderMessage(db, 'portal_invite', { customer: c.contact_name || c.name, link });
+  queue(() => sendEmail(db, { to: email, related: { type: 'customer', id: c.id }, subject: msg.subject, text: msg.text }));
   audit(db, user, 'portal invite', 'customers', c.id, email);
   return { link };
 }

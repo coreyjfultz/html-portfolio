@@ -4,9 +4,36 @@ This guide covers inventory (warehouse and trucks), receiving supplier invoices,
 
 ---
 
+## Offices and warehouses
+
+**Menu → Operations → Offices & warehouses** (owners and administrators make changes; everyone can look). Use it when the company has **more than one office** and/or a **warehouse separate from the office** (e.g. where extinguishers, recharge cylinders and spare equipment are kept).
+
+| Field | Notes |
+|---|---|
+| **Name**, **What it is** | *office*, *warehouse* or *office + warehouse*. |
+| Address, phone, email, manager | The address is put on the map (when address lookup is on, Settings → Tracking & maps); you can also type the latitude/longitude. |
+| **Main (head) office** | Only one. Its address is the company address used elsewhere. |
+| **Keeps inventory here** | Stock can be received, counted and transferred here. On by default for warehouses. |
+| **Main stockroom** | Only one: where stock goes unless you pick another place, and where trucks restock when their own office keeps no stock. Ticking it on another place moves the title (each place keeps its own stock). |
+| **Clock-in area** | How close counts as "here" for clocking in and out. |
+
+The list shows each place's technicians, trucks, customers, open jobs and what's in stock (click to see the items).
+
+**What the office does elsewhere:**
+
+- **Customers** have an **Office** (who serves them). **New jobs** use the customer's office (you can change it on the job), and drive miles for job costing and the sales estimate are worked out **from that office**.
+- **Technicians** have a **Home office**, **vehicles** are **Based at** an office. A truck **restocks from, and returns extras to, its own office's stockroom** when that office keeps inventory; otherwise the main stockroom. Job materials are picked from the same place.
+- **Clocking in at any office or warehouse** counts as "at the office".
+- **Customers** and **Service calls** lists get an **office filter**, and most **reports** can be run for one office ([16](16-billing-and-accounting.md#reports)).
+- The **Jobs map** and **Live map** show every office 🏢 and warehouse 🏭.
+
+Moving stock between places: **Inventory → Transfer** (pick from/to: any stockroom or truck).
+
+---
+
 ## Inventory
 
-**Menu → Inventory.** Every item you stock, with the quantity in the **warehouse**, on **each truck**, and in total. Tick **Low stock only** to see what needs reordering.
+**Menu → Inventory.** Every item you stock, with the quantity at **each office/warehouse that keeps stock** (the main stockroom first), on **each truck**, and in total. Tick **Low stock only** to see what needs reordering.
 
 ### Items — **+ New item**
 

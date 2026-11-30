@@ -71,6 +71,13 @@ Turn off alerts you don't want in the related settings (e.g. *Also alert on cloc
 
 ---
 
+### Commissions, sales goals and reports
+
+- **Commissions & goals → Plans & goals setup:** each salesperson's % of sale, × monthly fee, flat per deal, when it's earned, and their **monthly base**. You're alerted early each month about anyone who missed their base.
+- **Reports** (hub): sales by salesperson, deal audit, invoice register, sales tax, cash receipts, deposit slip, subscriptions, attrition, snapshot… each by date range and office, with CSV.
+- **Offices & warehouses:** set up each office and the warehouse; each truck restocks from its own office's stock.
+- **Settings → Raise prices:** your yearly RMR increase, previewed before it's applied. **Settings → Message templates:** what customers are told, in your words.
+
 ## 4. People
 
 - **Adding people:** Settings → Users & logins → + Add user (name, email, temporary password, role, title, *Reports to*). For technicians, also create their **technician profile** (Technicians: phone, calendar color, labor rate, hourly cost) and link it. Details in the [HR handbook](31-handbook-hr.md#3-people-hiring-changes-and-leaving).

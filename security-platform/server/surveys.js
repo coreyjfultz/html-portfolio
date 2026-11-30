@@ -8,6 +8,7 @@ import { HttpError, nowLocal, todayLocal, addDays } from './resources.js';
 import { audit } from './security.js';
 import { queue, sendSms, sendEmail, appUrl, fill } from './notify.js';
 import { raiseAlert } from './alerts.js';
+import { render } from './templates.js';
 
 const MANAGE = G.manage;
 const TOKEN = /^[A-Za-z0-9_-]{24,64}$/;
@@ -37,8 +38,9 @@ async function deliver(db, survey) {
   const related = { type: 'survey', id: survey.id };
   const site = call.site_id ? db.prepare('SELECT phone FROM locations WHERE id = ?').get(call.site_id) : null;
   const sent = [];
-  if (cust.notify_sms && (site?.phone || cust.phone) && await sendSms(db, { to: site?.phone || cust.phone, body: fill(s.tpl_survey_sms || SURVEY_TEMPLATES.tpl_survey_sms, vars), related })) sent.push('text');
-  if (cust.notify_email && cust.email && await sendEmail(db, { to: cust.email, subject: `How did we do? — ${s.company_name}`, text: fill(s.tpl_survey_email || SURVEY_TEMPLATES.tpl_survey_email, vars), related })) sent.push('email');
+  const msg = render(db, 'survey', vars);
+  if (cust.notify_sms && (site?.phone || cust.phone) && await sendSms(db, { to: site?.phone || cust.phone, body: msg.sms, related })) sent.push('text');
+  if (cust.notify_email && cust.email && await sendEmail(db, { to: cust.email, subject: msg.subject, text: msg.text, related })) sent.push('email');
   db.prepare('UPDATE job_surveys SET sent_at = ?, channel = ? WHERE id = ?').run(nowLocal(), sent.join(' + ') || 'not delivered', survey.id);
 }
 

@@ -10,6 +10,7 @@ import { HttpError, create, update, techCustomerIds, assertCustomerVisible, toda
 import { audit } from './security.js';
 import { decodeImage, saveImage, sendImage } from './media.js';
 import { queue, sendEmail, appUrl } from './notify.js';
+import { render as renderMessage } from './templates.js';
 
 const STAFF_WRITE = G.all; // techs fill them in; scoping limits them to their customers
 const MANAGE = G.manage;
@@ -187,9 +188,10 @@ export async function sendReport(db, r, body, user) {
   const f = fullReport(db, r);
   const link = `${appUrl(db)}/report/${r.token}`;
   const where = f.site ? `${f.site.name}, ${[f.site.address, f.site.city].filter(Boolean).join(', ')}` : [f.customer.service_address || f.customer.billing_address, f.customer.city].filter(Boolean).join(', ');
-  const text = `${f.type_label} inspection report FIR-${f.number}\n${f.customer.name}${where ? `\n${where}` : ''}\nInspected ${f.inspection_date} by ${f.inspector_name}${f.inspector_license ? ` (license ${f.inspector_license})` : ''}\n\nResult: ${f.result_label}${f.deficiency_list.length ? `\n\nDeficiencies:\n${f.deficiency_list.map(d => `• ${d.what}${d.where ? ` (${d.where})` : ''}${d.note ? ` — ${d.note}` : ''}`).join('\n')}` : ''}\n\nView or print the full report:\n${link}\n\n${f.company.name}${f.company.phone ? ` · ${f.company.phone}` : ''}`;
+  const details = `${f.type_label} inspection report FIR-${f.number}\n${f.customer.name}${where ? `\n${where}` : ''}\nInspected ${f.inspection_date} by ${f.inspector_name}${f.inspector_license ? ` (license ${f.inspector_license})` : ''}\n\nResult: ${f.result_label}${f.deficiency_list.length ? `\n\nDeficiencies:\n${f.deficiency_list.map(d => `• ${d.what}${d.where ? ` (${d.where})` : ''}${d.note ? ` — ${d.note}` : ''}`).join('\n')}` : ''}`;
+  const msg = renderMessage(db, 'inspection_report', { customer: f.customer.name, report_number: `FIR-${f.number}`, result: f.result_label, details, link });
   for (const addr of to) {
-    queue(() => sendEmail(db, { to: addr, subject: `Inspection report FIR-${f.number} — ${f.customer.name} (${f.result_label})`, text, related: { type: 'inspection', id: r.id } }));
+    queue(() => sendEmail(db, { to: addr, subject: msg.subject, text: msg.text, related: { type: 'inspection', id: r.id } }));
   }
   db.prepare("UPDATE inspection_reports SET status = 'sent', sent_at = ?, sent_to = ? WHERE id = ?").run(nowLocal(), to.join(', '), r.id);
   audit(db, user, 'send inspection report', 'customers', r.customer_id, `FIR-${r.number} to ${to.join(', ')}`);

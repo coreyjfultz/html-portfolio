@@ -13,6 +13,7 @@ import { getSettings } from './db.js';
 import { registerHooks, round2, nowLocal, todayLocal, HttpError } from './resources.js';
 import { audit, decrypt } from './security.js';
 import { distanceM, officePoint } from './timeclock.js';
+import { officePointForJob } from './offices.js';
 import { jobPoint, routeTrip, pointFor } from './tracking.js';
 import { wholeCrew } from './crew.js';
 import { RESOURCES } from '../public/js/schema.js';
@@ -103,12 +104,13 @@ function milesFor(db, call, c) {
   const sameDay = call.technician_id && day ? db.prepare(`SELECT id, customer_id, site_id, scheduled_start FROM service_calls WHERE technician_id = ? AND id <> ? AND status <> 'cancelled'
       AND substr(scheduled_start,1,10) = ? ORDER BY scheduled_start`).all(call.technician_id, call.id, day) : [];
   const prev = [...sameDay].reverse().find(j => j.scheduled_start < (call.scheduled_start || ''));
-  const from = (prev && jobPoint(db, prev)) || c.office;
+  const base = officePointForJob(db, call) || c.office; // the job's office (or the customer's / tech's)
+  const from = (prev && jobPoint(db, prev)) || base;
   if (!from) return { miles: 0, how: 'no office location set' };
   let m = distanceM(from, here);
   const last = !sameDay.some(j => j.scheduled_start > (call.scheduled_start || ''));
-  if (last && c.office) m += distanceM(here, c.office); // last job of the day: back to the shop
-  return { miles: round2(m * c.road / M_PER_MI), how: `estimated from ${prev ? 'the previous job' : 'the office'}${last && c.office ? ' and back' : ''}` };
+  if (last && base) m += distanceM(here, base); // last job of the day: back to the shop
+  return { miles: round2(m * c.road / M_PER_MI), how: `estimated from ${prev ? 'the previous job' : base?.name || 'the office'}${last && base ? ' and back' : ''}` };
 }
 
 export function jobCost(db, call, c = cfg(db)) {
@@ -256,10 +258,11 @@ export async function estimateProposal(db, id, o = {}, user = null) {
   const hours = Number(o.hours ?? p.est_hours) || 0;
   // Round trip from the office, by road when routing is on (the address is looked up if needed).
   let autoMiles = null, autoMinutes = null, milesHow = null, milesProblem = null;
-  if (!c.office) milesProblem = 'Set the office location (Settings → Field rules) so the miles can be worked out.';
+  const base = officePointForJob(db, { customer_id: p.customer_id }) || c.office; // the customer's office, else the main one
+  if (!base) milesProblem = 'Set the office address (Settings → Offices & warehouses) so the miles can be worked out.';
   else {
     const site = await pointFor(db, p);
-    if (site.point) { const t = await routeTrip(db, c.office, site.point); autoMiles = round2(t.miles * 2); autoMinutes = t.minutes * 2; milesHow = t.how; }
+    if (site.point) { const t = await routeTrip(db, base, site.point); autoMiles = round2(t.miles * 2); autoMinutes = t.minutes * 2; milesHow = `${t.how}${base.name ? ` from ${base.name}` : ''}`; }
     else milesProblem = site.problem;
   }
   const typed = o.miles != null && o.miles !== '' ? Number(o.miles) : p.est_miles != null && o.miles === undefined ? Number(p.est_miles) : null;

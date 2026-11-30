@@ -7,9 +7,11 @@ const TABS = [['pnl', 'Profit & loss'], ['techs', 'Technician workload'], ['segm
 const monthsAgo = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
 export async function render(view, _, query) {
-  const tab = query.tab || 'pnl';
+  if (query.report) return tableReport(view, query);
+  if (!query.tab) return hub(view);
+  const tab = query.tab;
   mount(view, html`
-    <div class="page-head"><div><h1>Reports</h1><div class="sub">Profit, workload and customer insights</div></div></div>
+    <div class="page-head"><div><h1>Reports</h1><div class="sub"><a href="#/reports">← All reports</a></div></div></div>
     <div class="tabs">${TABS.map(([k, l]) => html`<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`)}</div>
     <div data-pane></div>`);
   $$('[data-tab]', view).forEach(b => b.addEventListener('click', () => { location.hash = `#/reports?tab=${b.dataset.tab}`; }));
@@ -252,4 +254,67 @@ async function jobs(pane) {
   $('[data-from]', pane).addEventListener('change', e => { f.from = e.target.value; load(); });
   $('[data-to]', pane).addEventListener('change', e => { f.to = e.target.value; load(); });
   await load();
+}
+
+// ------------------------------------------------------------------ hub
+const GROUP_ICON = { 'Sales & deals': '🤝', Accounting: '📒', 'Payments & invoices': '💳', 'Customers & subscriptions': '👥', 'Operations & communications': '🛠️', Dashboards: '📊' };
+async function hub(view) {
+  const d = await GET('/api/reports/hub');
+  mount(view, html`
+    <div class="page-head"><div><h1>Reports</h1><div class="sub">Pick a report. Each one can be filtered by dates${d.reports.length ? ' and office' : ''} and downloaded as CSV.</div></div>
+      <div class="actions"><input type="search" placeholder="Find a report…" data-find aria-label="Find a report"></div></div>
+    <div class="report-hub">${d.groups.map(g => {
+      const items = d.reports.filter(r => r.group === g);
+      if (!items.length) return '';
+      return html`<div class="card" data-group><div class="card-head"><h2>${GROUP_ICON[g] || ''} ${g}</h2></div><div class="card-body flush"><ul class="report-list">${items.map(r => html`<li data-name="${(r.title + ' ' + r.desc).toLowerCase()}">
+        <a href="${r.key ? `#/reports?report=${r.key}` : r.href}" ${r.download ? raw('download') : ''}><b>${r.title}</b><span class="small muted">${r.desc}</span></a></li>`)}</ul></div></div>`;
+    })}</div>`);
+  $('[data-find]', view).addEventListener('input', e => {
+    const q = e.target.value.toLowerCase().trim();
+    $$('.report-list li', view).forEach(li => { li.hidden = q && !li.dataset.name.includes(q); });
+    $$('[data-group]', view).forEach(c => { c.hidden = !$$('li', c).some(li => !li.hidden); });
+  });
+}
+
+// ------------------------------------------------------------------ one table report
+const cell = (c, v) => c.type === 'money' ? money(v) : c.type === 'date' ? (v ? fmtDate(v) : '—') : c.type === 'pct' ? `${v ?? 0}%` : c.type === 'int' || c.type === 'num' ? num(v ?? 0) : (v ?? '');
+async function tableReport(view, query) {
+  const offices = (await GET('/api/r/offices?active=1').catch(() => [])).filter(o => o.kind !== 'warehouse');
+  const f = { from: query.from || '', to: query.to || '', office_id: query.office_id || '' };
+  const go = () => { const q = new URLSearchParams(Object.entries({ report: query.report, ...f }).filter(([, v]) => v)); location.hash = `#/reports?${q}`; };
+  loading(view);
+  const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
+  const d = await GET(`/api/reports/run/${encodeURIComponent(query.report)}?${q}`);
+  mount(view, html`
+    <div class="page-head"><div><h1>${d.title}</h1><div class="sub"><a href="#/reports">← All reports</a> · ${d.desc}</div></div>
+      <div class="actions">${d.open ? html`<a class="btn" href="${d.open}">Open screen</a>` : ''}<button class="btn" data-print>Print</button><button class="btn primary" data-csv>Download CSV</button></div></div>
+    <div class="filters">
+      ${d.no_dates ? html`<span class="small muted">As of today</span>` : html`<label class="small">From <input type="date" data-from value="${d.from}"></label><label class="small">To <input type="date" data-to value="${d.to}"></label>
+        <div class="seg" data-quick><button data-q="month">This month</button><button data-q="last">Last month</button><button data-q="ytd">This year</button><button data-q="12">Last 12 months</button></div>`}
+      ${offices.length > 1 ? html`<select data-office aria-label="Office"><option value="">All offices</option>${offices.map(o => html`<option value="${o.id}" ${String(o.id) === f.office_id ? raw('selected') : ''}>${o.name}</option>`)}</select>` : ''}
+      <span class="small muted">${d.rows.length} row${d.rows.length === 1 ? '' : 's'}</span>
+    </div>
+    ${d.summary?.length ? html`<div class="kpis">${d.summary.map(s => html`<div class="kpi"><div class="label">${s.label}</div><div class="value">${money(s.value)}</div></div>`)}</div>` : ''}
+    <div class="card"><div class="card-body flush">${dataTable({
+      rows: d.rows, empty: 'Nothing in this period.', href: d.rows.some(r => r._link) ? r => r._link || '' : undefined,
+      columns: d.columns.map(c => ({ label: c.label, render: r => cell(c, r[c.key]), cls: ['money', 'int', 'num', 'pct'].includes(c.type) ? 'num' : '' })),
+      foot: d.totals ? html`<tr>${d.columns.map((c, i) => html`<td class="${['money', 'int', 'num'].includes(c.type) ? 'num' : ''}">${i === 0 ? html`<b>Total</b>` : c.key in d.totals ? html`<b>${cell(c, d.totals[c.key])}</b>` : ''}</td>`)}</tr>` : null,
+    })}</div></div>`);
+  $('[data-from]', view)?.addEventListener('change', e => { f.from = e.target.value; go(); });
+  $('[data-to]', view)?.addEventListener('change', e => { f.to = e.target.value; go(); });
+  $('[data-office]', view)?.addEventListener('change', e => { f.office_id = e.target.value; go(); });
+  $$('[data-quick] button', view).forEach(b => b.addEventListener('click', () => {
+    const t = todayStr(), y = t.slice(0, 4), m = t.slice(0, 7);
+    if (b.dataset.q === 'month') { f.from = `${m}-01`; f.to = t; }
+    if (b.dataset.q === 'ytd') { f.from = `${y}-01-01`; f.to = t; }
+    if (b.dataset.q === 'last') { const s = new Date(`${m}-01T12:00:00`); s.setMonth(s.getMonth() - 1); const e = new Date(`${m}-01T12:00:00`); e.setDate(0); f.from = s.toISOString().slice(0, 10); f.to = e.toISOString().slice(0, 10); }
+    if (b.dataset.q === '12') { f.from = addDays(t, -365); f.to = t; }
+    go();
+  }));
+  $('[data-print]', view).addEventListener('click', () => window.print());
+  $('[data-csv]', view).addEventListener('click', async () => {
+    const { downloadCsv } = await import('./commissions.js');
+    const plain = (c, v) => (v == null ? '' : v);
+    downloadCsv(`${query.report}-${d.from}-to-${d.to}.csv`, [d.columns.map(c => c.label), ...d.rows.map(r => d.columns.map(c => plain(c, r[c.key])))]);
+  });
 }

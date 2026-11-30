@@ -29,7 +29,9 @@ For the people who run the day: answering calls, booking and dispatching jobs, k
 4. The app checks the schedule: double booking, time off, blocked time, travel time, holidays. If there's a conflict it tells you why; pick another time or tech, or (owner/admin) **Book anyway** with a reason.
 5. The customer gets a confirmation (email/text per their preference). The tech gets a notification and it's on their calendar.
 
-**Did they get it?** The customer's **Communications** tab shows every email, text and call with them, whether each text was **delivered**, and any texts they sent back. Text or email them from there; it's all kept in one place.
+**Did they get it?** The customer's **Communications** tab shows every email, text and call with them, whether each text was **delivered**, and any texts they sent back. Text or email them from there — pick a **saved reply** to save typing; it's all kept in one place.
+
+**More than one office?** Set the customer's **Office**; new jobs follow it, and the Customers and Service calls lists can be filtered by office.
 
 Customers can also **request service** in the portal; those arrive as new service calls (status *New*) for you to schedule.
 

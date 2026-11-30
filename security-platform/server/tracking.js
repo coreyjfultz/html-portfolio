@@ -12,6 +12,7 @@ import { HttpError, registerHooks, nowLocal, todayLocal } from './resources.js';
 import { decrypt } from './security.js';
 import { audit } from './security.js';
 import { distanceM, officePoint } from './timeclock.js';
+import { officesWithPoints } from './offices.js';
 import { phonesByTechnician, trackedPeople, trackingConfig, DEFAULT_POLICY } from './phonetrack.js';
 
 const MANAGE = G.manage;
@@ -111,7 +112,7 @@ const addrOf = r => [r.address ?? r.service_address ?? r.billing_address, r.city
 export async function geocodeMissing(db, limit = 10) {
   if (!['nominatim', 'google'].includes(getSettings(db).geocoder)) return 0;
   let n = 0;
-  for (const table of ['locations', 'customers']) {
+  for (const table of ['offices', 'locations', 'customers']) {
     const addrCol = table === 'customers' ? "COALESCE(NULLIF(service_address,''), billing_address)" : 'address';
     const rows = db.prepare(`SELECT id, ${addrCol} AS address, city, state, zip FROM ${table} WHERE lat IS NULL AND COALESCE(${addrCol},'') <> '' AND COALESCE(geocode_failed,0) = 0 LIMIT ?`).all(limit - n);
     for (const r of rows) {
@@ -328,7 +329,7 @@ export function registerTrackingRoutes(r) {
     const jobs = db.prepare(`SELECT sc.id, sc.number, sc.title, sc.status, sc.scheduled_start, sc.customer_id, sc.site_id, sc.technician_id, c.name AS customer, t.color, t.name AS tech_name
       FROM service_calls sc JOIN customers c ON c.id = sc.customer_id LEFT JOIN technicians t ON t.id = sc.technician_id
       WHERE substr(sc.scheduled_start,1,10) = ? AND sc.status <> 'cancelled'`).all(todayLocal()).map(j => ({ ...j, point: jobPoint(db, j) }));
-    return { vehicles: positions(db), team: await teamStatus(db), people: trackedPeople(db), phone_tracking: trackingConfig(db).on, jobs, office: officePoint(s), tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, provider: s.tracking_provider, last_poll: lastPoll };
+    return { vehicles: positions(db), team: await teamStatus(db), people: trackedPeople(db), phone_tracking: trackingConfig(db).on, jobs, office: officePoint(s), offices: officesWithPoints(db).map(o => ({ id: o.id, name: o.name, kind: o.kind, lat: o.lat, lng: o.lng })), tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, provider: s.tracking_provider, last_poll: lastPoll };
   });
   r('POST', '/api/tracking/refresh', MANAGE, async ({ db }) => pollPositions(db));
   r('GET', '/api/tracking/setup', MANAGE, ({ db }) => {

@@ -49,14 +49,16 @@ function popupHtml(c) {
 
 /**
  * Draw jobs on a Leaflet map inside `el`. Returns { map, markers } (markers by call id).
- * opts: { office, tiles, compact }
+ * opts: { office, offices, tiles, compact }
  */
-export async function drawJobs(el, calls, { office, tiles, compact = false } = {}) {
+export async function drawJobs(el, calls, { office, offices = [], tiles, compact = false } = {}) {
   const L = await loadLeaflet();
   const map = touchFriendly(L.map(el, { scrollWheelZoom: !compact, zoomControl: !compact }), el);
   L.tileLayer(tiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
   const pts = [];
-  if (office) { L.marker([office.lat, office.lng], { icon: pin(L, '#0f172a', '🏢', 'office'), title: 'Office' }).addTo(map).bindPopup('Office'); pts.push([office.lat, office.lng]); }
+  for (const o of offices.length ? offices : office ? [{ ...office, name: 'Office', kind: 'office' }] : []) {
+    L.marker([o.lat, o.lng], { icon: pin(L, '#0f172a', o.kind === 'warehouse' ? '🏭' : '🏢', 'office'), title: o.name }).addTo(map).bindPopup(o.name); pts.push([o.lat, o.lng]);
+  }
   const markers = {};
   const routes = {};
   for (const c of calls) {
@@ -125,7 +127,7 @@ export async function render(view, _, query = {}) {
   $('[data-unsched]', view)?.addEventListener('change', e => go({ unscheduled: e.target.checked }));
 
   let drawn;
-  try { drawn = await drawJobs($('[data-map]', view), d.calls, { office: d.office, tiles: d.tiles }); }
+  try { drawn = await drawJobs($('[data-map]', view), d.calls, { office: d.office, offices: d.offices, tiles: d.tiles }); }
   catch (e) { mount($('[data-map]', view), html`<div class="empty">${e.message}</div>`); return; }
   $$('[data-focus]', view).forEach(b => b.addEventListener('click', () => {
     const m = drawn.markers[b.dataset.focus];
@@ -147,5 +149,5 @@ export async function jobsMapCard(el) {
     ${d.calls.length ? html`<div class="dash-map" data-mini></div>${shown < d.calls.length ? html`<div class="card-body small muted">${d.calls.length - shown} job${d.calls.length - shown === 1 ? '' : 's'} not on the map (address not found).</div>` : ''}`
       : html`<div class="empty">No jobs today.</div>`}`);
   if (!d.calls.length) return;
-  try { await drawJobs($('[data-mini]', el), d.calls, { office: d.office, tiles: d.tiles, compact: true }); } catch { /* the rest of the dashboard still works */ }
+  try { await drawJobs($('[data-mini]', el), d.calls, { office: d.office, offices: d.offices, tiles: d.tiles, compact: true }); } catch { /* the rest of the dashboard still works */ }
 }

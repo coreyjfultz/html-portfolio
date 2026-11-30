@@ -10,7 +10,8 @@ import { completeMaintenance, scheduleFromMaintenance, maintenanceTable } from '
 export async function list(view, _, query) {
   const office = can.billing();
   const editor = can.customers();
-  let filter = { type: query.type || '', status: query.status ?? (query.stage ? '' : 'active'), stage: query.stage || '', q: query.q || '' };
+  let filter = { type: query.type || '', status: query.status ?? (query.stage ? '' : 'active'), stage: query.stage || '', q: query.q || '', office_id: query.office_id || '' };
+  const offices = (await R.list('offices', { active: 1 }).catch(() => [])).filter(o => o.kind !== 'warehouse');
   mount(view, html`
     <div class="page-head"><div><h1>Customers</h1><div class="sub">Residential and commercial accounts</div></div>
       <div class="actions">${editor ? html`<a class="btn" href="/api/export/customers">Export CSV</a><button class="btn primary" data-new>+ New customer</button>` : ''}</div></div>
@@ -19,6 +20,7 @@ export async function list(view, _, query) {
         <button data-v="">All</button><button data-v="residential">Residential</button><button data-v="commercial">Commercial</button></div>
       <select data-status aria-label="Status"><option value="">Any status</option><option value="active">Active</option><option value="prospect">Prospects</option><option value="inactive">Inactive</option></select>
       <select data-stage aria-label="Stage"><option value="">Any stage</option>${STAGES.map(st => html`<option value="${st}">${STAGE_INFO[st].label}</option>`)}</select>
+      ${offices.length > 1 ? html`<select data-office aria-label="Office"><option value="">All offices</option>${offices.map(o => html`<option value="${o.id}">${o.name}</option>`)}</select>` : ''}
       <input type="search" placeholder="Name, phone, email, address, account #" data-q aria-label="Search customers">
       <span class="muted small" data-count></span>
     </div>
@@ -27,6 +29,7 @@ export async function list(view, _, query) {
   statusSel.value = filter.status;
   $('[data-stage]', view).value = filter.stage;
   $('[data-stage]', view).addEventListener('change', e => { filter.stage = e.target.value; load(); });
+  if ($('[data-office]', view)) { $('[data-office]', view).value = filter.office_id; $('[data-office]', view).addEventListener('change', e => { filter.office_id = e.target.value; load(); }); }
   $('[data-q]', view).value = filter.q;
   const load = async () => {
     $$('[data-type] button', view).forEach(b => b.classList.toggle('on', b.dataset.v === filter.type));

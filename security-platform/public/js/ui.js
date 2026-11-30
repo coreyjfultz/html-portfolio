@@ -138,7 +138,7 @@ export function dataTable({ columns, rows, href, empty = 'Nothing here yet.', fo
   return html`<div class="table-wrap"><table class="t responsive">
     <thead><tr>${columns.map(c => html`<th class="${c.cls || ''}">${c.label}</th>`)}</tr></thead>
     <tbody>${rows.map(r => html`<tr class="${href ? 'click' : ''}" ${href ? raw(`data-href="${esc(href(r))}"`) : ''}>
-      ${columns.map(c => html`<td class="${c.cls || ''}" data-label="${c.label}"><div class="cv">${c.render ? c.render(r) : r[c.key] ?? ''}</div></td>`)}</tr>`)}
+      ${columns.map(c => html`<td class="${c.cls || ''}" data-label="${c.label instanceof Safe ? String(c.label).replace(/<[^>]*>/g, '').trim() : c.label}"><div class="cv">${c.render ? c.render(r) : r[c.key] ?? ''}</div></td>`)}</tr>`)}
     </tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ''}</table></div>`;
 }
 
@@ -153,14 +153,16 @@ const optionCache = new Map();
 export function invalidateOptions(resource) { optionCache.delete(resource); }
 async function refOptions(ref) {
   if (!optionCache.has(ref)) {
-    const q = ['technicians', 'inventory_items', 'locations'].includes(ref) ? { active: 1 } : ref === 'customers' ? { status__not: 'inactive' } : {};
-    optionCache.set(ref, R.list(ref, q).catch(e => { optionCache.delete(ref); throw e; }));
+    const q = ['technicians', 'inventory_items', 'locations', 'offices'].includes(ref) ? { active: 1 } : ref === 'customers' ? { status__not: 'inactive' } : {};
+    optionCache.set(ref, (ref === 'users' ? api('/api/people/pick') : R.list(ref, q)).catch(e => { optionCache.delete(ref); throw e; }));
   }
   return optionCache.get(ref);
 }
 async function locationOptions() {
-  const vehicles = await refOptions('vehicles');
-  return [{ id: 0, label: 'Warehouse / shop' }, ...vehicles.filter(v => v.status !== 'sold').map(v => ({ id: v.id, label: v.unit_name + (v.assigned_technician_id_label ? ` (${v.assigned_technician_id_label})` : '') }))];
+  const [vehicles, offices] = await Promise.all([refOptions('vehicles'), refOptions('offices').catch(() => [])]);
+  const main = offices.find(o => o.main_stock);
+  const rooms = offices.filter(o => o.keeps_stock && !o.main_stock).map(o => ({ id: -o.id, label: `${o.kind === 'warehouse' ? '🏭' : '🏢'} ${o.name}` }));
+  return [{ id: 0, label: main ? `${main.kind === 'warehouse' ? '🏭' : '🏢'} ${main.name} (main stockroom)` : 'Warehouse / shop' }, ...rooms, ...vehicles.filter(v => v.status !== 'sold').map(v => ({ id: v.id, label: v.unit_name + (v.assigned_technician_id_label ? ` (${v.assigned_technician_id_label})` : '') }))];
 }
 export const getLocations = locationOptions;
 
@@ -183,7 +185,7 @@ async function fieldHtml(f, value, record) {
       break;
     case 'ref': {
       const opts = await refOptions(f.ref);
-      const labelKey = { customers: 'name', technicians: 'name', vehicles: 'unit_name', inventory_items: 'name', invoices: 'number', service_calls: 'title', locations: 'name', expenses: 'description' }[f.ref];
+      const labelKey = { customers: 'name', technicians: 'name', vehicles: 'unit_name', inventory_items: 'name', invoices: 'number', service_calls: 'title', locations: 'name', expenses: 'description', users: 'name', offices: 'name' }[f.ref];
       const fmt = o => f.ref === 'invoices' ? `#${o.number} — ${o.customer_id_label} (${money(o.total)})` : f.ref === 'service_calls' ? `SC-${o.number} ${o.title}` : f.ref === 'inventory_items' ? `${o.name}${o.sku ? ` (${o.sku})` : ''}` : o[labelKey];
       const has = opts.some(o => o.id === value);
       input = html`<select id="${id}" name="${f.name}" ${f.required ? raw('required') : ''}>
@@ -203,7 +205,7 @@ async function fieldHtml(f, value, record) {
     }
     case 'location': {
       const opts = await locationOptions();
-      input = html`<select id="${id}" name="${f.name}"><option value="">Auto (tech's vehicle, else warehouse)</option>
+      input = html`<select id="${id}" name="${f.name}"><option value="">Auto (tech's truck, else the main stockroom)</option>
         ${opts.map(o => html`<option value="${o.id}" ${o.id === value ? raw('selected') : ''}>${o.label}</option>`)}</select>`;
       break;
     }
@@ -465,6 +467,6 @@ export function installGlobalHandlers() {
       return;
     }
     const tr = e.target.closest('tr[data-href]');
-    if (tr && !e.target.closest('a, button, input, select')) location.hash = tr.dataset.href;
+    if (tr && tr.dataset.href && tr.dataset.href !== 'null' && !e.target.closest('a, button, input, select')) location.hash = tr.dataset.href;
   });
 }

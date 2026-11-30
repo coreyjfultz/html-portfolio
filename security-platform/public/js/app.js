@@ -33,6 +33,7 @@ const NAV = [
   { href: '#/timeclock', label: 'Time clock', ico: 'clock' },
   { href: '#/tasks', label: 'Tasks', ico: 'list-checks', badge: 'tasks' },
   { href: '#/chat', label: 'Team chat', ico: 'message-circle', badge: 'chat' },
+  { section: 'Team' },
   { href: '#/time-off', label: 'Time off', ico: 'tree-palm' },
   { href: '#/team', label: 'Our team', ico: 'network' },
   { href: '#/my-pay', label: 'My pay & benefits', ico: 'banknote', when: s => s.addon_pay === '1' },
@@ -42,6 +43,7 @@ const NAV = [
   { href: '#/customers', label: 'Customers', ico: 'users' , cust: true },
   { href: '#/pipeline', label: 'Pipeline', ico: 'kanban', roles: G.staff },
   { href: '#/proposals', label: 'Proposals', ico: 'file-signature', roles: G.salesOrBilling },
+  { href: '#/commissions', label: 'Commissions & goals', ico: 'target', roles: G.salesOrBilling },
   { href: '#/monitoring', label: 'Monitoring', ico: 'shield-check' , cust: true },
   { href: '#/maintenance', label: 'Maintenance Due', ico: 'alarm-clock' , cust: true },
   { href: '#/inspections', label: 'Fire inspections', ico: 'clipboard-check' , cust: true },
@@ -65,8 +67,9 @@ const NAV = [
   { href: '#/truck-stock', label: 'Truck stock', ico: 'package-check', roles: G.billing },
   { href: '#/tools', label: 'Tools', ico: 'hammer' , cust: true },
   { href: '#/vehicles', label: 'Vehicles', ico: 'truck' , cust: true },
+  { href: '#/offices', label: 'Offices & warehouses', ico: 'building-2', roles: G.staff },
   { section: 'Insights', roles: G.billing },
-  { href: '#/reports', label: 'Reports', ico: 'chart-line', roles: G.billing },
+  { href: '#/reports', label: 'Reports', ico: 'layout-grid', roles: G.billing },
   { href: '#/budget', label: 'Budget', ico: 'list-checks', roles: G.billing },
   { href: '#/profit', label: 'Profit by category', ico: 'chart-line', roles: G.billing },
   { href: '#/accounting', label: 'Accounting', ico: 'book-open', roles: G.billing },
@@ -117,12 +120,14 @@ const ROUTES = [
   [/^receiving\/(\d+)$/, 'receiving', 'detail'],
   [/^truck-stock$/, 'truckstock', 'overview'],
   [/^tools$/, 'truckstock', 'tools'],
+  [/^offices$/, 'offices'],
   [/^vehicles$/, 'vehicles', 'list'],
   [/^vehicles\/(\d+)$/, 'vehicles', 'detail'],
   [/^technicians$/, 'technicians'],
   [/^ratings$/, 'ratings'],
   [/^phone$/, 'phone'],
   [/^reports$/, 'reports'],
+  [/^commissions$/, 'commissions'],
   [/^accounting$/, 'accounting'],
   [/^settings$/, 'settings'],
   [/^account$/, 'settings', 'account'],
@@ -206,6 +211,29 @@ function renderSetup() {
   });
 }
 
+// Menu sections fold up (remembered per person on this device); the current page's section stays open.
+const NAV_KEY = 'so_nav_closed';
+const navCollapsed = () => { try { return JSON.parse(localStorage.getItem(NAV_KEY) || '[]'); } catch { return []; } };
+const saveCollapsed = list => { try { localStorage.setItem(NAV_KEY, JSON.stringify(list)); } catch { /* private mode */ } };
+function navGroups(nav) {
+  const groups = [{ section: null, items: [] }];
+  for (const n of nav) {
+    if (n.section !== undefined) groups.push({ section: n.section, items: [] });
+    else groups.at(-1).items.push(n);
+  }
+  return groups.filter(g => g.items.length);
+}
+function wireNavGroups() {
+  $$('.nav-group [data-toggle]').forEach(b => b.addEventListener('click', () => {
+    const g = b.closest('.nav-group');
+    const closed = !g.classList.contains('closed');
+    g.classList.toggle('closed', closed);
+    b.setAttribute('aria-expanded', closed ? 'false' : 'true');
+    const list = navCollapsed().filter(x => x !== g.dataset.group);
+    saveCollapsed(closed ? [...list, g.dataset.group] : list);
+  }));
+}
+
 function renderShell() {
   const role = state.user.role;
   const noCust = customerAccess(role) === 'none';
@@ -214,9 +242,14 @@ function renderShell() {
   mount(root, html`<div class="app">
     <aside class="sidebar">
       ${brand(state.settings.company_name)}
-      <nav class="nav">${nav.map(n => n.section === undefined
-        ? html`<a href="${n.href}" data-nav="${n.href}">${icon(n.ico)}${n.label}${n.badge === 'chat' ? html`<span class="nav-badge" data-chat-badge hidden></span>` : n.badge === 'tasks' ? html`<span class="nav-badge" data-task-badge hidden></span>` : ''}</a>`
-        : n.section ? html`<div class="section">${n.section}</div>` : '')}</nav>
+      <nav class="nav">${navGroups(nav).map(g => {
+        const links = g.items.map(n => html`<a href="${n.href}" data-nav="${n.href}">${icon(n.ico)}${n.label}${n.badge === 'chat' ? html`<span class="nav-badge" data-chat-badge hidden></span>` : n.badge === 'tasks' ? html`<span class="nav-badge" data-task-badge hidden></span>` : ''}</a>`);
+        if (!g.section) return links;
+        const closed = navCollapsed().includes(g.section);
+        return html`<div class="nav-group ${closed ? 'closed' : ''}" data-group="${g.section}">
+          <button type="button" class="section" data-toggle aria-expanded="${closed ? 'false' : 'true'}">${g.section}<span class="chev" aria-hidden="true">›</span></button>
+          <div class="nav-items">${links}</div></div>`;
+      })}</nav>
     </aside>
     <div class="main">
       <header class="topbar">
@@ -232,6 +265,7 @@ function renderShell() {
       </header>
       <main class="view" id="view"></main>
     </div></div>`);
+  wireNavGroups();
   $('[data-menu]').addEventListener('click', () => $('.app').classList.toggle('nav-open'));
   $('.app').addEventListener('click', e => { if (e.target.classList.contains('app')) $('.app').classList.remove('nav-open'); });
   $('[data-logout]').addEventListener('click', async () => { stopChat(); await stopSharing(); await appSignOut(); await POST('/api/auth/logout'); state.user = null; location.hash = '#/'; boot(); });
@@ -285,6 +319,9 @@ async function route() {
   $('.app')?.classList.remove('nav-open');
   const top = '#/' + path.split('/')[0];
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === top || (top === '#/' && a.dataset.nav === '#/')));
+  // Going to a page in a folded section opens it.
+  const activeGroup = $('[data-nav].active')?.closest('.nav-group.closed');
+  if (activeGroup) { activeGroup.classList.toggle('closed', false); activeGroup.querySelector('[data-toggle]')?.setAttribute('aria-expanded', 'true'); }
   const match = ROUTES.map(([re, mod, fn]) => [path.match(re), mod, fn]).find(([m]) => m);
   if (!match) { mount(view, html`<div class="empty">Page not found. <a href="#/">Go to dashboard</a></div>`); return; }
   const [m, mod, fn = 'render'] = match;

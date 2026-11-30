@@ -201,9 +201,44 @@ On every proposal, sales sees **Will this job make money?** (never shown to the 
 
 The proposal page links to the job and invoice it created.
 
+### Salesperson and commission
+
+Each proposal records its **Salesperson** — whoever created it (owners/administrators can change it). When it's signed, the salesperson's **commission** is worked out from their plan and kept with the deal. See [Commissions and sales goals](#commissions-and-sales-goals).
+
 ### Statuses
 
 *Draft* → *Sent* → *Viewed* → **Signed** (or *Declined*, or *Expired* after the valid-until date).
+
+---
+
+## Commissions and sales goals
+
+**Menu → Customers → Commissions & goals.** Salespeople see their own; owners, administrators and accounting see everyone's.
+
+### Setting up a plan (owners and administrators)
+
+**Plans & goals setup** tab → **Edit** next to the person (users with the Sales role are listed; add anyone else who sells from the drop-down).
+
+| Setting | Example |
+|---|---|
+| **% of the one-time sale** (before tax) | 5 % |
+| **Times the monthly fee** | 2 = two months of monitoring |
+| **Flat amount per deal** | $25 |
+| **Earned** | when the agreement is **signed**, when the **installation is completed**, or when the **customer has paid** (deposit and job invoice) |
+| **Monthly base** | the minimum you expect each month: one-time sales $, new monthly revenue $/mo, number of deals (any of the three) |
+
+Use any mix of the three rates; each deal keeps the rates of the day it was signed, so changing a plan later doesn't change past deals.
+
+### The commission list
+
+- **Waiting** lines become **Earned** by themselves when the install is completed or the customer pays (per the plan).
+- **Adjust** (owners/admins): pay a different amount (a reason is required — e.g. *split with Bob*), mark earned now, or **void** (deal fell through).
+- **Mark selected paid** (owners/admins/accounting): tick earned lines and mark them paid, e.g. with payroll. Paid lines are locked.
+- Filter by status, salesperson and dates; **Export CSV** for payroll.
+
+### Goals ("the base")
+
+The **Goals** tab (and the **Sales goals** dashboard card) shows each salesperson's month: sales, new monthly revenue and deals against their base, with **on pace / behind / base met**. In the first days of each month, if someone finished last month **under their base**, the owner, administrators and that salesperson get an alert.
 
 ---
 

@@ -151,7 +151,20 @@ The **Budget this month** dashboard card (accounting and owner dashboards by def
 
 ## Reports
 
-**Menu → Reports.** Choose the period (this week, this month, last 90 days) where the report offers it.
+**Menu → Insights → Reports** opens the **reports hub**: every report, grouped, with a **Find a report** box. Each table report has **From / To** dates (with *This month*, *Last month*, *This year*, *Last 12 months*), an **office** filter when you have more than one office, **Print** and **Download CSV**. Click a row to open the invoice, customer or proposal.
+
+| Group | Reports |
+|---|---|
+| **Sales & deals** | Sales by salesperson · Deal audit (every proposal, its status, deposit, install job, commission) · Commission · Revenue by month |
+| **Accounting** | Invoice register · Revenue by type · Sales tax (taxable/non-taxable sales and tax by month and rate) · Daily report · Voided invoices (credits / bad debt) · Aging · Profit & loss · General ledger (Money in & out) · Budget vs actual · Profit by category |
+| **Payments & invoices** | Cash receipts / payment history · Deposit slip (cash & checks) · Card & bank payment declines · Invoices to print & mail (customers with no email) · Invoices · Payments |
+| **Customers & subscriptions** | Active customer list (with RMR and balance) · Subscriptions (every recurring charge) · Attrition & cancellations · New customers · Master customer list (CSV) · Customer segments |
+| **Operations & communications** | Missing emails / phones · Failed emails & texts · Equipment usage · Stock by office / warehouse · Technician time tracking · Technician workload · Jobs report · Customer ratings |
+| **Dashboards** | Snapshot (the period at a glance) · Sales goals |
+
+Salespeople see the sales reports; accounting and the owner/administrators see all of them.
+
+The original report screens (tabs):
 
 | Report | Shows |
 |---|---|

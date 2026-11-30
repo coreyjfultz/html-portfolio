@@ -991,3 +991,41 @@ tr.sel td { background: var(--primary-soft); }
 .comm-when { margin-left: auto; }
 .comm-body { white-space: pre-wrap; margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .comm-body.clamp { max-height: 4.4em; overflow: hidden; cursor: pointer; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+
+/* Collapsible menu sections */
+.nav .nav-group .section { display: flex; align-items: center; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; font-family: inherit; text-transform: uppercase; border-radius: 6px; }
+.nav .nav-group .section:hover { color: #c7d2e3; }
+.nav .nav-group .chev { margin-left: auto; font-size: 14px; transform: rotate(90deg); transition: transform .15s; opacity: .7; }
+.nav .nav-group.closed .chev { transform: rotate(0deg); }
+.nav .nav-group.closed .nav-items { display: none; }
+
+/* Goal progress */
+.goal-row { margin: 6px 0 10px; }
+.progress { height: 8px; background: var(--muted-soft); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+.progress > span { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+.progress.ok > span { background: var(--ok, #16a34a); }
+.progress.bad > span { background: var(--bad); }
+
+/* Reports hub */
+.report-hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.report-list { list-style: none; margin: 0; padding: 0; }
+.report-list li + li { border-top: 1px solid var(--border); }
+.report-list a { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; color: inherit; text-decoration: none; }
+.report-list a:hover { background: var(--muted-soft); }
+.report-list a b { color: var(--primary); font-weight: 600; }
+
+/* Message templates */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips .chip { padding: 3px 9px; font-size: 12px; font-family: ui-monospace, monospace; }
+.tpl-card > summary { list-style: none; }
+.tpl-card > summary::-webkit-details-marker { display: none; }
+.tpl-preview { white-space: pre-wrap; font-family: inherit; background: var(--muted-soft); padding: 12px; border-radius: 8px; margin: 0; }
+.sms-bubble { display: inline-block; background: #e9e9eb; color: #111; padding: 9px 13px; border-radius: 16px; max-width: 320px; white-space: pre-wrap; }
+/* Settings overview */
+.set-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.set-list { list-style: none; margin: 0; padding: 0; }
+.set-list li + li { border-top: 1px solid var(--border); }
+.set-list a, .set-list .soon { display: flex; flex-direction: column; gap: 2px; padding: 9px 16px; color: inherit; text-decoration: none; }
+.set-list a:hover { background: var(--muted-soft); }
+.set-list a b { color: var(--primary); font-weight: 600; }
+.set-list .soon b { color: var(--text-3); font-weight: 600; }

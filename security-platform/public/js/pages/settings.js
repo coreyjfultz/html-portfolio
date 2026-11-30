@@ -17,7 +17,7 @@ const SETTINGS = [
 export async function render(view, _, query) {
   const role = state.user.role;
   const mg = G.manage.includes(role);
-  const TABS = [['company', 'Company & billing', mg], ['payments', 'Payments', mg], ['notifications', 'Texts & email', mg], ['calendars', 'Calendars', mg], ['receiving', 'Receiving', mg], ['field', 'Field rules', mg], ['phone', 'Phone & on-call', mg], ['tracking', 'Tracking & maps', mg], ['hr', 'HR & time off', G.hr.includes(role)], ['dashboard', 'Dashboards', mg], ['assistant', 'Help assistant', mg], ['users', 'Users & logins', G.people.includes(role)], ['roles', 'Roles & permissions', mg || G.people.includes(role)], ['audit', 'Activity log', mg], ['data', 'Backup & data', mg]].filter(t => t[2]);
+  const TABS = [['overview', 'All settings', mg], ['company', 'Company & billing', mg], ['payments', 'Payments', mg], ['notifications', 'Texts & email', mg], ['messages', 'Message templates', mg], ['rmr', 'Raise prices', mg], ['calendars', 'Calendars', mg], ['receiving', 'Receiving', mg], ['field', 'Field rules', mg], ['phone', 'Phone & on-call', mg], ['tracking', 'Tracking & maps', mg], ['hr', 'HR & time off', G.hr.includes(role)], ['dashboard', 'Dashboards', mg], ['assistant', 'Help assistant', mg], ['users', 'Users & logins', G.people.includes(role)], ['roles', 'Roles & permissions', mg || G.people.includes(role)], ['audit', 'Activity log', mg], ['data', 'Backup & data', mg]].filter(t => t[2]);
   const tab = TABS.some(t => t[0] === query.tab) ? query.tab : TABS[0]?.[0];
   mount(view, html`<div class="page-head"><div><h1>Settings</h1><div class="sub">${mg ? 'Company, users and data' : 'The settings your role can change'}</div></div></div>
     <div class="tabs">${TABS.map(([k, l]) => html`<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`)}</div>
@@ -124,10 +124,8 @@ export async function render(view, _, query) {
         ${chk('notify_on_way', 'Text/email the customer when the technician taps “On my way”')}
         ${chk('notify_tech_invites', 'Email technicians a calendar invite (Outlook/Gmail) when they’re booked, moved or unassigned')}
         <p class="small muted" style="margin:0">Each customer can be set to email only, text only, both or neither on their profile.</p></div></div>
-      <div class="card"><div class="card-head"><div><h2>Message wording</h2><div class="small muted">Placeholders: {customer} {company} {company_phone} {tech} {date} {time} {type} {address} {eta} {call_number}</div></div></div>
-        <div class="card-body form-grid">
-          ${[['tpl_scheduled_sms', 'Appointment text'], ['tpl_onway_sms', 'On-my-way text'], ['tpl_scheduled_email', 'Appointment email'], ['tpl_onway_email', 'On-my-way email']].map(([k, l]) =>
-            html`<div class="field"><label for="n_${k}">${l}</label><textarea id="n_${k}" name="${k}" rows="${k.endsWith('email') ? 7 : 3}">${s2[k]}</textarea></div>`)}</div></div>
+      <div class="card"><div class="card-head"><div><h2>Message wording</h2><div class="small muted">Change what every email and text says — appointments, on my way, invoices, receipts, proposals, surveys, portal invites — and keep saved replies.</div></div>
+        <a class="btn" href="#/settings?tab=messages">Edit message templates</a></div></div>
       <div><button class="btn primary">Save</button></div></form>
       <div class="card" style="margin-top:16px"><div class="card-head"><h2>Recent messages</h2></div><div class="card-body flush">${dataTable({
         rows: log, empty: 'Nothing sent yet.',
@@ -214,6 +212,9 @@ export async function render(view, _, query) {
     });
   }
 
+  if (tab === 'overview') await (await import('./settings-overview.js')).overviewPane(pane);
+  if (tab === 'rmr') await (await import('./settings-overview.js')).rmrPane(pane);
+  if (tab === 'messages') await (await import('./settings-messages.js')).messagesPane(pane);
   if (tab === 'hr') await hrPane(pane);
   if (tab === 'dashboard') await dashboardPane(pane);
   if (tab === 'roles') await rolesPane(pane);
@@ -249,7 +250,7 @@ export async function render(view, _, query) {
         ['survey_alert_below', 'Alert the owner at this many stars or fewer', 'number'],
         ['review_url', 'Google review link (offered to 5-star customers)', 'text', 'https://g.page/r/…/review'],
         ['tpl_survey_sms', 'Text message ({company} {tech} {link})', 'text'],
-      ], note: 'Results: Field work → Customer ratings. Customers can be excluded on their record.' },
+      ], note: 'Results: Field work → Customer ratings. Customers can be excluded on their record. The survey wording is under Message templates.' },
       { title: 'Vehicle checklist', fields: [
         ['vehicle_check_frequency', 'How often techs check their truck', 'select', [['daily', 'Every day'], ['weekly', 'Once a week'], ['off', 'Off']]],
         ['vehicle_check_required', 'Must be done before starting the first job', 'check'],
@@ -264,10 +265,10 @@ export async function render(view, _, query) {
         ['alert_sms', 'Also text important alerts', 'check'],
         ['alert_phone', 'Owner mobile for alert texts', 'tel'],
       ], note: 'Alerts: truck count differences and missing tools, techs short on equipment, clock-ins away from the office.' },
-      { title: 'Time clock & office location', wide: true, fields: [
-        ['office_address', 'Office address', 'text'],
+      { title: 'Time clock & office location', wide: true, note: html`Offices and warehouses (addresses, map location, clock-in area) are under <a href="#/offices">Offices &amp; warehouses</a>; clocking in at any of them counts as at the office. The address below is the main office's.`, fields: [
+        ['office_address', 'Main office address', 'text'],
         ['office_lat', 'Office latitude', 'number'], ['office_lng', 'Office longitude', 'number'],
-        ['office_radius_m', 'Counts as “at the office” within (metres)', 'number'],
+        ['office_radius_m', 'Counts as “at the office” within (metres, default)', 'number'],
         ['clock_alert', 'Alert the owner when someone clocks in away from the office or without a location', 'check'],
         ['clock_alert_out', 'Also alert on clock-outs away from the office', 'check'],
         ['clock_allow_jobsite', 'Clocking in at a job you’re scheduled for today is OK (no alert)', 'check'],

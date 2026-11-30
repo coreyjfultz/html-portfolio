@@ -122,6 +122,32 @@ const today = () => new Date().toISOString().slice(0, 10);
 const customerRef = { name: 'customer_id', label: 'Customer', type: 'ref', ref: 'customers', required: true, list: true, onDelete: 'cascade' };
 
 export const RESOURCES = {
+  // Offices and warehouses (several offices; separate warehouses for extinguishers/equipment).
+  offices: {
+    label: 'Offices & warehouses', singular: 'Office / warehouse', labelExpr: 'name',
+    read: ALL, write: G.manage, order: 'is_main DESC, active DESC, name COLLATE NOCASE', search: ['name', 'address', 'city', 'phone'],
+    fields: [
+      { name: 'name', label: 'Name', type: 'text', required: true, list: true, help: 'e.g. Springfield office, Dayton office, Warehouse' },
+      { name: 'kind', label: 'What it is', type: 'select', options: ['office', 'warehouse', 'office + warehouse'], default: 'office', required: true, list: true },
+      { name: 'address', label: 'Street address', type: 'text', full: true, list: true },
+      { name: 'city', label: 'City', type: 'text' },
+      { name: 'state', label: 'State', type: 'text' },
+      { name: 'zip', label: 'ZIP', type: 'text' },
+      { name: 'phone', label: 'Phone', type: 'tel' },
+      { name: 'email', label: 'Email', type: 'email' },
+      { name: 'manager', label: 'Manager / contact', type: 'text' },
+      { name: 'is_main', label: 'Main (head) office', type: 'checkbox', help: 'Its address is the company address. Only one.' },
+      { name: 'keeps_stock', label: 'Keeps inventory here', type: 'checkbox', help: 'Parts and equipment can be stored, received and counted here. Trucks based at this office restock from here.' },
+      { name: 'main_stock', label: 'Main stockroom', type: 'checkbox', help: 'Where stock goes unless you pick another place (receiving, trucks without a home office). Only one.' },
+      { name: 'clock_radius_m', label: 'Counts as "here" for clock in/out within (metres)', type: 'number', default: 300 },
+      { name: 'lat', label: 'Latitude', type: 'number', help: 'Filled in from the address when address lookup is on (Settings → Tracking & maps).' },
+      { name: 'lng', label: 'Longitude', type: 'number' },
+      { name: 'geocode_failed', label: 'Address not found on map', type: 'checkbox', hidden: true },
+      { name: 'active', label: 'Active', type: 'checkbox', default: 1, list: true },
+      { name: 'notes', label: 'Notes', type: 'textarea', full: true, help: 'e.g. gate code, hours, what is stored here' },
+    ],
+  },
+
   customers: {
     label: 'Customers', singular: 'Customer', labelExpr: 'name',
     read: ALL, write: G.customers, order: 'name COLLATE NOCASE',
@@ -131,6 +157,7 @@ export const RESOURCES = {
       { name: 'name', label: 'Name / Business name', type: 'text', required: true, list: true },
       { name: 'stage', label: 'Stage', type: 'select', options: STAGES, default: 'lead', list: true },
       { name: 'parent_id', label: 'Parent account / owner', type: 'ref', ref: 'customers', onDelete: 'set null', help: 'Link businesses or properties owned by the same person or company' },
+      { name: 'office_id', label: 'Office', type: 'ref', ref: 'offices', onDelete: 'set null', help: 'The office that serves this customer (jobs default to it)' },
       { name: 'contact_name', label: 'Primary contact', type: 'text', help: 'For commercial accounts' },
       { name: 'email', label: 'Email', type: 'email', list: true },
       { name: 'phone', label: 'Phone', type: 'tel', list: true },
@@ -333,6 +360,7 @@ export const RESOURCES = {
       { name: 'email', label: 'Email', type: 'email', list: true },
       { name: 'skills', label: 'Skills / certifications', type: 'text', list: true, help: 'e.g. NICET II, cameras, access control' },
       { name: 'color', label: 'Calendar color', type: 'color', default: '#2563eb' },
+      { name: 'office_id', label: 'Home office', type: 'ref', ref: 'offices', onDelete: 'set null', help: 'Where they start the day' },
       { name: 'calendar_token', label: 'Calendar feed key', type: 'text', readonly: true, hidden: true },
       { name: 'twilio_number', label: 'Direct business number (optional)', type: 'tel', help: 'A Twilio number just for this tech. Calls to it ring their phone, and calls they make from the app show it. Leave blank to use the shared company number.' },
       { name: 'hourly_cost', label: 'Hourly cost to company', type: 'money', readGroup: 'billing', help: 'Wage + taxes/benefits. Used for profit estimates. Only owners, administrators and accounting see it.' },
@@ -368,6 +396,7 @@ export const RESOURCES = {
       { name: 'plate', label: 'Plate', type: 'text', list: true },
       { name: 'vin', label: 'VIN', type: 'text' },
       { name: 'assigned_technician_id', label: 'Assigned technician', type: 'ref', ref: 'technicians', list: true, onDelete: 'set null' },
+      { name: 'office_id', label: 'Based at', type: 'ref', ref: 'offices', onDelete: 'set null', help: 'The truck restocks from this office\u2019s stock when it keeps inventory, else the main stockroom' },
       { name: 'status', label: 'Status', type: 'select', options: ['in service', 'out of service', 'sold'], default: 'in service', list: true },
       { name: 'mpg', label: 'Miles per gallon', type: 'number', help: 'Used for the truck cost of each job (fuel). Blank = the company default in Settings.' },
       { name: 'mileage', label: 'Current mileage', type: 'number' },
@@ -574,6 +603,7 @@ export const RESOURCES = {
       { name: 'site_id', label: 'Site', type: 'ref', ref: 'locations', dependsOn: 'customer_id', onDelete: 'set null' },
       { name: 'kind', label: 'Document type', type: 'select', options: ['proposal', 'installation agreement', 'monitoring agreement', 'service agreement'], default: 'proposal', list: true },
       { name: 'category', label: 'Kind of work', type: 'select', options: ['camera', 'alarm', 'fire alarm', 'sprinkler', 'extinguisher', 'access control', 'other'], help: 'For profit estimates and Profit by category (not shown to the customer)' },
+      { name: 'salesperson_id', label: 'Salesperson (for commission)', type: 'ref', ref: 'users', roles: ['owner', 'admin'], onDelete: 'set null', help: 'Set automatically to whoever creates it; owners/admins can change it.' },
       // Internal profit estimate (never shown to the customer; not part of the signed document)
       { name: 'est_hours', label: 'Estimated hours on site (per person)', type: 'number', hidden: true },
       { name: 'est_crew', label: 'Estimated crew', type: 'text', hidden: true },
@@ -645,6 +675,7 @@ export const RESOURCES = {
       { name: 'priority', label: 'Priority', type: 'select', options: ['low', 'normal', 'high', 'emergency'], default: 'normal', list: true },
       { name: 'status', label: 'Status', type: 'select', options: ['new', 'scheduled', 'en route', 'in progress', 'on hold', 'completed', 'cancelled'], default: 'new', list: true },
       { name: 'technician_id', label: 'Technician', type: 'ref', ref: 'technicians', list: true, onDelete: 'set null' },
+      { name: 'office_id', label: 'Office', type: 'ref', ref: 'offices', onDelete: 'set null', help: 'Defaults to the customer\u2019s office; drive miles are worked out from it' },
       { name: 'helper_ids', label: 'Also on this job', type: 'refs', ref: 'technicians', virtual: true, help: 'Jobs that need more than one person: tick everyone else who goes. They see it on their day and are checked for conflicts too.' },
       { name: 'scheduled_start', label: 'Scheduled for', type: 'datetime', list: true },
       { name: 'duration_hours', label: 'Est. duration (hours)', type: 'number', default: 1 },

@@ -36,6 +36,10 @@ export const addDays = (dateStr, days) => {
 };
 
 // Extra computed columns for list/get queries.
+/** SQL naming a stock location: 0 main stockroom, <0 another office/warehouse, >0 a vehicle. */
+export const placeSql = col => `CASE WHEN ${col} IS NULL THEN NULL WHEN ${col} = 0 THEN COALESCE((SELECT name FROM offices WHERE main_stock = 1 LIMIT 1), 'Warehouse')
+  WHEN ${col} < 0 THEN (SELECT name FROM offices WHERE id = -${col}) ELSE (SELECT unit_name FROM vehicles WHERE id = ${col}) END`;
+
 const EXTRAS = {
   customers: [
     `(SELECT COUNT(*) FROM locations l WHERE l.customer_id = t.id AND l.active = 1) AS location_count`,
@@ -68,7 +72,15 @@ const EXTRAS = {
     `(SELECT stage FROM customers c WHERE c.id = t.customer_id) AS customer_stage`,
   ],
   service_call_parts: [
-    `CASE WHEN t.location_id = 0 THEN 'Warehouse' ELSE (SELECT unit_name FROM vehicles v WHERE v.id = t.location_id) END AS location_id_label`,
+    `${placeSql('t.location_id')} AS location_id_label`,
+  ],
+  offices: [
+    `(SELECT COUNT(*) FROM technicians x WHERE x.office_id = t.id AND x.active = 1) AS tech_count`,
+    `(SELECT COUNT(*) FROM vehicles x WHERE x.office_id = t.id AND x.status <> 'sold') AS vehicle_count`,
+    `(SELECT COUNT(*) FROM customers x WHERE x.office_id = t.id AND x.status <> 'inactive') AS customer_count`,
+    `(SELECT COUNT(*) FROM service_calls x WHERE x.office_id = t.id AND x.status IN ('new','scheduled','in progress','on hold')) AS open_jobs`,
+    `(SELECT COALESCE(SUM(s.qty),0) FROM stock s WHERE s.location_id = CASE WHEN t.main_stock = 1 THEN 0 ELSE -t.id END) AS stock_units`,
+    `(SELECT COALESCE(SUM(s.qty * COALESCE(i.unit_cost,0)),0) FROM stock s JOIN inventory_items i ON i.id = s.item_id WHERE s.location_id = CASE WHEN t.main_stock = 1 THEN 0 ELSE -t.id END) AS stock_value`,
   ],
   vehicles: [
     `(SELECT COALESCE(SUM(s.qty),0) FROM stock s WHERE s.location_id = t.id) AS stock_units`,
@@ -81,7 +93,9 @@ function selectSql(name) {
   const cols = ['t.*'];
   for (const f of def.fields) {
     if (f.type === 'ref') {
-      cols.push(`(SELECT ${RESOURCES[f.ref].labelExpr} FROM "${f.ref}" r WHERE r.id = t."${f.name}") AS "${f.name}_label"`);
+      // `users` isn't a generic resource (accounts are managed on their own page); label by name.
+      const label = f.ref === 'users' ? 'name' : RESOURCES[f.ref].labelExpr;
+      cols.push(`(SELECT ${label} FROM "${f.ref}" r WHERE r.id = t."${f.name}") AS "${f.name}_label"`);
     }
   }
   cols.push(...(EXTRAS[name] || []));
@@ -259,7 +273,8 @@ function coerce(f, v) {
     case 'ref': case 'location': {
       if (v === null || v === '') return f.type === 'location' ? null : null;
       const n = parseInt(v, 10);
-      if (!Number.isInteger(n) || n < 0) throw new HttpError(400, `${f.label} is invalid`);
+      // Stock locations below 0 are other offices/warehouses.
+      if (!Number.isInteger(n) || (n < 0 && f.type !== 'location')) throw new HttpError(400, `${f.label} is invalid`);
       return n;
     }
     case 'checkbox': return v === true || v === 1 || v === '1' || v === 'on' || v === 'true' ? 1 : 0;

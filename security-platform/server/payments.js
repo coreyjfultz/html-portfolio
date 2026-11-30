@@ -5,6 +5,7 @@ import { getSettings, tx } from './db.js';
 import { HttpError, create, round2, todayLocal } from './resources.js';
 import { decrypt, audit } from './security.js';
 import { queue, sendEmail, appUrl } from './notify.js';
+import { render as renderMessage } from './templates.js';
 
 export function stripeConfig(db) {
   const s = getSettings(db);
@@ -171,9 +172,8 @@ export function recordOnlinePayment(db, { invoiceId, amount, method, reference }
 async function receiptEmail(db, paymentId) {
   const p = db.prepare('SELECT p.*, i.number, c.email, c.name FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN customers c ON c.id = p.customer_id WHERE p.id = ?').get(paymentId);
   if (!p?.email) return;
-  const s = getSettings(db);
-  await sendEmail(db, { to: p.email, subject: `Payment received — Invoice #${p.number}`, related: { type: 'invoice', id: p.invoice_id },
-    text: `Hi ${p.name},\n\nThank you! We received your payment of $${p.amount.toFixed(2)} for invoice #${p.number}.\n\n${s.company_name}` });
+  const msg = renderMessage(db, 'receipt', { customer: p.name, amount: `$${p.amount.toFixed(2)}`, invoice_number: p.number });
+  await sendEmail(db, { to: p.email, subject: msg.subject, related: { type: 'invoice', id: p.invoice_id }, text: msg.text });
 }
 
 // ------------------------------------------------------------------ webhook

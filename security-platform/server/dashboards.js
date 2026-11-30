@@ -9,6 +9,7 @@ import { getSettings, DEFAULT_SETTINGS } from './db.js';
 import { HttpError, todayLocal } from './resources.js';
 import { audit } from './security.js';
 import { officePoint } from './timeclock.js';
+import { officesWithPoints } from './offices.js';
 
 function roleDefaults(db) {
   try { return JSON.parse(getSettings(db).dashboard_defaults || '{}') || {}; } catch { return {}; }
@@ -91,7 +92,7 @@ export function registerDashboardRoutes(r) {
       WHERE ${where.join(' AND ')} ORDER BY sc.scheduled_start IS NULL, sc.scheduled_start, sc.id LIMIT 1000`).all(...args);
     const calls = rows.map(c => ({ ...c, point: c.lat != null && c.lng != null ? { lat: c.lat, lng: c.lng } : null }));
     const techs = tech ? [] : db.prepare('SELECT id, name, color FROM technicians WHERE active = 1 ORDER BY name').all();
-    return { from, to, calls, technicians: techs, office: officePoint(s), tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles,
+    return { from, to, calls, technicians: techs, office: officePoint(s), offices: officesWithPoints(db).map(o => ({ id: o.id, name: o.name, kind: o.kind, lat: o.lat, lng: o.lng })), tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles,
       missing: calls.filter(c => !c.point).length, can_lookup: G.manage.includes(user.role) };
   });
 }

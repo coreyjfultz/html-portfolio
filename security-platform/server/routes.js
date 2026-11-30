@@ -22,6 +22,9 @@ import { registerPhoneTrackRoutes } from './phonetrack.js';
 import { importExpenses, accountMapping, setAccountCategory } from './qboexpenses.js';
 import { registerBudgetRoutes } from './budget.js';
 import { registerCommsRoutes, smsInboundUrl, smsStatusUrl } from './comms.js';
+import { registerCommissionRoutes } from './commissions.js';
+import { registerReportHubRoutes } from './reporthub.js';
+import { validStockLocation } from './offices.js';
 import { isOnCrew } from './crew.js';
 import { profitability, jobCost, setLabor, refreshGasPrices, vehicleRates, GAS_REGIONS, estimateProposal } from './jobcost.js';
 import { registerInspectionRoutes } from './inspections.js';
@@ -65,6 +68,7 @@ export function baseUrl(db, req) {
 }
 import {
   HttpError, list, get, create, update, adjustStock, techCustomerIds, assertCustomerVisible, grantAccess, recalcInvoice, round2, todayLocal, nowLocal, addMonths, addDays,
+  placeSql,
 } from './resources.js';
 import {
   hashPassword, verifyPassword, validatePassword, createSession, destroySession, audit, encrypt, decrypt,
@@ -72,6 +76,7 @@ import {
 } from './security.js';
 
 import { G, ROLES } from '../public/js/schema.js';
+import { render as renderMessage, registerTemplateRoutes, registerRmrRoutes } from './templates.js';
 const ALL = G.all;
 const MANAGE = G.manage;
 const BILLING = G.billing;
@@ -497,6 +502,10 @@ export function buildRoutes() {
   registerPhoneTrackRoutes(r);
   registerBudgetRoutes(r);
   registerCommsRoutes(r);
+  registerCommissionRoutes(r);
+  registerReportHubRoutes(r);
+  registerTemplateRoutes(r);
+  registerRmrRoutes(r);
 
   // ------------------------------------------------------------ fire inspection reports
   registerInspectionRoutes(r);
@@ -553,17 +562,8 @@ export function buildRoutes() {
     const c = db.prepare('SELECT name, contact_name, email FROM customers WHERE id = ?').get(inv.customer_id);
     if (!c.email) throw new HttpError(400, 'This customer has no email address');
     const url = payLink(db, inv.id);
-    const s = getSettings(db);
-    queue(() => sendEmail(db, { to: c.email, related: { type: 'invoice', id: inv.id }, subject: `Invoice #${inv.number} from ${s.company_name} — $${inv.balance.toFixed(2)} due`,
-      text: `Hi ${c.contact_name || c.name},
-
-Invoice #${inv.number} for $${inv.balance.toFixed(2)} is due ${inv.due_date || 'now'}.
-
-Pay securely online by card or bank transfer:
-${url}
-
-Thank you,
-${s.company_name}` }));
+    const msg = renderMessage(db, 'invoice', { customer: c.contact_name || c.name, invoice_number: inv.number, amount: `$${inv.balance.toFixed(2)}`, due_date: inv.due_date || 'now', link: url });
+    queue(() => sendEmail(db, { to: c.email, related: { type: 'invoice', id: inv.id }, subject: msg.subject, text: msg.text }));
     if (inv.status === 'draft') db.prepare("UPDATE invoices SET status = 'sent' WHERE id = ?").run(inv.id);
     audit(db, user, 'email pay link', 'invoices', inv.id);
     return { ok: true, url };
@@ -579,16 +579,8 @@ ${s.company_name}` }));
     if (body.email) {
       const c = db.prepare('SELECT name, contact_name, email FROM customers WHERE id = ?').get(Number(params.id));
       if (!c.email) throw new HttpError(400, 'This customer has no email address');
-      const s = getSettings(db);
-      queue(() => sendEmail(db, { to: c.email, related: { type: 'customer', id: Number(params.id) }, subject: `${s.company_name}: add or update your payment method`,
-        text: `Hi ${c.contact_name || c.name},
-
-Use this secure link to add or update the card or bank account we use for your account (link works for 24 hours):
-
-${url}
-
-Thank you,
-${s.company_name}` }));
+      const msg = renderMessage(db, 'payment_method', { customer: c.contact_name || c.name, link: url });
+      queue(() => sendEmail(db, { to: c.email, related: { type: 'customer', id: Number(params.id) }, subject: msg.subject, text: msg.text }));
     }
     audit(db, user, 'payment method link', 'customers', Number(params.id));
     return { url };
@@ -1005,8 +997,8 @@ ${s.company_name}` }));
     const where = query.location_id !== undefined && query.location_id !== '' ? 'WHERE s.location_id = ?' : '';
     const params = where ? [Number(query.location_id)] : [];
     return db.prepare(`SELECT s.item_id, s.location_id, s.qty, i.name, i.sku, i.category, i.unit_cost, i.unit_price,
-        CASE WHEN s.location_id = 0 THEN 'Warehouse' ELSE v.unit_name END AS location_name
-      FROM stock s JOIN inventory_items i ON i.id = s.item_id LEFT JOIN vehicles v ON v.id = s.location_id
+        ${placeSql('s.location_id')} AS location_name
+      FROM stock s JOIN inventory_items i ON i.id = s.item_id
       ${where} ORDER BY i.category, i.name`).all(...params);
   });
 
@@ -1018,8 +1010,8 @@ ${s.company_name}` }));
       where.push('(m.from_location = ? OR m.to_location = ?)'); params.push(Number(query.location_id), Number(query.location_id));
     }
     return db.prepare(`SELECT m.*, i.name AS item_name, u.name AS user_name,
-        CASE WHEN m.from_location = 0 THEN 'Warehouse' ELSE fv.unit_name END AS from_name,
-        CASE WHEN m.to_location = 0 THEN 'Warehouse' ELSE tv.unit_name END AS to_name,
+        ${placeSql('m.from_location')} AS from_name,
+        ${placeSql('m.to_location')} AS to_name,
         sc.number AS call_number
       FROM stock_movements m JOIN inventory_items i ON i.id = m.item_id
       LEFT JOIN users u ON u.id = m.user_id
@@ -1030,7 +1022,7 @@ ${s.company_name}` }));
 
   const locId = v => {
     const n = Number(v);
-    if (!Number.isInteger(n) || n < 0) throw new HttpError(400, 'Invalid location');
+    if (!Number.isInteger(n)) throw new HttpError(400, 'Invalid location');
     return n;
   };
   const checkItem = (db, id) => {
@@ -1039,7 +1031,7 @@ ${s.company_name}` }));
     return item;
   };
   const checkLocation = (db, id) => {
-    if (id !== 0 && !db.prepare('SELECT 1 FROM vehicles WHERE id = ?').get(id)) throw new HttpError(400, 'Vehicle not found');
+    if (!validStockLocation(db, id)) throw new HttpError(400, id > 0 ? 'Vehicle not found' : 'That office/warehouse does not keep stock');
   };
 
   r('POST', '/api/stock/receive', BILLING, ({ db, body, user }) => {

@@ -10,6 +10,7 @@ import { getSettings, tx } from './db.js';
 import { HttpError, adjustStock, registerHooks, todayLocal, round2 } from './resources.js';
 import { audit } from './security.js';
 import { raiseAlert } from './alerts.js';
+import { stockHome } from './offices.js';
 import { queue, sendEmail, sendSms } from './notify.js';
 
 const OFFICE = G.billing; // owner, admin, accounting run inventory
@@ -36,10 +37,10 @@ export function truckStock(db, vehicleId) {
     SELECT i.id AS item_id, i.name, i.sku, i.category, i.unit_cost, i.truck_min, i.truck_max,
       p.min_qty AS ov_min, p.max_qty AS ov_max, p.id AS exception_id,
       COALESCE((SELECT qty FROM stock s WHERE s.item_id = i.id AND s.location_id = ?), 0) AS on_hand,
-      COALESCE((SELECT qty FROM stock s WHERE s.item_id = i.id AND s.location_id = 0), 0) AS warehouse_qty
+      COALESCE((SELECT qty FROM stock s WHERE s.item_id = i.id AND s.location_id = ?), 0) AS warehouse_qty
     FROM inventory_items i LEFT JOIN truck_par p ON p.item_id = i.id AND p.vehicle_id = ?
     WHERE i.active = 1 OR EXISTS (SELECT 1 FROM stock s WHERE s.item_id = i.id AND s.location_id = ? AND s.qty <> 0)
-    ORDER BY i.category, i.name`).all(vehicleId, vehicleId, vehicleId);
+    ORDER BY i.category, i.name`).all(vehicleId, stockHome(db, vehicleId), vehicleId, vehicleId);
   const out = [];
   for (const r of rows) {
     const min = r.exception_id ? Number(r.ov_min) || 0 : Number(r.truck_min) || 0;
@@ -159,7 +160,8 @@ function moveBatch(db, v, { direction, lines, note, serviceCallId }, user) {
       ? stock.filter(s => s.need && s.warehouse_qty > 0).map(s => ({ item_id: s.item_id, qty: Math.min(s.need, s.warehouse_qty) }))
       : stock.filter(s => s.extra).map(s => ({ item_id: s.item_id, qty: s.extra }));
   }
-  const from = direction === 'load' ? 0 : v.id, to = direction === 'load' ? v.id : 0;
+  const home = stockHome(db, v.id); // the truck's office stockroom, else the main one
+  const from = direction === 'load' ? home : v.id, to = direction === 'load' ? v.id : home;
   return tx(db, () => {
     let n = 0;
     for (const l of lines) {
@@ -206,10 +208,15 @@ function callOr404(db, id) {
   if (!c) throw new HttpError(404, 'Service call not found');
   return c;
 }
+/** Where a job's materials are picked from: the stockroom of the assigned tech's truck's office. */
+function pickFrom(db, callId) {
+  const c = db.prepare('SELECT technician_id FROM service_calls WHERE id = ?').get(callId);
+  return stockHome(db, vehicleForTech(db, c?.technician_id)?.id);
+}
 function materialsFor(db, callId) {
   return db.prepare(`SELECT m.*, i.name, i.sku,
-      COALESCE((SELECT qty FROM stock s WHERE s.item_id = m.item_id AND s.location_id = 0), 0) AS warehouse_qty
-    FROM job_materials m JOIN inventory_items i ON i.id = m.item_id WHERE m.service_call_id = ? ORDER BY m.id`).all(callId);
+      COALESCE((SELECT qty FROM stock s WHERE s.item_id = m.item_id AND s.location_id = ?), 0) AS warehouse_qty
+    FROM job_materials m JOIN inventory_items i ON i.id = m.item_id WHERE m.service_call_id = ? ORDER BY m.id`).all(pickFrom(db, callId), callId);
 }
 
 /** Pick materials from the warehouse onto the truck of the tech doing the job. */
@@ -224,7 +231,7 @@ export function checkoutMaterials(db, call, body, user) {
       const remaining = m.qty - (m.checked_out_qty || 0);
       const qty = wanted ? Math.min(wanted.get(m.id) || 0, Math.max(remaining, 0)) : remaining;
       if (!(qty > 0)) continue;
-      adjustStock(db, { itemId: m.item_id, locationId: 0, delta: -qty, kind: 'checked out for job', note: `SC-${call.number} → ${v.unit_name}`, serviceCallId: call.id, userId: user.id });
+      adjustStock(db, { itemId: m.item_id, locationId: stockHome(db, v.id), delta: -qty, kind: 'checked out for job', note: `SC-${call.number} → ${v.unit_name}`, serviceCallId: call.id, userId: user.id });
       adjustStock(db, { itemId: m.item_id, locationId: v.id, delta: qty, kind: 'checked out for job', note: `SC-${call.number}`, serviceCallId: call.id, userId: user.id });
       const out = (m.checked_out_qty || 0) + qty;
       db.prepare("UPDATE job_materials SET checked_out_qty = ?, checked_out_to = ?, checked_out_by = ?, status = CASE WHEN ? >= qty THEN 'checked out' ELSE status END WHERE id = ?")
@@ -245,7 +252,7 @@ function returnMaterials(db, call, body, user) {
   if (!(qty > 0)) throw new HttpError(400, 'Enter how many to return');
   return tx(db, () => {
     adjustStock(db, { itemId: m.item_id, locationId: m.checked_out_to, delta: -qty, kind: 'returned to warehouse', note: `Unused from SC-${call.number}`, serviceCallId: call.id, userId: user.id });
-    adjustStock(db, { itemId: m.item_id, locationId: 0, delta: qty, kind: 'returned to warehouse', note: `Unused from SC-${call.number}`, serviceCallId: call.id, userId: user.id });
+    adjustStock(db, { itemId: m.item_id, locationId: m.checked_out_to > 0 ? stockHome(db, m.checked_out_to) : 0, delta: qty, kind: 'returned to warehouse', note: `Unused from SC-${call.number}`, serviceCallId: call.id, userId: user.id });
     db.prepare("UPDATE job_materials SET status = 'returned', checked_out_qty = MAX(0, checked_out_qty - ?) WHERE id = ?").run(qty, m.id);
     return { ok: true };
   });

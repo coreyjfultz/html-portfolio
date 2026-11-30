@@ -100,6 +100,8 @@ Each customer's own preference (email, text, both, neither) is on their record (
 - **Delivery reports:** with the *Public web address* set (https), each text asks Twilio to report back, and the customer's **Communications** tab shows **Delivered** or **Not delivered** with the reason in plain words (unknown number, landline, carrier blocked, replied STOP…).
 - **Replies:** in Twilio, open your number → **Messaging configuration** → *A message comes in* → **Webhook**, and paste the address shown under *Settings → Texts & email → Customer replies*. A customer's text back is matched to them by phone number (their main or other number, or a contact's), shows on their **Communications** tab, and alerts the office. STOP/START/HELP are handled by Twilio and saved without an alert.
 
+**Wording:** change what each text and email says under **Settings → Message templates** ([21](21-settings-reference.md#message-templates)); keep saved replies there too.
+
 **Recent messages** at the bottom shows every email and text sent: to whom, when, and whether it was **sent** or **failed** with the reason. Every message is also logged on its job.
 
 ---

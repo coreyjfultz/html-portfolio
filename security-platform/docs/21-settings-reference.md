@@ -6,6 +6,10 @@ Fields marked 🔒 are secrets: stored encrypted, never shown again (*Saved — 
 
 ---
 
+## Offices & warehouses
+
+Not a Settings tab: **Menu → Operations → Offices & warehouses** ([15](15-inventory-trucks-and-fleet.md#offices-and-warehouses)). The **office address** on the Field rules tab is the main office's.
+
 ## Company & billing
 
 | Setting | Default | What it does |
@@ -43,10 +47,28 @@ Guide: [20 — Stripe](20-integrations.md#stripe-card-and-bank-payments).
 | Confirm with the customer when a job is scheduled or moved | on | Per customer's email/text preference. |
 | Text/email the customer when the technician taps "On my way" | on | |
 | Email technicians a calendar invite | on | When booked, moved or unassigned. |
-| Appointment text / On-my-way text / Appointment email / On-my-way email | built-in wording | Editable; placeholders `{company}` `{company_phone}` `{customer}` `{type}` `{date}` `{time}` `{tech}` `{address}` `{eta}`. |
+| Message wording | built-in wording | **Edit message templates** opens [Message templates](#message-templates). |
 | Recent messages | — | Log of every email/text with status. |
 
 Guides: [20 — Email](20-integrations.md#email-smtp), [18 — Twilio](18-phone-texting-and-twilio.md).
+
+## Message templates
+
+The wording of every email and text customers get, grouped: **Appointments** (confirmed/changed, on the way, survey), **Billing** (invoice with pay link, payment-method link, receipt), **Sales** (proposal ready to sign, signed copy), **Fire & inspections** (inspection report), **Customer portal** (invitation).
+
+- Open one, change the **subject**, **email** and (where there is one) **text**. Click a **{fill-in}** to insert it where your cursor is; the screen refuses unknown fill-ins (a typo like `{custmer}` would otherwise go to the customer as-is).
+- **Preview** shows it with example details and your company name; **Reset to original** puts the built-in wording back.
+- Texts over 160 characters are sent as 2 or more texts. Keep "Reply STOP to opt out" in the first text a customer gets.
+
+**Saved replies** (same tab): ready-made texts/emails the office picks from when writing to a customer on their **Communications** tab ("Running late", "Payment reminder"…). `{customer}` and `{company}` are filled in.
+
+## Raise prices (RMR updating)
+
+Raise recurring charges for many customers at once: **Raise by %** and/or **add $**, or **set the price**, rounded to the cent, to **.99**, or up to the whole dollar. Narrow it by system, billing frequency, residential/commercial, office, "only charges under $…" and description. **Preview** lists every change (untick anyone to leave out); **Apply** saves them, used from the next bill, and records it in the activity log.
+
+## All settings (overview)
+
+The first Settings tab lists every setting in groups (Company, Billing & payments, Sales & deals, Monitoring, Messages, Field work, People, Data) with a search box, each linking to where it's changed. Items marked **coming** aren't built yet.
 
 ## Calendars
 

@@ -9,6 +9,8 @@ import { decodeImage, saveImage } from './media.js';
 import { audit } from './security.js';
 import { queue, sendEmail, sendSms, appUrl } from './notify.js';
 import { buildProposalPdf, saveDocument, readDocument, pdfFileName } from './proposalpdf.js';
+import { recordCommission } from './commissions.js';
+import { render as renderMessage } from './templates.js';
 
 const raw = (db, id) => db.prepare('SELECT * FROM proposals WHERE id = ?').get(Number(id));
 
@@ -133,13 +135,9 @@ export function sendForSignature(db, id, user, { email = true, sms = false, mess
   const c = db.prepare('SELECT name, contact_name, email, phone FROM customers WHERE id = ?').get(p.customer_id);
   const company = getSettings(db).company_name;
   const related = { type: 'proposal', id: p.id };
-  if (email) {
-    queue(() => sendEmail(db, {
-      to: c.email, subject: `${company}: ${p.title} — ready for your signature`, related,
-      text: `Hi ${c.contact_name || c.name},\n\n${message ? message + '\n\n' : ''}Your ${p.kind} "${p.title}" is ready to review and sign online:\n\n${url}\n\nIt only takes a minute and works on your phone.\n\nThank you,\n${p.sales_user || company}\n${company}`,
-    }));
-  }
-  if (sms) queue(() => sendSms(db, { to: c.phone, body: `${company}: your ${p.kind} "${p.title}" is ready to review and sign: ${url}`, related }));
+  const msg = renderMessage(db, 'proposal', { customer: c.contact_name || c.name, kind: p.kind, title: p.title, link: url, message: message ? `${message}\n\n` : '', salesperson: p.sales_user || company });
+  if (email) queue(() => sendEmail(db, { to: c.email, subject: msg.subject, related, text: msg.text }));
+  if (sms) queue(() => sendSms(db, { to: c.phone, body: msg.sms, related }));
   return { url };
 }
 
@@ -213,6 +211,7 @@ function crewNote(db, p) {
 /** Once signed: move the customer to Accepted, start monthly billing, create the install job and deposit invoice. */
 function afterSigned(db, id) {
   const p = raw(db, id);
+  recordCommission(db, id);
   const sys = { id: null, name: 'e-signature', role: 'owner' };
   const out = {};
   setStage(db, p.customer_id, 'accepted', { forwardOnly: true, user: sys, reason: `P-${p.number} signed by ${p.signed_by}` });
@@ -268,11 +267,9 @@ async function signedEmails(db, id) {
     const pdf = await signedPdf(db, id);
     attachments = [{ filename: pdf.name, content: pdf.buf, contentType: 'application/pdf' }];
   } catch (e) { console.error('signed PDF', e); }
-  await sendEmail(db, {
-    to: p.signed_email || c.email, related, attachments,
-    subject: `Signed copy: ${p.title}`,
-    text: `Hi ${p.signed_by},\n\nThank you! Your signed ${p.kind} "${p.title}" (P-${p.number}) is attached as a PDF. You can also view or print it any time here:\n\n${url}\n\n${p.deposit_percent > 0 ? `A deposit invoice has been created; you can pay it from your customer portal.\n\n` : ''}We'll be in touch to schedule.\n\n${s.company_name}\n${s.company_phone || ''}`,
-  });
+  const msg = renderMessage(db, 'signed_copy', { signer: p.signed_by, kind: p.kind, title: p.title, proposal_number: `P-${p.number}`, link: url,
+    deposit_note: p.deposit_percent > 0 ? 'A deposit invoice has been created; you can pay it from your customer portal.\n\n' : '' });
+  await sendEmail(db, { to: p.signed_email || c.email, related, attachments, subject: msg.subject, text: msg.text });
   if (s.company_email) {
     await sendEmail(db, { to: s.company_email, related, attachments, subject: `✅ Signed: P-${p.number} ${p.title} (${c.name})`, text: `${p.signed_by} signed${p.signed_method === 'in person' ? ` in person with ${p.signed_in_person_with}` : ''} P-${p.number} "${p.title}" for ${c.name} at ${p.signed_at}.\n\nOne-time total: $${(p.total || 0).toFixed(2)}${p.monthly_amount ? `\nMonthly: $${p.monthly_amount.toFixed(2)}` : ''}\n\n${appUrl(db)}/#/proposals/${p.id}` });
   }

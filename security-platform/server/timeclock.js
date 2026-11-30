@@ -8,6 +8,7 @@ import { HttpError, nowLocal, todayLocal, addDays, round2 } from './resources.js
 import { audit } from './security.js';
 import { raiseAlert } from './alerts.js';
 import { requireTrackingAck, revokePhoneTracking } from './phonetrack.js';
+import { officeAt } from './offices.js';
 
 const MANAGE = G.manage;
 const OFFICE = G.timesheets; // owners, admins, accounting, HR
@@ -29,6 +30,9 @@ export function classify(db, user, pos) {
   const radius = Math.max(50, Number(s.office_radius_m) || 300);
   const slack = Math.min(pos.accuracy || 0, 150); // don't punish a fuzzy phone fix too hard
   const office = officePoint(s);
+  // Any office or warehouse counts as "at the office".
+  const at = officeAt(db, pos, slack);
+  if (at) return { flag: 'office', dist: at.d, where: at.office.name };
   const dist = office ? Math.round(distanceM(office, pos)) : null;
   if (office && dist - slack <= radius) return { flag: 'office', dist, where: 'Office' };
   // A job the tech is scheduled at today counts as a fine place to clock in.

@@ -221,6 +221,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   // Weekly published gas prices (job truck costs), checked daily when turned on.
   import('./jobcost.js').then(m => { const tick = () => m.refreshGasPrices(db).catch(e => { if (!/not using/.test(e.message)) console.error('gas prices', e.message); }); setTimeout(tick, 90e3).unref(); setInterval(tick, 24 * 3600e3).unref(); });
+  // Commissions that became due; early each month, alerts for sales bases that were missed.
+  import('./commissions.js').then(m => m.scheduleGoalAlerts(db));
   // Expenses from QuickBooks (purchases and bills), hourly while connected.
   import('./qboexpenses.js').then(m => m.scheduleExpenseImport(db));
   // Phone location while on the clock: tell the office when a phone stops reporting; delete old history.

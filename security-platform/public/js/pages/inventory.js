@@ -7,11 +7,13 @@ const CATS = RESOURCES.inventory_items.fields.find(f => f.name === 'category').o
 
 export async function list(view, _, query) {
   const office = can.billing();
-  const [items, stock, vehicles] = await Promise.all([R.list('inventory_items', { active: 1 }), GET('/api/stock'), R.list('vehicles', { status__not: 'sold' })]);
+  const [items, stock, vehicles, offices] = await Promise.all([R.list('inventory_items', { active: 1 }), GET('/api/stock'), R.list('vehicles', { status__not: 'sold' }), R.list('offices', { active: 1 }).catch(() => [])]);
+  // Stock rooms: the main one (location 0) first, then other offices/warehouses that keep stock.
+  const rooms = [{ id: 0, name: offices.find(o => o.main_stock)?.name || 'Warehouse' }, ...offices.filter(o => o.keeps_stock && !o.main_stock).map(o => ({ id: -o.id, name: o.name }))];
   const f = { cat: query.cat || '', q: '', low: false };
   const qty = new Map(stock.map(s => [`${s.item_id}|${s.location_id}`, s.qty]));
   mount(view, html`
-    <div class="page-head"><div><h1>Inventory</h1><div class="sub">Warehouse stock plus what's on each truck</div></div>
+    <div class="page-head"><div><h1>Inventory</h1><div class="sub">Stock at each office and warehouse, plus what's on each truck</div></div>
       <div class="actions">
         ${office ? html`<a class="btn" href="/api/export/inventory_items">Export CSV</a>` : ''}
         <button class="btn" data-transfer>Transfer / load truck</button>
@@ -19,7 +21,7 @@ export async function list(view, _, query) {
     <div class="kpis">
       <div class="kpi"><div class="label">Items tracked</div><div class="value">${items.length}</div></div>
       ${office ? html`<div class="kpi"><div class="label">Stock value (at cost)</div><div class="value">${money(stock.reduce((s, x) => s + x.qty * (x.unit_cost || 0), 0))}</div></div>` : ''}
-      <div class="kpi"><div class="label">On trucks</div><div class="value">${num(stock.filter(s => s.location_id).reduce((s, x) => s + x.qty, 0))}</div><div class="hint">units across ${vehicles.length} vehicles</div></div>
+      <div class="kpi"><div class="label">On trucks</div><div class="value">${num(stock.filter(s => s.location_id > 0).reduce((s, x) => s + x.qty, 0))}</div><div class="hint">units across ${vehicles.length} vehicles</div></div>
       <div class="kpi ${items.some(i => i.total_qty < i.reorder_level) ? 'alert' : ''}"><div class="label">Below reorder level</div><div class="value">${items.filter(i => i.total_qty < i.reorder_level).length}</div></div>
     </div>
     <div class="filters">
@@ -37,7 +39,7 @@ export async function list(view, _, query) {
       rows, href: i => `#/inventory/${i.id}`, empty: 'No items match.',
       columns: [
         { label: 'Item', render: i => html`<div class="row" style="gap:10px;flex-wrap:nowrap">${i.photo_key ? html`<img class="thumb" src="/api/inventory/${i.id}/photo?v=${i.photo_key}" alt="" loading="lazy">` : html`<span class="thumb empty"></span>`}<div><b>${i.name}</b><div class="small muted">${[i.sku, i.category].filter(Boolean).join(' · ')}</div></div></div>` },
-        { label: 'Warehouse', render: i => fmtQty(qty.get(`${i.id}|0`) || 0), cls: 'num' },
+        ...rooms.map(r => ({ label: html`🏭 ${r.name}`, render: i => fmtQty(qty.get(`${i.id}|${r.id}`) || 0, r.id !== 0), cls: 'num' })),
         ...vehicles.map(v => ({ label: v.unit_name, render: i => fmtQty(qty.get(`${i.id}|${v.id}`) || 0, true), cls: 'num' })),
         { label: 'Total', render: i => html`<b style="${i.total_qty < i.reorder_level ? 'color:var(--bad)' : ''}">${num(i.total_qty)}</b>${i.total_qty < i.reorder_level ? html`<div class="small" style="color:var(--bad)">reorder (${i.reorder_level})</div>` : ''}`, cls: 'num' },
         ...(office ? [{ label: 'Cost', render: i => money(i.unit_cost), cls: 'num' }, { label: 'Price', render: i => money(i.unit_price), cls: 'num' }] : []),
@@ -126,7 +128,7 @@ export async function detail(view, [id]) {
         <div class="card-body">${item.photo_key ? html`<img class="item-photo" src="/api/inventory/${item.id}/photo?v=${item.photo_key}" alt="${item.name}">` : html`<div class="muted small">No photo yet.${office ? ' Add one: it shows in inventory lists and, if wanted, on proposals.' : ''}</div>`}</div></div>
       <div class="card"><div class="card-head"><h2>Where it is</h2></div><div class="card-body flush">${dataTable({
         rows: here.filter(s => s.qty !== 0), empty: 'None in stock.',
-        columns: [{ label: 'Location', render: s => s.location_id ? html`<a href="#/vehicles/${s.location_id}">${s.location_name}</a>` : 'Warehouse' }, { label: 'Qty', render: s => fmtQty(s.qty), cls: 'num' }],
+        columns: [{ label: 'Location', render: s => s.location_id > 0 ? html`<a href="#/vehicles/${s.location_id}">${s.location_name}</a>` : html`🏭 ${s.location_name || 'Warehouse'}` }, { label: 'Qty', render: s => fmtQty(s.qty), cls: 'num' }],
         foot: html`<tr><td>Total</td><td class="num">${num(item.total_qty)}</td></tr>`,
       })}</div></div>
       <div class="card span2"><div class="card-head"><h2>Details</h2></div><div class="card-body"><dl class="dl">

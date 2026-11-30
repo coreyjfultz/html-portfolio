@@ -5,6 +5,7 @@ import { getSettings, DEFAULT_TEMPLATES } from './db.js';
 import { customerForMessage, smsStatusUrl } from './comms.js';
 import { decrypt } from './security.js';
 import { callToEvent, buildCalendar } from './calendar.js';
+import { render } from './templates.js';
 
 // Remember the address people use to reach the app, for links in messages.
 let rememberedBase = '';
@@ -160,10 +161,9 @@ export async function notifyScheduled(db, call, { reason = 'scheduled' } = {}) {
   const vars = callVars(db, { ...call, customer_contact: cust.contact_name || cust.name });
   const related = { type: 'service_call', id: call.id };
   const site = call.site_id ? db.prepare('SELECT phone FROM locations WHERE id = ?').get(call.site_id) : null;
-  if (cust.notify_email) {
-    await sendEmail(db, { to: cust.email, subject: `${reason === 'rescheduled' ? 'Updated' : 'Confirmed'}: ${vars.type} on ${vars.date}`, text: fill(s.tpl_scheduled_email || DEFAULT_TEMPLATES.tpl_scheduled_email, vars), related });
-  }
-  if (cust.notify_sms) await sendSms(db, { to: site?.phone || cust.phone, body: fill(s.tpl_scheduled_sms || DEFAULT_TEMPLATES.tpl_scheduled_sms, vars), related });
+  const msg = render(db, 'appointment', { ...vars, heading: reason === 'rescheduled' ? 'Updated' : 'Confirmed' });
+  if (cust.notify_email) await sendEmail(db, { to: cust.email, subject: msg.subject, text: msg.text, related });
+  if (cust.notify_sms) await sendSms(db, { to: site?.phone || cust.phone, body: msg.sms, related });
 }
 
 export async function notifyOnMyWay(db, call, { etaMinutes } = {}) {
@@ -174,8 +174,9 @@ export async function notifyOnMyWay(db, call, { etaMinutes } = {}) {
   const vars = callVars(db, { ...call, customer_contact: cust.contact_name || cust.name }, { eta });
   const related = { type: 'service_call', id: call.id };
   const site = call.site_id ? db.prepare('SELECT phone FROM locations WHERE id = ?').get(call.site_id) : null;
-  if (cust.notify_sms) await sendSms(db, { to: site?.phone || cust.phone, body: fill(s.tpl_onway_sms || DEFAULT_TEMPLATES.tpl_onway_sms, vars), related });
-  if (cust.notify_email) await sendEmail(db, { to: cust.email, subject: `${vars.tech} is on the way`, text: fill(s.tpl_onway_email || DEFAULT_TEMPLATES.tpl_onway_email, vars), related });
+  const msg = render(db, 'on_my_way', vars);
+  if (cust.notify_sms) await sendSms(db, { to: site?.phone || cust.phone, body: msg.sms, related });
+  if (cust.notify_email) await sendEmail(db, { to: cust.email, subject: msg.subject, text: msg.text, related });
 }
 
 /** Calendar invite (or cancellation) emailed to the technician so it lands in Outlook/Gmail. */

@@ -29,12 +29,15 @@ The menu only shows what your **role** allows ([11](11-roles-and-permissions.md)
 
 | Section | Items |
 |---|---|
-| *(top)* | Dashboard, **My Day** (technicians), Time clock, **Tasks**, Team chat, Time off, **Our team**, My pay & benefits (if turned on), Training library, Support contacts |
-| **Customers** | Customers, Pipeline, Proposals, Monitoring, Maintenance Due, Fire inspections |
-| **Field work** | Service Calls, Calendar, Dispatch board, Live map, Technicians, Customer ratings, On-call & phone |
-| **Billing** | Invoices, Payments, Expenses |
-| **Operations** | Inventory, Receiving, Truck stock, Tools, Vehicles |
-| **Insights** | Reports, Accounting, Settings |
+| *(top)* | Dashboard, **My Day** (technicians), Time clock, **Tasks**, Team chat |
+| **Team** | Time off, **Our team**, My pay & benefits (if turned on), Training library, Support contacts |
+| **Customers** | Customers, Pipeline, Proposals, **Commissions & goals**, Monitoring, Maintenance Due, Fire inspections |
+| **Field work** | Service Calls, Jobs map, Calendar, Dispatch board, Live map, Technicians, Customer ratings, On-call & phone |
+| **Billing** | Invoices, Payments, Expenses, Money in & out |
+| **Operations** | Inventory, Receiving, Truck stock, Tools, Vehicles, **Offices & warehouses** |
+| **Insights** | Reports, Budget, Profit by category, Accounting, Settings |
+
+**Fold a section away:** click a section name (e.g. **TEAM**) to hide what's under it; click again to open it. The app remembers your choice on that device, and if you go to a page inside a folded section it opens by itself.
 
 ---
 

@@ -2,6 +2,7 @@
 // whether each one got through; text or email them from here.
 import { html, mount, $, $$, fmtDateTime, badge, openModal, toast } from '../ui.js';
 import { GET, POST } from '../api.js';
+import { state } from '../app.js';
 
 const KINDS = [['all', 'All'], ['email', 'Emails'], ['sms', 'Texts'], ['call', 'Calls']];
 const ICON = { email: '✉️', sms: '💬', call: '📞' };
@@ -38,16 +39,28 @@ export async function communicationsTab(pane, c) {
     $$('.comm-body.clamp', pane).forEach(b => b.addEventListener('click', () => b.classList.toggle('clamp')));
     $$('[data-send]', pane).forEach(b => b.addEventListener('click', () => compose(b.dataset.send)));
   };
-  const compose = channel => {
+  const compose = async channel => {
+    // Saved replies for this kind of message (Settings → Message templates).
+    const snippets = (await GET('/api/message-snippets').catch(() => [])).filter(s => s.channel === 'both' || s.channel === channel);
+    const company = state.settings?.company_name || state.company || '';
+    const fillIn = t => String(t || '').replace(/\{customer\}/g, c.contact_name || c.name).replace(/\{company\}/g, company);
     const { el, close } = openModal({
       title: channel === 'sms' ? `Text ${c.name}` : `Email ${c.name}`, size: 'sm',
       body: html`<form class="stack" data-f style="gap:10px"><div class="small muted">To ${channel === 'sms' ? c.phone : c.email}</div>
+        ${snippets.length ? html`<div class="field"><label for="cm_t">Saved reply</label><select id="cm_t" data-snip><option value="">— write my own —</option>${snippets.map(s => html`<option value="${s.id}">${s.name}</option>`)}</select></div>` : ''}
         ${channel === 'email' ? html`<div class="field"><label for="cm_s">Subject</label><input id="cm_s" name="subject" type="text"></div>` : ''}
         <div class="field"><label for="cm_b">Message</label><textarea id="cm_b" name="body" rows="${channel === 'sms' ? 4 : 8}" required></textarea>
           ${channel === 'sms' ? html`<span class="help" data-count></span>` : ''}</div></form>`,
       foot: html`<button class="btn" data-close>Cancel</button><button class="btn primary" data-go>Send</button>`,
     });
     const f = $('[data-f]', el);
+    $('[data-snip]', el)?.addEventListener('change', e => {
+      const s = snippets.find(x => x.id === Number(e.target.value));
+      if (!s) return;
+      f.body.value = fillIn(s.body);
+      if (f.subject && s.subject) f.subject.value = fillIn(s.subject);
+      f.body.dispatchEvent(new Event('input'));
+    });
     f.body.addEventListener('input', () => { const n = $('[data-count]', el); if (n) n.textContent = `${f.body.value.length} characters${f.body.value.length > 160 ? ` · ${Math.ceil(f.body.value.length / 153)} texts` : ''}`; });
     $('[data-go]', el).addEventListener('click', async e => {
       e.target.disabled = true;

@@ -100,7 +100,9 @@ export async function render(view, _, query = {}) {
   const map = touchFriendly(L.map(el, { scrollWheelZoom: true }), el);
   L.tileLayer(d.tiles, { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
   const pts = [];
-  if (d.office) { L.marker([d.office.lat, d.office.lng], { icon: pin(L, '#0f172a', '🏢', 'office'), title: 'Office' }).addTo(map).bindPopup('Office'); pts.push([d.office.lat, d.office.lng]); }
+  for (const o of d.offices?.length ? d.offices : d.office ? [{ ...d.office, name: 'Office', kind: 'office' }] : []) {
+    L.marker([o.lat, o.lng], { icon: pin(L, '#0f172a', o.kind === 'warehouse' ? '🏭' : '🏢', 'office'), title: o.name }).addTo(map).bindPopup(o.name); pts.push([o.lat, o.lng]);
+  }
   for (const j of d.jobs.filter(j => j.point)) {
     L.marker([j.point.lat, j.point.lng], { icon: pin(L, j.color || '#64748b', '●', `job ${j.status.replace(' ', '-')}`), title: j.customer }).addTo(map)
       .bindPopup(`<b>${esc(j.customer)}</b><br>${esc(fmtTime(j.scheduled_start))} · SC-${j.number} · ${esc(j.status)}<br>${esc(j.tech_name || 'Unassigned')}<br><a href="#/calls/${j.id}">Open job</a>`);

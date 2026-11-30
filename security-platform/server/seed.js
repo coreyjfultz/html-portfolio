@@ -16,6 +16,7 @@ import { allItems } from '../public/js/inspections.js';
 import { runRecurring } from './tasks.js';
 import { VEHICLE_ITEMS } from '../public/js/vehicle-checks.js';
 import { logEvent, putOnTest } from './monitoring.js';
+import { recordCommission } from './commissions.js';
 
 const db = openDb();
 if (db.prepare('SELECT COUNT(*) AS n FROM customers').get().n > 0) {
@@ -695,6 +696,69 @@ await processInvoice(db, r2);
     const tight = ['Fuel', 'Parts & equipment'].includes(r.category) ? 0.8 : 1.05; // a couple of lines run over, for the demo
     for (let m = 1; m <= 12; m++) ins.run(year, m, `expense:${r.category}`, Math.max(50, Math.round(r.v * tight / 25) * 25));
   }
+}
+
+// Offices & warehouses: the Springfield office, a separate warehouse (the main stockroom), and a
+// Dayton office with its own small stockroom, technician, truck and customers.
+{
+  const main = db.prepare('SELECT id FROM offices WHERE is_main = 1').get();
+  db.prepare(`UPDATE offices SET name = 'Springfield office', kind = 'office', address = '123 Main St', city = 'Springfield', state = 'OH', zip = '45501', lat = 39.9242, lng = -83.8088,
+    phone = '(937) 555-0100', manager = 'Office Admin', keeps_stock = 0, main_stock = 0 WHERE id = ?`).run(main.id);
+  // Everything in stock so far was at location 0, which is now the warehouse.
+  db.prepare(`INSERT INTO offices (name, kind, address, city, state, zip, lat, lng, phone, manager, is_main, keeps_stock, main_stock, clock_radius_m, active, notes)
+    VALUES ('Warehouse — Industrial Pkwy', 'warehouse', '450 Industrial Pkwy', 'Springfield', 'OH', '45502', 39.9040, -83.7750, '(937) 555-0140', 'Mike Alvarez', 0, 1, 1, 250, 1,
+    'Extinguisher stock, recharge cylinders, spare panels and cable. Gate code 4410.')`).run();
+  const dayton = C('offices', { name: 'Dayton office', kind: 'office + warehouse', address: '2200 Wayne Ave', city: 'Dayton', state: 'OH', zip: '45410', lat: 39.7465, lng: -84.166,
+    phone: '(937) 555-0180', manager: 'Sam Turner', keeps_stock: 1, clock_radius_m: 300, notes: 'Small stock room in back for Dayton jobs.' });
+  db.prepare('UPDATE technicians SET office_id = ?').run(main.id);
+  db.prepare('UPDATE vehicles SET office_id = ?').run(main.id);
+  db.prepare('UPDATE customers SET office_id = ?').run(main.id);
+  db.prepare("UPDATE technicians SET office_id = ? WHERE name = 'Sam Turner'").run(dayton.id);
+  db.prepare("UPDATE vehicles SET office_id = ? WHERE unit_name = 'Truck 3'").run(dayton.id);
+  const daytonCust = db.prepare("SELECT id FROM customers ORDER BY id DESC LIMIT 4").all().map(r => r.id);
+  for (const id of daytonCust) db.prepare('UPDATE customers SET office_id = ? WHERE id = ?').run(dayton.id, id);
+  db.prepare('UPDATE service_calls SET office_id = (SELECT office_id FROM customers c WHERE c.id = service_calls.customer_id)').run();
+  // Stock the Dayton stockroom from the warehouse.
+  for (const r of db.prepare('SELECT item_id, qty FROM stock WHERE location_id = 0 AND qty >= 4 ORDER BY item_id LIMIT 6').all()) {
+    const q = Math.floor(r.qty / 4);
+    adjustStock(db, { itemId: r.item_id, locationId: 0, delta: -q, kind: 'transfer out', note: 'Stock for the Dayton office' });
+    adjustStock(db, { itemId: r.item_id, locationId: -dayton.id, delta: q, kind: 'transfer in', note: 'Stock for the Dayton office' });
+  }
+}
+
+// Commissions and sales goals: plans for the salespeople, deals over the last few months.
+{
+  const sales = db.prepare("SELECT id FROM users WHERE email = 'sales@demo.local'").get();
+  const admin = db.prepare("SELECT id FROM users WHERE email = 'admin@demo.local'").get();
+  const plan = db.prepare(`INSERT OR REPLACE INTO commission_plans (user_id, active, pct_sale, rmr_multiple, flat, earn_on, goal_sales, goal_rmr, goal_deals, notes) VALUES (?,?,?,?,?,?,?,?,?,?)`);
+  plan.run(sales.id, 1, 5, 2, 0, 'installed', 15000, 300, 6, '5% of the sale + 2 months of monitoring, paid once installed.');
+  plan.run(admin.id, 1, 3, 1, 0, 'paid', 8000, 150, 3, 'Commercial accounts she closes; paid when the customer has paid.');
+  db.prepare('UPDATE proposals SET salesperson_id = ? WHERE salesperson_id IS NULL').run(sales.id);
+  const custs = db.prepare("SELECT id FROM customers WHERE status = 'active' ORDER BY id").all().map(r => r.id);
+  const deals = [
+    [sales.id, -2, 4, 'Camera system — 8 cameras', 6400, 39.99], [sales.id, -2, 18, 'Alarm upgrade + monitoring', 2100, 34.99], [sales.id, -2, 25, 'Access control — 2 doors', 5200, 25],
+    [sales.id, -1, 3, 'Fire alarm panel replacement', 9800, 45], [sales.id, -1, 12, 'Video doorbell + 3 cameras', 1850, 19.99], [sales.id, -1, 20, 'Monitoring takeover', 0, 32.99],
+    [sales.id, -1, 27, '16-camera warehouse system', 11200, 60],
+    [sales.id, 0, 2, 'Alarm system — new home', 1450, 34.99], [sales.id, 0, 9, 'Camera add-on — parking lot', 2600, 10],
+    [admin.id, -1, 8, 'Sprinkler monitoring — plant', 3900, 55], [admin.id, -1, 22, 'Extinguisher service agreement', 1200, 40], [admin.id, 0, 5, 'Fire alarm inspection agreement', 0, 85],
+  ];
+  const ym = n => addMonths(`${today.slice(0, 7)}-01`, n).slice(0, 7);
+  deals.forEach(([uid, m, d, title, sale, rmr], i) => {
+    const when = `${ym(m)}-${String(d).padStart(2, '0')}`;
+    if (when > today) return;
+    const p = C('proposals', { customer_id: custs[i % custs.length], kind: 'installation agreement', title, monthly_amount: rmr, term_months: 36 });
+    db.prepare("UPDATE proposals SET status = 'signed', salesperson_id = ?, subtotal = ?, total = ?, signed_at = ?, signed_by = 'Customer', sent_at = ? WHERE id = ?")
+      .run(uid, sale, sale, `${when}T14:30`, `${when}T09:00`, p.id);
+    recordCommission(db, p.id);
+    // Older deals are installed and paid; this month's are still waiting.
+    if (m < 0) db.prepare("UPDATE commissions SET status = CASE WHEN ? = -2 THEN 'paid' ELSE 'earned' END, earned_at = ?, paid_at = CASE WHEN ? = -2 THEN ? END, paid_by = CASE WHEN ? = -2 THEN 'Ann Accounting' END WHERE proposal_id = ?")
+      .run(m, `${when}T16:00`, m, `${ym(m + 1)}-05T10:00`, m, p.id);
+  });
+  // A couple of saved replies.
+  const snip = db.prepare('INSERT INTO message_snippets (name, channel, subject, body, updated_by) VALUES (?,?,?,?,?)');
+  snip.run('Running a little late', 'sms', null, 'Hi {customer}, this is {company}. Our technician is running about 20 minutes behind. Sorry for the wait!', 'Office Admin');
+  snip.run('Payment reminder', 'email', 'A friendly reminder from {company}', 'Hi {customer},\n\nJust a friendly reminder that your invoice is past due. You can pay online from your customer portal, or call us and we can take care of it over the phone.\n\nThank you,\n{company}', 'Office Admin');
+  snip.run('Need panel access', 'both', 'Access needed for your system', 'Hi {customer}, {company} here. To finish the work we need access to your alarm panel / equipment room. What time works for you this week?', 'Office Admin');
 }
 
 console.log(`Demo data loaded into ${DB_PATH}`);

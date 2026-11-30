@@ -8,8 +8,9 @@ import { can, refresh, state } from '../app.js';
 const OPEN = 'new,scheduled,in progress,on hold';
 
 export async function list(view, _, query) {
-  const techs = await R.list('technicians', { active: 1 });
+  const [techs, offices] = await Promise.all([R.list('technicians', { active: 1 }), R.list('offices', { active: 1 }).catch(() => [])]);
   const f = {
+    office_id: query.office_id || '',
     group: query.status === 'completed' ? 'completed' : query.group || (can.tech() ? 'mine' : 'open'),
     priority: query.priority || '', technician_id: query.technician_id || '', q: '', uninvoiced: query.uninvoiced === '1',
   };
@@ -22,16 +23,18 @@ export async function list(view, _, query) {
         <button data-v="open">Open</button><button data-v="unassigned">Unassigned</button><button data-v="completed">Completed</button><button data-v="all">All</button></div>
       <select data-priority aria-label="Priority"><option value="">Any priority</option>${['emergency', 'high', 'normal', 'low'].map(p => html`<option value="${p}">${p}</option>`)}</select>
       <select data-tech aria-label="Technician"><option value="">All technicians</option>${techs.map(t => html`<option value="${t.id}">${t.name}</option>`)}</select>
+      ${offices.filter(o => o.kind !== 'warehouse').length > 1 ? html`<select data-office aria-label="Office"><option value="">All offices</option>${offices.filter(o => o.kind !== 'warehouse').map(o => html`<option value="${o.id}">${o.name}</option>`)}</select>` : ''}
       <input type="search" placeholder="Call #, summary…" data-q aria-label="Search calls">
       <label class="row small ${can.billing() ? '' : 'hidden'}"><input type="checkbox" data-uninv> Not invoiced</label>
     </div>
     <div class="card"><div class="card-body flush" data-table></div></div>`);
   $('[data-priority]', view).value = f.priority;
   $('[data-tech]', view).value = f.technician_id;
+  if ($('[data-office]', view)) { $('[data-office]', view).value = f.office_id; $('[data-office]', view).addEventListener('change', e => { f.office_id = e.target.value; load(); }); }
   $('[data-uninv]', view).checked = f.uninvoiced;
   const load = async () => {
     $$('[data-group] button', view).forEach(b => b.classList.toggle('on', b.dataset.v === f.group));
-    const q = { q: f.q, priority: f.priority, technician_id: f.technician_id };
+    const q = { q: f.q, priority: f.priority, technician_id: f.technician_id, office_id: f.office_id };
     if (f.group === 'open') q.status__in = OPEN;
     if (f.group === 'completed') q.status = 'completed';
     if (f.group === 'unassigned') { q.status__in = OPEN; q.technician_id__null = '1'; }

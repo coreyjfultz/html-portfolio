@@ -17,6 +17,7 @@ export const DASHBOARD_CARDS = [
   { id: 'ontest', label: 'Accounts on test', desc: 'Monitoring accounts on test and when each comes off.', who: 'cust' },
   { id: 'maintenance', label: 'Maintenance & inspections due', desc: 'Inspections, services, extinguishers and vehicles due in 30 days.', who: 'cust' },
   { id: 'budget', label: 'Budget this month', desc: 'Income, spending and profit against the budget; categories over budget.', who: 'billing' },
+  { id: 'goals', label: 'Sales goals', desc: 'This month’s sales against each salesperson’s base (salespeople see their own).', who: 'salesOrBilling' },
   { id: 'overdue', label: 'Overdue invoices', desc: 'Invoices past their due date.', who: 'billing' },
   { id: 'lowstock', label: 'Low stock', desc: 'Items below their reorder level.', who: 'cust' },
   { id: 'out', label: "Who's out today", desc: 'Approved time off today.', who: 'staff' },
@@ -24,10 +25,10 @@ export const DASHBOARD_CARDS = [
 export const CARD = Object.fromEntries(DASHBOARD_CARDS.map(c => [c.id, c]));
 
 export const DASHBOARD_TEMPLATES = {
-  owner: { label: 'Owner overview', cards: ['attention', 'clock', 'alerts', 'numbers', 'schedule', 'map', 'ontest', 'maintenance', 'overdue', 'budget', 'lowstock', 'tasks', 'out', 'billing'] },
+  owner: { label: 'Owner overview', cards: ['attention', 'clock', 'alerts', 'numbers', 'schedule', 'map', 'ontest', 'maintenance', 'overdue', 'budget', 'goals', 'lowstock', 'tasks', 'out', 'billing'] },
   dispatch: { label: 'Office & dispatch', cards: ['attention', 'clock', 'tasks', 'schedule', 'map', 'ontest', 'alerts', 'maintenance', 'out', 'lowstock'] },
   accounting: { label: 'Accounting', cards: ['attention', 'clock', 'tasks', 'numbers', 'billing', 'budget', 'overdue', 'out'] },
-  sales: { label: 'Sales', cards: ['attention', 'clock', 'tasks', 'schedule', 'map', 'numbers'] },
+  sales: { label: 'Sales', cards: ['attention', 'clock', 'goals', 'tasks', 'schedule', 'map', 'numbers'] },
   technician: { label: 'Technician', cards: ['attention', 'clock', 'tasks', 'schedule', 'map', 'ontest', 'maintenance'] },
   simple: { label: 'Simple', cards: ['attention', 'clock', 'tasks'] },
 };

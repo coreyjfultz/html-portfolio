@@ -267,6 +267,19 @@ function migrate(db) {
     -- Job costing: hours adjusted by the office per person, weekly gas prices.
     CREATE TABLE IF NOT EXISTS job_labor (service_call_id INTEGER NOT NULL REFERENCES service_calls(id) ON DELETE CASCADE, technician_id INTEGER NOT NULL, onsite_hours REAL, drive_hours REAL, edited_by TEXT, PRIMARY KEY (service_call_id, technician_id));
     CREATE TABLE IF NOT EXISTS gas_prices (week TEXT PRIMARY KEY, price REAL NOT NULL, source TEXT);
+    -- Edited wording of customer emails/texts (blank = the original), and saved replies.
+    CREATE TABLE IF NOT EXISTS message_templates (key TEXT PRIMARY KEY, subject TEXT, email TEXT, sms TEXT, updated_at TEXT, updated_by TEXT);
+    CREATE TABLE IF NOT EXISTS message_snippets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, channel TEXT NOT NULL DEFAULT 'both', subject TEXT, body TEXT NOT NULL,
+      updated_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+    -- Sales commissions and goals.
+    CREATE TABLE IF NOT EXISTS commission_plans (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, active INTEGER NOT NULL DEFAULT 1,
+      pct_sale REAL NOT NULL DEFAULT 0, rmr_multiple REAL NOT NULL DEFAULT 0, flat REAL NOT NULL DEFAULT 0, earn_on TEXT NOT NULL DEFAULT 'signed',
+      goal_sales REAL NOT NULL DEFAULT 0, goal_rmr REAL NOT NULL DEFAULT 0, goal_deals INTEGER NOT NULL DEFAULT 0, notes TEXT);
+    CREATE TABLE IF NOT EXISTS commissions (id INTEGER PRIMARY KEY AUTOINCREMENT, proposal_id INTEGER NOT NULL UNIQUE REFERENCES proposals(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id), sale_amount REAL, monthly_amount REAL, pct_sale REAL, rmr_multiple REAL, flat REAL, amount REAL NOT NULL,
+      adjusted_amount REAL, adjust_note TEXT, earn_on TEXT, status TEXT NOT NULL DEFAULT 'pending', earned_at TEXT, paid_at TEXT, paid_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+    CREATE INDEX IF NOT EXISTS idx_commissions_user ON commissions(user_id, status);
     -- Helpers on a job (the job's technician_id is the lead).
     CREATE TABLE IF NOT EXISTS service_call_crew (id INTEGER PRIMARY KEY AUTOINCREMENT, service_call_id INTEGER NOT NULL REFERENCES service_calls(id) ON DELETE CASCADE, technician_id INTEGER NOT NULL REFERENCES technicians(id) ON DELETE CASCADE, UNIQUE (service_call_id, technician_id));
     CREATE INDEX IF NOT EXISTS idx_crew_tech ON service_call_crew(technician_id);
@@ -634,9 +647,20 @@ function migrate(db) {
   db.prepare("UPDATE settings SET value = ? WHERE key = 'voice_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
   db.prepare("UPDATE settings SET value = ? WHERE key = 'tracking_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
   db.prepare("UPDATE settings SET value = ? WHERE key = 'sms_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
+  // One office address in Settings becomes the main office (with the stockroom) the first time.
+  if (!db.prepare('SELECT 1 FROM offices LIMIT 1').get()) {
+    const s = getSettings(db);
+    const n = v => (v === '' || v == null ? null : Number(v));
+    db.prepare("INSERT INTO offices (name, kind, address, lat, lng, is_main, keeps_stock, main_stock, clock_radius_m, active) VALUES ('Main office', 'office + warehouse', ?, ?, ?, 1, 1, 1, ?, 1)")
+      .run(s.office_address || '', n(s.office_lat), n(s.office_lng), Number(s.office_radius_m) || 300);
+  }
   for (const t of db.prepare('SELECT id FROM technicians WHERE calendar_token IS NULL').all()) {
     db.prepare('UPDATE technicians SET calendar_token = ? WHERE id = ?').run(randomBytes(18).toString('base64url'), t.id);
   }
+}
+
+export function setSetting(db, key, value) {
+  db.prepare('INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value == null ? '' : String(value));
 }
 
 export function getSettings(db) {

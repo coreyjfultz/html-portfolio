@@ -4,6 +4,10 @@ For whoever keeps the money side: invoicing jobs, the monthly billing run (month
 
 ---
 
+
+
+> **New:** the **Reports** hub has the day-to-day accounting reports — invoice register, sales tax, cash receipts, **deposit slip** (cash & checks for the bank), card declines, invoices to print & mail, subscriptions and the daily report — all with dates, an office filter and CSV. **Commissions & goals** is where you **mark commissions paid** with payroll.
+
 ## 1. Daily
 
 - [ ] **Clock in.**
