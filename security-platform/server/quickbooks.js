@@ -87,7 +87,7 @@ async function accessToken(db) {
   return d.access_token;
 }
 
-async function qbo(db, method, path, body, { query } = {}) {
+export async function qbo(db, method, path, body, { query } = {}) {
   const c = qboConfig(db);
   const token = await accessToken(db);
   const url = `${API(c.env)}/v3/company/${c.realm}${path}${path.includes('?') ? '&' : '?'}${MINOR}${query ? `&query=${encodeURIComponent(query)}` : ''}`;
@@ -99,8 +99,8 @@ async function qbo(db, method, path, body, { query } = {}) {
   }
   return data;
 }
-const qboQuery = (db, sql) => qbo(db, 'GET', '/query', null, { query: sql }).then(d => d.QueryResponse || {});
-const qstr = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+export const qboQuery = (db, sql) => qbo(db, 'GET', '/query', null, { query: sql }).then(d => d.QueryResponse || {});
+export const qstr = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 export async function listItems(db) {
   const r = await qboQuery(db, "select Id, Name, Type from Item where Active = true maxresults 200");

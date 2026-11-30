@@ -824,10 +824,17 @@ export const RESOURCES = {
       { name: 'technician_id', label: 'Technician', type: 'ref', ref: 'technicians', onDelete: 'set null' },
       { name: 'service_call_id', label: 'Service call', type: 'ref', ref: 'service_calls', onDelete: 'set null' },
       { name: 'notes', label: 'Notes', type: 'textarea', full: true },
+      // Where it came from: entered here, a received supplier invoice, or QuickBooks (imported).
+      { name: 'source', label: 'From', type: 'select', options: ['manual', 'supplier invoice', 'quickbooks'], optionLabels: { manual: 'Entered here', 'supplier invoice': 'Supplier invoice', quickbooks: 'QuickBooks' }, default: 'manual', readonly: true, list: true },
+      { name: 'purchase_invoice_id', label: 'Supplier invoice', type: 'ref', ref: 'purchase_invoices', readonly: true, onDelete: 'set null' },
+      { name: 'qbo_id', label: 'QuickBooks transaction', type: 'text', readonly: true, hidden: true },
+      { name: 'qbo_account', label: 'QuickBooks account', type: 'text', readonly: true },
     ],
   },
 };
 
+export const EXPENSE_CATEGORY_LIST = ['Parts & equipment', 'Fuel', 'Vehicle maintenance', 'Payroll', 'Subcontractors', 'Tools', 'Insurance',
+  'Rent & utilities', 'Phone & software', 'Monitoring center fees', 'Marketing', 'Office supplies', 'Licenses & permits', 'Other'];
 function EXPENSE_CATEGORIES() {
   return ['Parts & equipment', 'Fuel', 'Vehicle maintenance', 'Payroll', 'Subcontractors', 'Tools', 'Insurance',
     'Rent & utilities', 'Phone & software', 'Monitoring center fees', 'Marketing', 'Office supplies', 'Licenses & permits', 'Other'];

@@ -270,6 +270,7 @@ export function receive(db, id, user, { record_expense = true, allowDuplicate = 
           notes: `Supplier invoice #${inv.id}`,
         }, user?.role ? user : { id: null, name: user?.name || 'auto-receive', role: 'owner' });
         expenseId = exp.id;
+        db.prepare("UPDATE expenses SET source = 'supplier invoice', purchase_invoice_id = ? WHERE id = ?").run(inv.id, exp.id);
       }
     }
     db.prepare(`UPDATE purchase_invoices SET status = 'received', received_at = ?, expense_id = ?, review_note = NULL, updated_at = datetime('now','localtime') WHERE id = ?`)

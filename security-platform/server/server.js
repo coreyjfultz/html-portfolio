@@ -219,6 +219,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     setInterval(() => m.pollPositions(db).catch(e => console.error('tracking', e)), every).unref();
     setInterval(() => m.geocodeMissing(db).catch(e => console.error('geocode', e)), 10 * 60e3).unref();
   });
+  // Expenses from QuickBooks (purchases and bills), hourly while connected.
+  import('./qboexpenses.js').then(m => m.scheduleExpenseImport(db));
   // Phone location while on the clock: tell the office when a phone stops reporting; delete old history.
   import('./phonetrack.js').then(m => {
     const safe = f => () => { try { f(db); } catch (e) { console.error('phone tracking', e); } };

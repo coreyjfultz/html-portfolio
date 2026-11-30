@@ -1,6 +1,9 @@
 import { html, raw, mount, $, $$, dataTable, toast, confirmDialog, todayStr, addDays, loading } from '../ui.js';
 import { GET, POST, PUT } from '../api.js';
 import { refresh } from '../app.js';
+import { RESOURCES } from '../schema.js';
+
+const CATS = RESOURCES.expenses.fields.find(f => f.name === 'category').options;
 
 const FORMATS = [
   ['qbo-invoices', 'QuickBooks Online — invoices (CSV)', 'In QuickBooks Online: + New → Invoice list → Import invoices, then upload this file.'],
@@ -56,6 +59,17 @@ export async function render(view, _, query) {
             <div class="field"><label for="ta">Sales tax account (IIF)</label><input id="ta" type="text" data-acct="export_tax_account" placeholder="Sales Tax Payable"></div></div></details>
           <div><button class="btn primary">Download</button></div></form></div></div>
     </div>
+    ${st.connected ? html`<div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Expenses from QuickBooks</h2>
+        <div class="small muted">Purchases (card, check, cash) and bills come in as expenses every hour, for profit, the budget and Money in & out</div></div>
+        ${st.expenses.on ? html`<span class="badge good">On</span>` : html`<span class="badge">Off</span>`}</div>
+      <div class="card-body">
+        <form class="row" data-qx style="flex-wrap:wrap;gap:12px;align-items:flex-end">
+          <label class="row"><input type="checkbox" name="qbo_import_expenses" ${st.expenses.on ? raw('checked') : ''}> Bring in expenses from QuickBooks</label>
+          <div class="field" style="margin:0"><label for="qxf">Starting from</label><input id="qxf" type="date" name="qbo_expenses_from" value="${st.expenses.from}"></div>
+          <button class="btn">Save</button><button type="button" class="btn primary" data-qx-now>Import now</button></form>
+        <p class="small muted">${st.expenses.last ? `Last import ${new Date(st.expenses.last).toLocaleString()}` : 'Not imported yet'} · ${st.expenses.count} from QuickBooks · ${st.expenses.linked} matched to expenses already here (received supplier invoices, receipts), so they're counted once.
+          Amounts, dates and vendors are changed in QuickBooks; here you can change the category, vehicle, technician, job and notes.</p>
+        <div data-qx-map></div></div></div>` : ''}
     ${st.errors.length ? html`<div class="card" style="margin-top:16px"><div class="card-head"><h2>Sync problems</h2><span class="small muted">Fix the cause, then “Sync now” retries them</span></div><div class="card-body flush">${dataTable({
       rows: st.errors, href: e => e.entity === 'invoice' ? `#/invoices/${e.local_id}` : '',
       columns: [{ label: 'Record', render: e => `${e.entity} ${e.local_id}` }, { label: 'Problem', key: 'error' }, { label: 'When', key: 'synced_at' }] })}</div></div>` : ''}`);
@@ -81,6 +95,30 @@ export async function render(view, _, query) {
     if (!(await confirmDialog('Disconnect QuickBooks? Nothing already sent is deleted; new changes stop syncing.', { okLabel: 'Disconnect', danger: true }))) return;
     await POST('/api/qbo/disconnect'); toast('Disconnected'); refresh();
   });
+  $('[data-qx]', view)?.addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await PUT('/api/qbo/settings', { qbo_import_expenses: e.target.qbo_import_expenses.checked, qbo_expenses_from: e.target.qbo_expenses_from.value }); toast('Saved'); refresh(); }
+    catch (x) { toast(x.message, 'error'); }
+  });
+  $('[data-qx-now]', view)?.addEventListener('click', async e => {
+    e.target.disabled = true; e.target.textContent = 'Importing…';
+    try { const r = await POST('/api/qbo/expenses/import'); toast(`${r.added} new, ${r.linked} matched, ${r.updated} updated${r.removed ? `, ${r.removed} removed` : ''}`); refresh(); }
+    catch (x) { toast(x.message, 'error'); e.target.disabled = false; e.target.textContent = 'Import now'; }
+  });
+  const qmap = $('[data-qx-map]', view);
+  if (qmap) {
+    const accts = await GET('/api/qbo/expense-accounts').catch(() => []);
+    if (accts.length) mount(qmap, html`<h3 style="margin:14px 0 6px">Which category each QuickBooks account goes to</h3>
+      ${dataTable({ rows: accts, columns: [
+        { label: 'QuickBooks account', key: 'account' },
+        { label: 'Expenses', render: a => `${a.n} · $${Number(a.total).toLocaleString('en-US', { minimumFractionDigits: 2 })}`, cls: 'num' },
+        { label: 'Category here', render: a => html`<select data-acct-cat="${a.account}" aria-label="Category for ${a.account}">${CATS.map(c => html`<option ${c === a.category ? raw('selected') : ''}>${c}</option>`)}</select>${a.chosen ? '' : html` <span class="small muted">(guessed)</span>`}` },
+      ] })}`);
+    $$('[data-acct-cat]', qmap).forEach(sel => sel.addEventListener('change', async () => {
+      try { const r = await PUT('/api/qbo/expense-accounts', { account: sel.dataset.acctCat, category: sel.value }); toast(`${r.updated} expense${r.updated === 1 ? '' : 's'} moved to ${sel.value}`); }
+      catch (x) { toast(x.message, 'error'); }
+    }));
+  }
   const fmt = $('#fmt', view);
   fmt.addEventListener('change', () => { $('[data-help]', view).textContent = FORMATS.find(f => f[0] === fmt.value)[2]; });
   const s = await GET('/api/settings');

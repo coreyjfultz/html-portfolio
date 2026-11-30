@@ -608,6 +608,34 @@ const [r2] = ingest(db, { source: 'email', fromEmail: 'ar@anixter.com', subject:
 db.prepare("UPDATE purchase_invoices SET vendor = 'Anixter', invoice_number = '99120', invoice_date = ? WHERE id = ?").run(day(-1), r2);
 await processInvoice(db, r2);
 
+// Expenses that came in from QuickBooks (as if it were connected), and this year's budget.
+{
+  const qb = db.prepare(`INSERT INTO expenses (date, category, vendor, description, amount, payment_method, notes, source, qbo_id, qbo_account) VALUES (?,?,?,?,?,?,?,'quickbooks',?,?)`);
+  let n = 100;
+  for (const back of [0, 1, 2]) {
+    const m = addMonths(today.slice(0, 7) + '-01', -back);
+    const d = dd => `${m.slice(0, 7)}-${String(Math.min(dd, Number(today.slice(8, 10)) || 1)).padStart(2, '0')}`;
+    if (d(1) > today) continue;
+    qb.run(d(1), 'Insurance', 'Acme Insurance', 'General liability, monthly', 1180, 'other', 'QuickBooks bill', `Bill:${n++}`, 'Insurance:General Liability');
+    qb.run(d(1), 'Rent & utilities', 'Main Street Properties', 'Office & warehouse rent', 2400, 'check', 'QuickBooks check purchase', `Purchase:${n++}`, 'Rent or Lease');
+    qb.run(d(3), 'Phone & software', 'Verizon Wireless', 'Phones (8 lines)', 412.6, 'card', 'QuickBooks credit card purchase', `Purchase:${n++}`, 'Utilities:Telephone');
+    qb.run(d(5), 'Monitoring center fees', 'Rapid Response Monitoring', 'Central station, monthly', 1325, 'other', 'QuickBooks bill', `Bill:${n++}`, 'Cost of Goods Sold:Monitoring');
+  }
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'qbo_expenses_from'").run(`${today.slice(0, 4)}-01-01`);
+  // Budget: roughly what the last months looked like, a little ambitious on income.
+  const year = Number(today.slice(0, 4));
+  const ins = db.prepare('INSERT OR REPLACE INTO budget_lines (year, month, line, amount) VALUES (?,?,?,?)');
+  const kinds = { monthly: 'income:monthly', installation: 'income:installation', service: 'income:service', other: 'income:other' };
+  const avg = (sql, ...p) => db.prepare(sql).all(...p);
+  for (const r of avg(`SELECT kind, SUM(total) / 3.0 AS v FROM invoices WHERE status NOT IN ('void','draft') AND issue_date >= ? GROUP BY kind`, addMonths(today.slice(0, 7) + '-01', -2))) {
+    for (let m = 1; m <= 12; m++) ins.run(year, m, kinds[r.kind] || 'income:other', Math.max(100, Math.round(r.v * 1.1 / 50) * 50));
+  }
+  for (const r of avg(`SELECT category, SUM(amount) / 3.0 AS v FROM expenses WHERE date >= ? GROUP BY category`, addMonths(today.slice(0, 7) + '-01', -2))) {
+    const tight = ['Fuel', 'Parts & equipment'].includes(r.category) ? 0.8 : 1.05; // a couple of lines run over, for the demo
+    for (let m = 1; m <= 12; m++) ins.run(year, m, `expense:${r.category}`, Math.max(50, Math.round(r.v * tight / 25) * 25));
+  }
+}
+
 console.log(`Demo data loaded into ${DB_PATH}`);
 console.log('Sign in with owner@demo.local / demo1234 (also admin@, sales@, accounting@, hr@, and technicians jen@, mike@, sam@demo.local)');
 console.log('Customer portal (/portal): becker@example.com / demo1234');

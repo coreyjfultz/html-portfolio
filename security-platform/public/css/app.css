@@ -947,3 +947,19 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 @media (max-width: 900px) { .livemap { height: 45vh; min-height: 260px; } .dash-map { height: 240px; } }
 /* Map controls stay under the top bar and menus when the page scrolls. */
 .leaflet-container { isolation: isolate; z-index: 0; }
+
+/* Budget */
+.bud-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.bud-bar span { display: block; height: 100%; background: var(--good, #16a34a); }
+.bud-bar.over span { background: var(--bad, #dc2626); }
+.bud-bar.under span { background: var(--warn, #d97706); }
+.bud-table .bud-group td, .bud-plan .bud-group td { background: var(--surface-2); font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .04em; color: var(--text-3); }
+.bud-table .bud-total td { font-weight: 700; border-top: 2px solid var(--border); }
+.bud-plan input { width: 78px; padding: 6px 6px; text-align: right; }
+.bud-plan .bud-year { width: 96px; }
+.bud-plan .bud-line { min-width: 170px; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.stat { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; }
+/* Money in & out */
+.ledger tr.in td:nth-child(6) { color: var(--good, #16a34a); font-weight: 600; }
+.ledger tr.out td:nth-child(7) { color: var(--text); }
+.ledger .ledger-lines > td { background: var(--surface-2); padding-left: 28px; }

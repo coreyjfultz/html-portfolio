@@ -94,6 +94,39 @@ Customers can also pay from the **customer portal**, and save or change their pa
 
 **Menu → Expenses → + Expense:** date, **category** (Parts & equipment, Fuel, Vehicle maintenance, Payroll, Subcontractors, Tools, Insurance, Rent & utilities, Phone & software, Monitoring center fees, Marketing, Office supplies, Licenses & permits, Other), vendor, description, amount, **paid with** (card, check, ACH, cash, other), and optionally the **vehicle**, **technician** or **service call** it belongs to. Receiving a supplier invoice adds its expense automatically ([15](15-inventory-trucks-and-fleet.md#receiving-supplier-invoices)). Expenses tied to a job count against that job's profit; vehicle expenses show on the vehicle.
 
+Each expense shows where it came from: **Entered here**, **Supplier invoice** (made when a supplier invoice is received, with a link to it), or **QuickBooks** (imported, [below](#expenses-from-quickbooks)). *✓ in QuickBooks* means the same cost was also found in QuickBooks and is counted once.
+
+---
+
+## Money in & out
+
+**Menu → Money in & out:** invoices (money in) and expenses (money out) in one list for any dates, with totals and the difference. Filter **Money in** / **Money out**, and expenses by where they came from (entered here, supplier invoices, QuickBooks).
+
+- An invoice shows what's **still owed**.
+- A **received supplier invoice** is its own item: **▸ N items received** opens the parts that went into stock (part #, item, quantity, cost), each linked to the inventory item.
+- An expense from QuickBooks shows its QuickBooks account.
+
+---
+
+## Budget
+
+**Menu → Budget** (owners, administrators, accounting). Plan what the company expects to bring in and spend each month, then see how it's going.
+
+**Set the budget** (per year): a row per line, a column per month.
+
+- **Income:** Recurring (monitoring & service plans), Installations, Service & repair, Other income (by the *kind* of invoice).
+- **Spending:** one row per expense category.
+- Type each month, or type a yearly amount in the **Year** box to spread it evenly over 12 months.
+- **Start from last year's actual numbers…** fills every line from last year, adjusted by a percent you choose (e.g. +5%). Then change what you need and **Save budget**.
+
+**Budget vs actual:** for **this month**, **a month**, **this quarter**, **year to date** or the **full year**:
+
+- Income, spending and profit: actual against budget, with the difference.
+- Every line: budget, actual, difference and a progress bar. Income **ahead** of budget and spending **under** budget show green; income **behind** and spending **over** show red.
+- *Actual* income is invoiced sales (sent, partly paid, paid); *actual* spending is expenses by category, including supplier invoices and expenses from QuickBooks.
+
+The **Budget this month** dashboard card (accounting and owner dashboards by default) shows income, spending and profit against the budget, and which categories are over.
+
 ---
 
 ## Reports
@@ -127,6 +160,16 @@ After a one-time connection ([20](20-integrations.md#quickbooks-online)), Covena
 **Sync now** pushes anything pending immediately; otherwise it happens automatically. The page shows the last sync and any item that failed, with the reason (e.g. a QuickBooks setting). **Disconnect** stops syncing (nothing is deleted in QuickBooks).
 
 Choose the QuickBooks **item** used for invoice lines and for sales tax on the Accounting page. Ask your accountant which to use.
+
+### Expenses from QuickBooks
+
+With QuickBooks connected, **purchases** (credit card, check, cash) and **bills** entered in QuickBooks come in as **expenses** every hour, so profit, the budget and Money in & out include them. **Accounting → Expenses from QuickBooks:**
+
+- **Bring in expenses from QuickBooks** (on by default) and **Starting from** (default: January 1 this year). **Import now** brings them in straight away.
+- **No double counting:** if the same cost is already here (a received supplier invoice, a receipt someone entered), with the same amount, a date within 10 days and a similar vendor, the two are **matched** instead of added twice.
+- **Categories:** each QuickBooks expense account goes to a category here. The app guesses (e.g. *Automobile:Fuel* → Fuel, *Job Materials* → Parts & equipment); change any under *Which category each QuickBooks account goes to*, and that account's expenses move.
+- **Keeping in step:** amounts, dates and vendors are changed **in QuickBooks** and update here on the next import; deleted ones disappear. Here you can still set the category, vehicle, technician, job and notes.
+- Bill **payments** aren't imported (the bill is the expense). Card refunds/credits come in as negative amounts.
 
 ### Other accounting software (exports)
 

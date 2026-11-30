@@ -105,7 +105,13 @@ The dashboard shows **Run monthly billing** until this month's invoices exist.
 
 ## 6. Expenses
 
-**Menu → Expenses → + Expense:** date, category, vendor, description, amount, paid with, and optionally the **vehicle**, **technician** or **service call** (counts against that job's profit). Supplier invoices received through **Receiving** add their expense **automatically**; don't enter those twice. Monthly bills (insurance, rent, phone, the central station's monitoring fees, fuel cards) go in by hand or by your QuickBooks bank feed, not both ([16](16-billing-and-accounting.md#expenses)).
+**Menu → Expenses → + Expense:** date, category, vendor, description, amount, paid with, and optionally the **vehicle**, **technician** or **service call** (counts against that job's profit). Supplier invoices received through **Receiving** add their expense **automatically**; don't enter those twice. Monthly bills (insurance, rent, phone, the central station's monitoring fees, fuel cards): with QuickBooks connected, enter them **in QuickBooks** and they come in here every hour as expenses; anything entered in both places is matched and counted once ([16](16-billing-and-accounting.md#expenses-from-quickbooks)). The *From* column shows where each expense came from.
+
+**Money in & out** (Menu) lists invoices and expenses together for any dates; a received supplier invoice opens to show the items that went into stock.
+
+### Budget
+
+**Menu → Budget.** Once a year (and whenever plans change): **Set the budget**: start from last year's actual numbers plus or minus a percent, adjust lines, **Save budget**. Each month, check **Budget vs actual** (this month, quarter, year to date): red lines are income behind or spending over budget. The **Budget this month** card is on your dashboard ([16](16-billing-and-accounting.md#budget)).
 
 ---
 
@@ -134,7 +140,7 @@ The dashboard shows **Run monthly billing** until this month's invoices exist.
 
 ## 9. QuickBooks and exports
 
-- **QuickBooks Online sync** ([16](16-billing-and-accounting.md#quickbooks-online-automatic-sync)): customers, invoices (including edits and voids) and payments go over automatically. **Accounting** page: last sync, failures with reasons, **Sync now**. Fix failures (usually a QuickBooks setting or a missing item) and sync again.
+- **QuickBooks Online sync** ([16](16-billing-and-accounting.md#quickbooks-online-automatic-sync)): customers, invoices (including edits and voids) and payments go over automatically; **purchases and bills come back** as expenses every hour ([16](16-billing-and-accounting.md#expenses-from-quickbooks)). Check *Which category each QuickBooks account goes to* once after connecting. **Accounting** page: last sync, failures with reasons, **Sync now**. Fix failures (usually a QuickBooks setting or a missing item) and sync again.
 - **Other software:** Accounting → exports for a date range (QuickBooks Desktop IIF, QuickBooks Online CSV, Xero CSV, invoice lines CSV, payments CSV). Set income and sales tax account names (ask your accountant).
 
 ---
@@ -147,6 +153,7 @@ The dashboard shows **Run monthly billing** until this month's invoices exist.
 - [ ] **Receiving** inbox empty; supplier invoices received.
 - [ ] **Expenses** entered (no duplicates with Receiving).
 - [ ] **QuickBooks** sync clean (no failures), or exports downloaded.
+- [ ] **Budget vs actual** for the month: explain any red lines to the owner.
 - [ ] **Reports:** Profit & loss, Job profitability, A/R aging; send to the owner.
 - [ ] Payroll for the period exported.
 

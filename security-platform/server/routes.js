@@ -19,6 +19,8 @@ import { registerTimeClockRoutes } from './timeclock.js';
 import { registerPhoneRoutes, onCallFeedEvents } from './phone.js';
 import { registerTrackingRoutes } from './tracking.js';
 import { registerPhoneTrackRoutes } from './phonetrack.js';
+import { importExpenses, accountMapping, setAccountCategory } from './qboexpenses.js';
+import { registerBudgetRoutes } from './budget.js';
 import { registerInspectionRoutes } from './inspections.js';
 import { registerVehicleCheckRoutes } from './vehiclechecks.js';
 import { registerSurveyRoutes } from './surveys.js';
@@ -434,13 +436,21 @@ export function buildRoutes() {
     const errors = db.prepare("SELECT entity, local_id, error, synced_at FROM qbo_map WHERE error IS NOT NULL ORDER BY synced_at DESC LIMIT 50").all();
     const synced = db.prepare("SELECT entity, COUNT(*) AS n FROM qbo_map WHERE qbo_id IS NOT NULL AND error IS NULL GROUP BY entity").all();
     return { has_app: !!(c.clientId && c.clientSecret), client_id: c.clientId, env: c.env, connected: qboConnected(db), company: c.company, item_id: c.itemId, tax_item_id: c.taxItemId,
-      auto_sync: c.autoSync, last_sync: c.lastSync, redirect_uri: c.redirectUri, errors, synced: Object.fromEntries(synced.map(x => [x.entity, x.n])) };
+      auto_sync: c.autoSync, last_sync: c.lastSync, redirect_uri: c.redirectUri, errors, synced: Object.fromEntries(synced.map(x => [x.entity, x.n])),
+      expenses: { on: getSettings(db).qbo_import_expenses !== '0', from: getSettings(db).qbo_expenses_from || `${todayLocal().slice(0, 4)}-01-01`, last: getSettings(db).qbo_expenses_synced || null,
+        count: db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE source = 'quickbooks'").get().n, linked: db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE qbo_id IS NOT NULL AND source <> 'quickbooks'").get().n } };
   });
   r('PUT', '/api/qbo/settings', BILLING, ({ db, body, user }) => {
     const up = db.prepare('INSERT INTO settings(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
     for (const k of ['qbo_client_id', 'qbo_item_id', 'qbo_tax_item_id', 'export_income_account', 'export_tax_account']) if (k in body) up.run(k, String(body[k] ?? '').trim());
     if ('qbo_environment' in body) up.run('qbo_environment', body.qbo_environment === 'production' ? 'production' : 'sandbox');
     if ('qbo_auto_sync' in body) up.run('qbo_auto_sync', body.qbo_auto_sync ? '1' : '0');
+    if ('qbo_import_expenses' in body) up.run('qbo_import_expenses', body.qbo_import_expenses ? '1' : '0');
+    if ('qbo_expenses_from' in body) {
+      if (body.qbo_expenses_from && !/^\d{4}-\d{2}-\d{2}$/.test(body.qbo_expenses_from)) throw new HttpError(400, 'Pick a start date');
+      up.run('qbo_expenses_from', body.qbo_expenses_from || '');
+      up.run('qbo_expenses_synced', ''); // next import looks again from that date
+    }
     if (body.qbo_client_secret) up.run('qbo_client_secret', encrypt(String(body.qbo_client_secret).trim()));
     audit(db, user, 'update', 'settings', null, 'QuickBooks');
     return { ok: true };
@@ -455,6 +465,9 @@ export function buildRoutes() {
   r('POST', '/api/qbo/disconnect', BILLING, async ({ db, user }) => { await qboDisconnect(db, user); return { ok: true }; });
   r('GET', '/api/qbo/items', BILLING, ({ db }) => qboItems(db));
   r('POST', '/api/qbo/sync', BILLING, ({ db, user }) => qboSync(db, { user }));
+  r('POST', '/api/qbo/expenses/import', BILLING, ({ db, user, body }) => importExpenses(db, { user, full: !!body.full }));
+  r('GET', '/api/qbo/expense-accounts', BILLING, ({ db }) => accountMapping(db));
+  r('PUT', '/api/qbo/expense-accounts', BILLING, ({ db, user, body }) => setAccountCategory(db, String(body.account || ''), String(body.category || ''), user));
   r('GET', '/api/accounting/export', BILLING, ({ db, query, res, user }) => {
     const f = exportFile(db, query.format, { from: query.from || undefined, to: query.to || undefined });
     res.writeHead(200, { 'Content-Type': f.type, 'Content-Disposition': `attachment; filename="${f.name}"` });
@@ -478,6 +491,7 @@ export function buildRoutes() {
   // ------------------------------------------------------------ vehicle tracking, maps, travel time
   registerTrackingRoutes(r);
   registerPhoneTrackRoutes(r);
+  registerBudgetRoutes(r);
 
   // ------------------------------------------------------------ fire inspection reports
   registerInspectionRoutes(r);

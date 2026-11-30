@@ -69,7 +69,7 @@ For ACH, also turn on **US bank account / ACH Direct Debit** under Stripe *Setti
 5. For real use: in Intuit's portal complete the production questionnaire to get **production keys**, add the same redirect URI under *Production*, paste the production keys, set **Environment: Production**, **Connect to QuickBooks** again and choose the real company.
 6. Pick the QuickBooks **item for invoice lines** and the **sales tax item** (your accountant can advise).
 
-From then on customers, invoices (with edits and voids) and payments sync automatically ([16](16-billing-and-accounting.md#quickbooks-online-automatic-sync)). The connection renews itself as long as it's used; if it goes unused for about 100 days (or someone revokes it in QuickBooks), the Accounting page shows it's disconnected; click **Connect to QuickBooks** again.
+From then on customers, invoices (with edits and voids) and payments sync automatically ([16](16-billing-and-accounting.md#quickbooks-online-automatic-sync)), and QuickBooks **purchases and bills come in as expenses** every hour ([16](16-billing-and-accounting.md#expenses-from-quickbooks)); the same *Accounting* permission covers both. After the first import, check which category each QuickBooks expense account goes to. The connection renews itself as long as it's used; if it goes unused for about 100 days (or someone revokes it in QuickBooks), the Accounting page shows it's disconnected; click **Connect to QuickBooks** again.
 
 ---
 

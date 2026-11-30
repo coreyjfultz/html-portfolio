@@ -68,6 +68,7 @@ export const DEFAULT_SETTINGS = {
   stripe_secret: '', stripe_webhook_secret: '', stripe_ach: '1',
   qbo_client_id: '', qbo_client_secret: '', qbo_environment: 'sandbox', qbo_realm_id: '', qbo_company_name: '',
   qbo_access: '', qbo_refresh: '', qbo_access_expires: '', qbo_item_id: '', qbo_tax_item_id: '', qbo_auto_sync: '1', qbo_last_sync: '',
+  qbo_import_expenses: '1', qbo_expenses_from: '', qbo_expenses_synced: '', qbo_expense_map: '', // expenses from QuickBooks (purchases and bills)
   export_income_account: '', export_tax_account: '',
   logo_key: '',
   icon_key: '', // square company icon: browser tab, home screen, the phone app
@@ -96,7 +97,7 @@ Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
 export const SECRET_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
-export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults']);
+export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
 export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'samsara_token', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
@@ -259,6 +260,10 @@ function migrate(db) {
       created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
     );
     CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, clock_in);
+    CREATE INDEX IF NOT EXISTS idx_expenses_qbo ON expenses(qbo_id);
+    -- Budget: planned amount per year, month and line (income kind or expense category).
+    CREATE TABLE IF NOT EXISTS budget_lines (year INTEGER NOT NULL, month INTEGER NOT NULL, line TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY (year, month, line));
+    CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date);
     -- Phone location while on the clock (optional; see server/phonetrack.js).
     CREATE TABLE IF NOT EXISTS phone_positions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
