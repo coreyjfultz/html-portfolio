@@ -31,7 +31,7 @@ For the people who run the day: answering calls, booking and dispatching jobs, k
 
 **Did they get it?** The customer's **Communications** tab shows every email, text and call with them, whether each text was **delivered**, and any texts they sent back. Text or email them from there — pick a **saved reply** to save typing; it's all kept in one place.
 
-**Booked online:** customers can pick a time in the portal. With *hold & confirm*, an alert says *Booked online — please assign*: open the job, assign the technician (that sends the confirmation). With *instant*, it's already assigned.
+**Service requests from the portal** arrive as new calls with the customer's preferred day and time of day and an alert: call or text them to set the time, then schedule it. **If online booking is turned on** (optional), customers can pick a time slot themselves. With *hold & confirm*, an alert says *Booked online — please assign*: open the job, assign the technician (that sends the confirmation). With *instant*, it's already assigned.
 
 **More than one office?** Set the customer's **Office**; new jobs follow it, and the Customers and Service calls lists can be filtered by office.
 

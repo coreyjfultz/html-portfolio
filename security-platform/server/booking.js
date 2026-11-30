@@ -7,7 +7,8 @@
 // office's technicians when it has any. Times already requested online but not yet assigned count
 // as taken, so two customers can't grab the last free technician.
 //
-// Two ways to run it (Settings → Online booking):
+// Optional, off by default: without it customers send a request with a preferred day and time of
+// day and the office calls to arrange it. Two ways to run it when it's on:
 //   * "confirm" (default): the time is held, the office assigns the technician and confirms.
 //   * "instant": the least-busy free technician is assigned and the customer is confirmed at once.
 import { getSettings } from './db.js';
@@ -29,7 +30,7 @@ const toMin = s => { const [h, m] = String(s || '0:0').split(':').map(Number); r
 export function bookingConfig(db) {
   const s = getSettings(db);
   return {
-    on: s.portal_booking !== '0', mode: s.booking_mode === 'instant' ? 'instant' : 'confirm',
+    on: s.online_booking === '1', mode: s.booking_mode === 'instant' ? 'instant' : 'confirm',
     hours: Math.min(8, Math.max(0.5, Number(s.booking_slot_hours) || 2)), notice: Math.max(0, Number(s.booking_notice_hours ?? 24)),
     days: Math.min(60, Math.max(1, Number(s.booking_days) || 14)),
     types: String(s.booking_types || 'service,maintenance,inspection,estimate').split(',').map(x => x.trim()).filter(t => BOOKABLE[t]),

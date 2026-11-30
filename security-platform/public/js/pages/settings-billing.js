@@ -17,8 +17,8 @@ export async function billingPane(pane, { settingsCards, wireSettingsCards }) {
         ['bill_hour', 'Run each day after this hour (0–23)', 'number'],
         ['autopay_retry_days', 'Try declined autopay again after these days (comma-separated)', 'text', 'e.g. 3,7'],
       ], note: 'Who pays automatically: tick Autopay on the customer (Billing tab). How invoices go out: Invoice delivery on the customer (email, mail, or both). Wording: Settings → Message templates (Invoice, Autopay notice, Autopay declined).' },
-      { title: 'Online booking (customer portal)', fields: [
-        ['portal_booking', 'Let customers pick a time for a visit in the portal', 'check'],
+      { title: 'Online booking (optional)', intro: html`<p class="small muted" style="margin-top:0">Off: customers <b>request</b> service in the portal with a preferred day and time of day, and the office calls to arrange it. On: they can also pick an open time slot themselves.</p>`, fields: [
+        ['online_booking', 'Let customers pick an open time themselves (optional)', 'check'],
         ['booking_mode', 'When a customer books', 'select', [['confirm', 'Hold the time; the office assigns a technician and confirms'], ['instant', 'Assign a free technician and confirm right away']]],
         ['booking_slot_hours', 'Length of each time slot (hours)', 'number'],
         ['booking_notice_hours', 'Earliest booking: this many hours from now', 'number'],

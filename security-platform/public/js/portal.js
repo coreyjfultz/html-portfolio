@@ -167,7 +167,7 @@ async function service(view) {
     ${c.photos.length ? html`<div class="photo-grid" style="margin-top:10px">${c.photos.map(p => html`<figure class="photo"><a href="/api/portal/photos/${p.id}" target="_blank" rel="noopener"><img src="/api/portal/photos/${p.id}" loading="lazy" alt="${p.kind} photo"></a><figcaption>${p.kind}${p.caption ? ` · ${p.caption}` : ''}</figcaption></figure>`)}</div>` : ''}
     ${c.signed_by ? html`<div class="small muted" style="margin-top:8px">✔ Signed off by ${c.signed_by}</div>` : ''}
     ${c.can_cancel ? html`<div style="margin-top:8px"><button class="btn sm ghost danger" data-cancel="${c.id}">Cancel this visit</button></div>` : ''}</div></div>`;
-  mount(view, html`<div class="row" style="justify-content:space-between"><h1 class="p-h1">Service</h1><a class="btn primary" href="#/request">+ Book a visit</a></div>
+  mount(view, html`<div class="row" style="justify-content:space-between"><h1 class="p-h1">Service</h1><a class="btn primary" href="#/request">+ Request service</a></div>
     <h3 class="p-h3">Upcoming & requested</h3>${upcoming.length ? upcoming.map(card) : html`<div class="muted">Nothing scheduled.</div>`}
     <h3 class="p-h3">History</h3>${past.length ? past.map(card) : html`<div class="muted">No completed visits yet.</div>`}`);
   $$('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
@@ -203,7 +203,7 @@ async function requestService(view) {
         ${canBook ? html`<p class="small" style="margin:6px 0 0"><a href="#" data-switch="book">← Pick a time instead</a></p>` : ''}
       </div>
       <button class="btn primary" data-go>${mode === 'book' ? 'Pick a time above' : 'Send request'}</button>
-      <p class="small muted" style="margin:0">${mode === 'book' ? '' : 'We’ll confirm the exact time by text or email.'}${S.company.phone ? html` For emergencies call <a href="tel:${S.company.phone}">${S.company.phone}</a>.` : ''}</p></form></div></div>`);
+      <p class="small muted" style="margin:0">${mode === 'book' ? '' : 'We’ll contact you to set the exact time.'}${S.company.phone ? html` For emergencies call <a href="tel:${S.company.phone}">${S.company.phone}</a>.` : ''}</p></form></div></div>`);
   const go = $('[data-go]');
   const label = () => { go.disabled = mode === 'book' && !slot; go.textContent = mode === 'book' ? (slot ? `Book ${bk.days.find(d => d.date === day).label.split(',')[0]}, ${slot.label}` : 'Pick a time above') : 'Send request'; };
   const drawTimes = () => {

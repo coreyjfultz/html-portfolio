@@ -143,7 +143,9 @@ test('the manual monthly run still works the same way', async () => {
 
 // ------------------------------------------------------------------ booking
 test('online booking: open times from office hours, jobs, time off and holidays', async () => {
-  await owner.put('/api/settings', { office_days: '1,2,3,4,5', office_open: '08:00', office_close: '16:00', booking_slot_hours: '2', booking_notice_hours: '0', booking_days: '10', booking_mode: 'confirm' });
+  // Off unless turned on: no times offered, customers just request.
+  assert.equal((await owner.get('/api/settings')).data.online_booking, '0');
+  await owner.put('/api/settings', { online_booking: '1', office_days: '1,2,3,4,5', office_open: '08:00', office_close: '16:00', booking_slot_hours: '2', booking_notice_hours: '0', booking_days: '10', booking_mode: 'confirm' });
   const t1 = (await owner.post('/api/r/technicians', { name: 'Ted One' })).data.id;
   ids.t1 = t1;
   db.prepare("DELETE FROM portal_users WHERE email = 'eli@example.com'").run();
@@ -199,6 +201,6 @@ test('booking: held for the office to confirm, then instant mode assigns a techn
   assert.equal((await portal.post(`/api/portal/service-calls/${mine.id}/cancel`, {})).status, 200);
   assert.equal(db.prepare('SELECT status FROM service_calls WHERE id = ?').get(mine.id).status, 'cancelled');
   // Turned off: no times offered
-  await owner.put('/api/settings', { portal_booking: '0' });
+  await owner.put('/api/settings', { online_booking: '0' });
   assert.equal((await portal.get('/api/portal/booking')).data.days.length, 0);
 });

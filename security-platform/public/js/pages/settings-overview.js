@@ -45,7 +45,7 @@ const GROUPS = [
     ['Team chat', 'Messages between the team', '#/chat', 'all'],
   ]],
   ['Field work', [
-    ['Online booking', 'Customers pick a time for a visit in the portal', S('billing'), 'manage'],
+    ['Online booking (optional)', 'Off: customers request service with a preferred time. On: they can also pick an open slot', S('billing'), 'manage'],
     ['Work orders & job rules', 'Required photos, parts, signatures; what technicians can do', S('field'), 'manage'],
     ['Calendars', 'Outlook / Gmail calendar feeds and invites', S('calendars'), 'manage'],
     ['Tracking & maps', 'GPS, phone location while on the clock, address lookup', S('tracking'), 'manage'],

@@ -368,7 +368,7 @@ export const RESOURCES = {
       { name: 'twilio_number', label: 'Direct business number (optional)', type: 'tel', help: 'A Twilio number just for this tech. Calls to it ring their phone, and calls they make from the app show it. Leave blank to use the shared company number.' },
       { name: 'hourly_cost', label: 'Hourly cost to company', type: 'money', readGroup: 'billing', help: 'Wage + taxes/benefits. Used for profit estimates. Only owners, administrators and accounting see it.' },
       { name: 'bill_rate', label: 'Default billing rate / hr', type: 'money' },
-      { name: 'online_booking', label: 'Customers can book online with this technician', type: 'checkbox', default: 1 },
+      { name: 'online_booking', label: 'Customers can book online with this technician (when online booking is on)', type: 'checkbox', default: 1 },
       { name: 'active', label: 'Active', type: 'checkbox', default: 1, list: true },
       { name: 'notes', label: 'Notes', type: 'textarea', full: true },
     ],

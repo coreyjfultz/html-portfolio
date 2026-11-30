@@ -260,7 +260,7 @@ Customers get their own sign-in at **`https://app.yourcompany.com/portal`**, com
 | **Invoices** | Every invoice; open, print/save as PDF; **Pay now** by card or bank (with Stripe set up). |
 | **Payment methods** | Save a card or bank account, choose the default, remove one. Card and bank numbers stay with Stripe ([16](16-billing-and-accounting.md#online-payments-with-stripe)). |
 | **Service** | Past and upcoming service calls with the technician's **before/after photos** and the sign-off. |
-| **Book a visit** | Describe the problem, choose the kind of visit and **pick an open day and time** ([below](#online-booking)). If none fit — or online booking is off — they send a request with a preferred day and morning/afternoon instead. They can **cancel** a visit they booked online until the minimum notice. |
+| **Request service** | Describe the problem and give a **preferred day and time of day** (morning, afternoon, any time), and tick *urgent* if the system is down. It arrives as a new service call with an alert; the office calls or texts to set the exact time. (Optional: [online booking](#online-booking) lets them pick an open time slot themselves.) |
 | **Request equipment** | Ask for more cameras, sensors, etc.; it arrives as a draft quote for sales. |
 | **Agreements** | Their proposals and agreements; sign ones waiting for signature. |
 | **Systems** | The systems you have on file for them (no passwords or codes are shown), with upcoming inspection dates and their **fire inspection reports**. |
@@ -270,7 +270,7 @@ Customers get their own sign-in at **`https://app.yourcompany.com/portal`**, com
 
 ### Online booking
 
-Customers see the open times for the next couple of weeks and pick one (**Settings → Automatic billing & booking → Online booking**):
+**Optional, off by default.** Normally customers *request* service with a preferred day and time and the office calls to arrange it. Turn on **Settings → Automatic billing & booking → Online booking** if you'd like them to pick an open time slot themselves:
 
 - **Times** come from your **office hours** (Settings → Phone & on-call: days, opening and closing time), cut into slots (e.g. 2 hours), starting after the minimum notice (e.g. 24 hours) and up to *N* days ahead.
 - A time is offered only when **a technician is free**: not on another job (as lead or helper), not on approved time off, and not on a **company holiday**. Customers of an office get that office's technicians. Untick **Customers can book online with this technician** on anyone who shouldn't be booked this way.

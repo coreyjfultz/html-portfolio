@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS = {
   tax_rate: '0',
   payment_terms_days: '30',
   auto_billing: '0', bill_days_ahead: '10', bill_hour: '7', autopay_retry_days: '3,7', autobill_last_run: '',
-  portal_booking: '1', booking_mode: 'confirm', booking_slot_hours: '2', booking_notice_hours: '24', booking_days: '14', booking_types: 'service,maintenance,inspection,estimate',
+  online_booking: '0', booking_mode: 'confirm', booking_slot_hours: '2', booking_notice_hours: '24', booking_days: '14', booking_types: 'service,maintenance,inspection,estimate',
   default_labor_rate: '95',
   invoice_next_number: '1001',
   call_next_number: '1001',
@@ -650,6 +650,7 @@ function migrate(db) {
   // Customers that existed before stages were added get a stage from their status.
   db.exec(`UPDATE customers SET stage = CASE status WHEN 'prospect' THEN 'lead' WHEN 'inactive' THEN 'lost' ELSE 'active' END WHERE stage IS NULL`);
 
+  db.prepare("DELETE FROM settings WHERE key = 'portal_booking'").run(); // replaced by online_booking (off unless turned on)
   const ins = db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) ins.run(k, v);
   // Secret for the inbound-email webhook URL.
