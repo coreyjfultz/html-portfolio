@@ -78,6 +78,11 @@ Turn off alerts you don't want in the related settings (e.g. *Also alert on cloc
 - **Offices & warehouses:** set up each office and the warehouse; each truck restocks from its own office's stock.
 - **Settings → Raise prices:** your yearly RMR increase, previewed before it's applied. **Settings → Message templates:** what customers are told, in your words.
 
+### Approvals that come to you
+
+- **Commission statement** (early each month): Commissions & goals → Monthly statements → check it, move anything that isn't due to next month, **Approve**. Accounting then adds it to QuickBooks Payroll.
+- **Supplier bills** (Receiving → Bills to approve): **Approve for payment** sends it to QuickBooks to pay with bill pay. Administrators can approve too.
+
 ## 4. People
 
 - **Adding people:** Settings → Users & logins → + Add user (name, email, temporary password, role, title, *Reports to*). For technicians, also create their **technician profile** (Technicians: phone, calendar color, labor rate, hourly cost) and link it. Details in the [HR handbook](31-handbook-hr.md#3-people-hiring-changes-and-leaving).

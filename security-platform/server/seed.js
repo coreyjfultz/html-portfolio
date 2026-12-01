@@ -16,7 +16,7 @@ import { allItems } from '../public/js/inspections.js';
 import { runRecurring } from './tasks.js';
 import { VEHICLE_ITEMS } from '../public/js/vehicle-checks.js';
 import { logEvent, putOnTest } from './monitoring.js';
-import { recordCommission } from './commissions.js';
+import { recordCommission, buildStatement } from './commissions.js';
 
 const db = openDb();
 if (db.prepare('SELECT COUNT(*) AS n FROM customers').get().n > 0) {
@@ -759,6 +759,21 @@ await processInvoice(db, r2);
   snip.run('Running a little late', 'sms', null, 'Hi {customer}, this is {company}. Our technician is running about 20 minutes behind. Sorry for the wait!', 'Office Admin');
   snip.run('Payment reminder', 'email', 'A friendly reminder from {company}', 'Hi {customer},\n\nJust a friendly reminder that your invoice is past due. You can pay online from your customer portal, or call us and we can take care of it over the phone.\n\nThank you,\n{company}', 'Office Admin');
   snip.run('Need panel access', 'both', 'Access needed for your system', 'Hi {customer}, {company} here. To finish the work we need access to your alarm panel / equipment room. What time works for you this week?', 'Office Admin');
+}
+
+// Pay rates, last month's commission statement waiting for the owner, and a supplier bill to approve.
+{
+  const pay = db.prepare('INSERT OR REPLACE INTO employee_pay (user_id, technician_id, pay_type, rate, burden_pct, hours_per_year, source, updated_by, updated_at) VALUES (?,?,?,?,?,2080,?,?,?)');
+  const u = email => db.prepare('SELECT id, technician_id FROM users WHERE email = ?').get(email);
+  for (const [email, type, rate] of [['mike@demo.local', 'hourly', 30], ['jen@demo.local', 'hourly', 28], ['sam@demo.local', 'hourly', 25], ['sales@demo.local', 'salary', 52000], ['accounting@demo.local', 'hourly', 24]]) {
+    const x = u(email);
+    pay.run(x.id, x.technician_id || null, type, rate, 25, 'manual', 'Hana Reyes', `${today}T09:00`);
+    if (x.technician_id) db.prepare('UPDATE technicians SET hourly_cost = ? WHERE id = ?').run(Math.round(rate * 1.25 * 100) / 100, x.technician_id);
+  }
+  buildStatement(db, addMonths(`${today.slice(0, 7)}-01`, -1).slice(0, 7));
+  db.prepare("UPDATE purchase_invoices SET pay_status = 'paid elsewhere' WHERE status = 'received'").run();
+  const last = db.prepare("SELECT id FROM purchase_invoices WHERE status = 'received' ORDER BY id DESC LIMIT 1").get();
+  if (last) db.prepare("UPDATE purchase_invoices SET pay_status = 'to approve' WHERE id = ?").run(last.id);
 }
 
 console.log(`Demo data loaded into ${DB_PATH}`);

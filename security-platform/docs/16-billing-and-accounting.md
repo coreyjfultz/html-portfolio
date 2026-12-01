@@ -214,6 +214,17 @@ After a one-time connection ([20](20-integrations.md#quickbooks-online)), Covena
 
 Choose the QuickBooks **item** used for invoice lines and for sales tax on the Accounting page. Ask your accountant which to use.
 
+### Paying suppliers through QuickBooks
+
+When a supplier invoice is **received** (Receiving), it needs paying:
+
+1. It waits for **approval** by the owner or an administrator (an alert says so; **Receiving → Bills to approve** lists them). Small ones can be approved automatically (Settings → Automatic billing & booking → *Approve automatically when under*).
+2. **Approve for payment** sends it to QuickBooks as a **bill** within seconds: the vendor (created if new), invoice number, date, due date (from the invoice, else 30 days) and the account chosen on the Accounting page (*Post approved supplier bills to*).
+3. Pay it in **QuickBooks** with bill pay (bank transfer or check); **Pay in QuickBooks ↗** on the invoice opens it there.
+4. Once QuickBooks shows it paid, it's marked **paid** here too (checked every 10 minutes).
+
+The expense recorded when it was received is linked to the QuickBooks bill, so the expense import doesn't count it twice. **Already paid** marks one that was paid some other way.
+
 ### Expenses from QuickBooks
 
 With QuickBooks connected, **purchases** (credit card, check, cash) and **bills** entered in QuickBooks come in as **expenses** every hour, so profit, the budget and Money in & out include them. **Accounting → Expenses from QuickBooks:**

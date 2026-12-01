@@ -142,6 +142,10 @@ Edit the user: title, supervisor, role (within your limits), reset password (sig
 
 ---
 
+## 5b. Pay rates
+
+**Team → Pay rates**: enter each person's hourly rate or salary (and the burden %, or leave the company default). It's what the job estimates and job costing use for labor, so update it with raises. **Match with QuickBooks** links people to their QuickBooks employees. Only HR, the owner, administrators and accounting see these numbers. Details: [17 — Pay rates](17-the-team.md#pay-rates).
+
 ## 6. Chat records (incident review)
 
 Team chat is a company record, and employees are told so on the chat screen. When there's a complaint or incident:

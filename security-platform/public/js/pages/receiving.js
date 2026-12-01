@@ -1,6 +1,6 @@
 import { html, raw, mount, $, $$, money, fmtDate, badge, dataTable, openForm, loading, toast, confirmDialog, getLocations, invalidateOptions, esc } from '../ui.js';
 import { R, GET, POST, PUT } from '../api.js';
-import { refresh } from '../app.js';
+import { refresh, can } from '../app.js';
 
 const STATUS_CLS = { processing: 'info', 'needs review': 'warn', received: 'good', rejected: '', error: 'bad' };
 const sBadge = s => badge(s, STATUS_CLS[s] ?? '');
@@ -59,13 +59,13 @@ export async function list(view, _, query) {
           : html`<div class="muted" style="margin-top:4px">An admin can see the email setup under Settings → Receiving.</div>`}</div></div>
     </div>
     <div class="filters"><div class="seg" data-status>
-      ${[['review', `Needs review (${(info.counts['needs review'] || 0) + (info.counts.error || 0)})`], ['received', 'Received'], ['rejected', 'Rejected'], ['all', 'All']].map(([v, l]) => html`<button data-v="${v}">${l}</button>`)}</div></div>
+      ${[['review', `Needs review (${(info.counts['needs review'] || 0) + (info.counts.error || 0)})`], ['bills', 'Bills to approve'], ['received', 'Received'], ['rejected', 'Rejected'], ['all', 'All']].map(([v, l]) => html`<button data-v="${v}">${l}</button>`)}</div></div>
     <div class="card"><div class="card-body flush" data-table></div></div>`);
 
   const load = async () => {
     clearTimeout(timer);
     $$('[data-status] button', view).forEach(b => b.classList.toggle('on', b.dataset.v === status));
-    const q = status === 'review' ? { status__in: 'needs review,error,processing' } : status === 'all' ? {} : { status };
+    const q = status === 'review' ? { status__in: 'needs review,error,processing' } : status === 'bills' ? { pay_status: 'to approve' } : status === 'all' ? {} : { status };
     const rows = await R.list('purchase_invoices', q);
     if (!view.isConnected) return;
     mount($('[data-table]', view), dataTable({
@@ -98,6 +98,7 @@ export async function detail(view, [id]) {
     return;
   }
   const locked = inv.status === 'received';
+  const billUrl = inv.qbo_bill_id ? (await GET('/api/bills').catch(() => [])).find(b => b.id === inv.id)?.qbo_link : null;
   const fileUrl = `/api/receiving/${id}/file`;
   const isPdf = inv.file_type === 'application/pdf';
   const isImg = /^image\//.test(inv.file_type || '');
@@ -126,6 +127,13 @@ export async function detail(view, [id]) {
       </div></div>
     ${inv.review_note && !locked ? html`<div class="${inv.status === 'error' ? 'err-box' : 'note'}" style="margin-bottom:14px">${inv.status === 'error' ? '⚠️ ' : ''}${inv.review_note}</div>` : ''}
     ${locked ? html`<div class="note" style="margin-bottom:14px">✅ Received ${inv.received_at ? inv.received_at.replace('T', ' ') : ''} into ${locs.find(l => l.id === (inv.location_id || 0))?.label || 'Warehouse'}.</div>` : ''}
+    ${locked && inv.pay_status ? html`<div class="card" style="margin-bottom:14px"><div class="card-body row" style="gap:12px;flex-wrap:wrap;justify-content:space-between">
+      <div><b>Payment:</b> <span class="badge ${inv.pay_status === 'paid' || inv.pay_status === 'paid elsewhere' ? 'ok' : inv.pay_status === 'to approve' ? 'warn' : ''}">${inv.pay_status}</span>
+        ${inv.approved_by ? html`<span class="small muted"> · approved by ${inv.approved_by}</span>` : ''}${inv.paid_at ? html`<span class="small muted"> · paid ${inv.paid_at}</span>` : ''}
+        ${inv.pay_note ? html`<div class="small" style="color:var(--bad)">${inv.pay_note}</div>` : ''}
+        <div class="small muted">${inv.pay_status === 'to approve' ? 'Approve it to send it to QuickBooks as a bill, then pay it there with bill pay (bank transfer or check).' : inv.pay_status === 'in QuickBooks' ? 'Pay it in QuickBooks (bill pay). It’s marked paid here once QuickBooks shows it paid.' : ''}</div></div>
+      <div class="row" style="gap:8px">${can.manage() && ['to approve', 'approved'].includes(inv.pay_status) ? html`<button class="btn primary" data-approve-bill>${inv.pay_status === 'approved' ? 'Send to QuickBooks again' : 'Approve for payment'}</button><button class="btn ghost" data-paid-elsewhere>Already paid</button>` : ''}
+        ${inv.qbo_bill_id ? html`<a class="btn" href="${billUrl}" target="_blank" rel="noopener">Pay in QuickBooks ↗</a>` : ''}</div></div></div>` : ''}
     <div class="grid g2">
       <div class="card" style="grid-row:span 2"><div class="card-head"><h2>Document</h2><a class="small" href="${fileUrl}" target="_blank" rel="noopener">Open ↗</a></div>
         <div class="card-body" style="padding:0">
@@ -153,6 +161,8 @@ export async function detail(view, [id]) {
   if (!isPdf && !isImg) {
     fetch(fileUrl, { credentials: 'same-origin' }).then(r => r.text()).then(t => { const pre = $('[data-text]', view); if (pre) pre.textContent = t; });
   }
+  $('[data-approve-bill]')?.addEventListener('click', async () => { try { await POST(`/api/receiving/${inv.id}/approve-bill`, {}); toast('Approved: on its way to QuickBooks'); setTimeout(refresh, 1500); } catch (e) { toast(e.message, 'error'); } });
+  $('[data-paid-elsewhere]')?.addEventListener('click', async () => { if (!await confirmDialog('Mark this bill as already paid (not through QuickBooks)?', { okLabel: 'Already paid' })) return; await POST(`/api/receiving/${inv.id}/approve-bill`, { paid_elsewhere: true }); refresh(); });
   if (locked) return;
 
   const tbody = $('[data-lines]', view);

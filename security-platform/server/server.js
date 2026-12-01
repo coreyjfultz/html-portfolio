@@ -223,6 +223,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   import('./jobcost.js').then(m => { const tick = () => m.refreshGasPrices(db).catch(e => { if (!/not using/.test(e.message)) console.error('gas prices', e.message); }); setTimeout(tick, 90e3).unref(); setInterval(tick, 24 * 3600e3).unref(); });
   // QuickBooks: retry anything that didn't sync (real-time sync happens as things change).
   import('./quickbooks.js').then(m => m.scheduleSyncRetry(db));
+  // Commission statements each month; supplier bills to/from QuickBooks; employees from QuickBooks.
+  import('./commissions.js').then(m => m.scheduleStatements(db));
+  import('./vendorbills.js').then(m => m.scheduleBillSync(db));
+  import('./payrates.js').then(m => m.schedulePaySync(db));
   // Automatic billing: create, send and collect recurring invoices once a day (when turned on).
   import('./autobill.js').then(m => m.scheduleAutoBilling(db));
   // Commissions that became due; early each month, alerts for sales bases that were missed.

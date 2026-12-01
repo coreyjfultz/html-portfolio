@@ -13,6 +13,7 @@ import { getSettings } from './db.js';
 import { HttpError, registerHooks, nowLocal, todayLocal, round2 } from './resources.js';
 import { audit } from './security.js';
 import { raiseAlert } from './alerts.js';
+import { queue, sendEmail, appUrl } from './notify.js';
 import { G } from '../public/js/schema.js';
 
 const num = (v, lo = 0, hi = 1e9) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? round2(n) : 0; };
@@ -160,4 +161,116 @@ export function scheduleGoalAlerts(db) {
   const tick = () => { try { settleCommissions(db); if (Number(todayLocal().slice(8, 10)) <= 3) goalAlerts(db); } catch (e) { console.error('commissions', e.message); } };
   setTimeout(tick, 120e3).unref?.();
   setInterval(tick, 6 * 3600e3).unref?.();
+}
+
+// ------------------------------------------------------------------ monthly statements for payroll
+// Salespeople are employees, so commission is paid as wages through payroll (QuickBooks Payroll),
+// never straight from here. Each month (on the statement day), last month's earned commissions are
+// gathered into a statement for the owner. Once the owner approves it, accounting adds each amount
+// to the next payroll run as "Commission" and marks the statement paid with the payroll date.
+const monthName = ym => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const prevMonth = (today = todayLocal()) => { const d = new Date(`${today.slice(0, 7)}-15T12:00:00`); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+
+export function statementLines(db, id) {
+  return db.prepare(`SELECT c.*, COALESCE(c.adjusted_amount, c.amount) AS final, u.name AS salesperson, u.email, pr.number AS proposal_number, pr.title, cu.name AS customer,
+      (SELECT qbo_name FROM employee_pay ep WHERE ep.user_id = c.user_id) AS qbo_name
+    FROM commissions c JOIN users u ON u.id = c.user_id JOIN proposals pr ON pr.id = c.proposal_id JOIN customers cu ON cu.id = pr.customer_id
+    WHERE c.statement_id = ? ORDER BY u.name, c.earned_at`).all(id);
+}
+const recount = (db, id) => db.prepare('UPDATE commission_statements SET total = (SELECT COALESCE(SUM(COALESCE(adjusted_amount, amount)),0) FROM commissions WHERE statement_id = ?) WHERE id = ?').run(id, id);
+
+/** Gather everything earned and unpaid up to the end of `ym` into that month's statement. */
+export function buildStatement(db, ym, user = null) {
+  const done = db.prepare('SELECT * FROM commission_statements WHERE period = ?').get(ym);
+  if (done) return done;
+  const [, to] = monthRange(ym);
+  const lines = db.prepare("SELECT id FROM commissions WHERE status = 'earned' AND statement_id IS NULL AND substr(COALESCE(earned_at, created_at),1,10) <= ?").all(to);
+  if (!lines.length) return null;
+  const id = Number(db.prepare("INSERT INTO commission_statements (period, status, created_by) VALUES (?, 'pending', ?)").run(ym, user?.name || 'Automatic').lastInsertRowid);
+  for (const l of lines) db.prepare('UPDATE commissions SET statement_id = ? WHERE id = ?').run(id, l.id);
+  recount(db, id);
+  const st = db.prepare('SELECT * FROM commission_statements WHERE id = ?').get(id);
+  const people = new Set(statementLines(db, id).map(l => l.user_id)).size;
+  raiseAlert(db, { kind: 'commission_statement', severity: 'info', roles: 'owner', link: `#/commissions?tab=payroll&id=${id}`,
+    title: `Commission statement for ${monthName(ym)} is ready to approve`, body: `$${st.total.toFixed(2)} for ${people} salesperson${people === 1 ? '' : 's'}. Approve it so accounting can add it to payroll.` });
+  return st;
+}
+
+export function approveStatement(db, id, user) {
+  const st = db.prepare('SELECT * FROM commission_statements WHERE id = ?').get(id);
+  if (!st) throw new HttpError(404, 'Not found');
+  if (st.status !== 'pending') throw new HttpError(409, `Already ${st.status}`);
+  recount(db, id);
+  db.prepare("UPDATE commission_statements SET status = 'approved', approved_by = ?, approved_at = ? WHERE id = ?").run(user.name, nowLocal(), id);
+  audit(db, user, 'approve commission statement', 'commission_statements', id, st.period);
+  const lines = statementLines(db, id);
+  const per = new Map();
+  for (const l of lines) per.set(l.user_id, { name: l.salesperson, email: l.email, qbo: l.qbo_name, total: round2((per.get(l.user_id)?.total || 0) + l.final), n: (per.get(l.user_id)?.n || 0) + 1 });
+  const s = getSettings(db);
+  // Accounting gets the payroll worksheet; each salesperson hears what was approved.
+  const sheet = [...per.values()].map(p => `  ${p.qbo || p.name}${p.qbo && p.qbo !== p.name ? ` (${p.name})` : ''}: $${p.total.toFixed(2)} (${p.n} deal${p.n === 1 ? '' : 's'})`).join('\n');
+  const to = db.prepare("SELECT email FROM users WHERE active = 1 AND role IN ('accounting','owner') AND COALESCE(email,'') <> ''").all().map(u => u.email);
+  for (const addr of new Set(to)) queue(() => sendEmail(db, { to: addr, subject: `Approved: ${monthName(st.period)} commissions — add to payroll`,
+    text: `${user.name} approved the ${monthName(st.period)} commission statement.\n\nAdd these to the next QuickBooks Payroll run as Commission pay:\n\n${sheet}\n\nTotal: $${lines.reduce((t, l) => t + l.final, 0).toFixed(2)}\n\nWhen payroll has run, mark it paid: ${appUrl(db)}/#/commissions?tab=payroll&id=${id}` }));
+  for (const p of per.values()) if (p.email) queue(() => sendEmail(db, { to: p.email, subject: `Your ${monthName(st.period)} commission was approved: $${p.total.toFixed(2)}`,
+    text: `Hi ${p.name},\n\nYour commission for ${monthName(st.period)} ($${p.total.toFixed(2)}, ${p.n} deal${p.n === 1 ? '' : 's'}) was approved and will be paid with the next payroll.\n\nDetails: ${appUrl(db)}/#/commissions\n\n${s.company_name || ''}` }));
+  return { ok: true, total: round2(lines.reduce((t, l) => t + l.final, 0)) };
+}
+
+export function payStatement(db, id, { payroll_date }, user) {
+  const st = db.prepare('SELECT * FROM commission_statements WHERE id = ?').get(id);
+  if (!st) throw new HttpError(404, 'Not found');
+  if (st.status !== 'approved') throw new HttpError(409, st.status === 'pending' ? 'The owner approves it first' : `Already ${st.status}`);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(payroll_date || '') ? payroll_date : todayLocal();
+  db.prepare("UPDATE commissions SET status = 'paid', paid_at = ?, paid_by = ? WHERE statement_id = ? AND status = 'earned'").run(date, `${user.name} (payroll)`, id);
+  db.prepare("UPDATE commission_statements SET status = 'paid', paid_at = ?, paid_by = ? WHERE id = ?").run(date, user.name, id);
+  audit(db, user, 'commission statement paid in payroll', 'commission_statements', id, `${st.period} on ${date}`);
+  const paidTo = new Map(statementLines(db, id).map(l => [l.user_id, l]));
+  for (const l of paidTo.values()) if (l.email) queue(() => sendEmail(db, { to: l.email, subject: `Commission for ${monthName(st.period)} paid`, text: `Hi ${l.salesperson},\n\nYour ${monthName(st.period)} commission was paid in the payroll of ${date}.\n\n${appUrl(db)}/#/commissions` }));
+  return { ok: true };
+}
+
+export function scheduleStatements(db) {
+  const tick = () => {
+    try {
+      const s = getSettings(db);
+      const day = Math.min(28, Math.max(1, Number(s.commission_statement_day) || 1));
+      if (s.commission_statements === '0' || Number(todayLocal().slice(8, 10)) < day) return;
+      buildStatement(db, prevMonth());
+    } catch (e) { console.error('commission statements', e); }
+  };
+  setTimeout(tick, 150e3).unref?.();
+  setInterval(tick, 6 * 3600e3).unref?.();
+}
+
+export function registerStatementRoutes(r) {
+  const PAYROLL = [...new Set([...G.manage, ...G.billing])];
+  r('GET', '/api/commissions/statements', PAYROLL, ({ db, user }) => ({
+    statements: db.prepare('SELECT * FROM commission_statements ORDER BY period DESC LIMIT 36').all(),
+    can_approve: user.role === 'owner', can_pay: PAYROLL.includes(user.role), waiting: db.prepare("SELECT COUNT(*) n, COALESCE(SUM(COALESCE(adjusted_amount, amount)),0) t FROM commissions WHERE status = 'earned' AND statement_id IS NULL").get(),
+  }));
+  r('GET', '/api/commissions/statements/:id', PAYROLL, ({ db, params }) => {
+    const st = db.prepare('SELECT * FROM commission_statements WHERE id = ?').get(Number(params.id));
+    if (!st) throw new HttpError(404, 'Not found');
+    const lines = statementLines(db, st.id);
+    const people = {};
+    for (const l of lines) (people[l.user_id] ||= { user_id: l.user_id, name: l.salesperson, qbo_name: l.qbo_name, total: 0, lines: [] }).lines.push(l);
+    for (const p of Object.values(people)) p.total = round2(p.lines.reduce((t, l) => t + l.final, 0));
+    return { ...st, label: monthName(st.period), people: Object.values(people) };
+  });
+  r('POST', '/api/commissions/statements', G.manage, ({ db, body, user }) => {
+    const ym = /^\d{4}-\d{2}$/.test(body.period || '') ? body.period : prevMonth();
+    const st = buildStatement(db, ym, user);
+    if (!st) throw new HttpError(400, 'No earned, unpaid commissions to put on a statement');
+    return st;
+  });
+  r('POST', '/api/commissions/statements/:id/approve', ['owner'], ({ db, params, user }) => approveStatement(db, Number(params.id), user));
+  r('POST', '/api/commissions/statements/:id/paid', PAYROLL, ({ db, params, body, user }) => payStatement(db, Number(params.id), body, user));
+  r('POST', '/api/commissions/statements/:id/remove', ['owner'], ({ db, params, body }) => {
+    const st = db.prepare('SELECT * FROM commission_statements WHERE id = ?').get(Number(params.id));
+    if (!st || st.status !== 'pending') throw new HttpError(409, 'Only a statement waiting for approval can change');
+    db.prepare('UPDATE commissions SET statement_id = NULL WHERE id = ? AND statement_id = ?').run(Number(body.commission_id), st.id);
+    recount(db, st.id);
+    return { ok: true }; // it goes on next month's statement
+  });
 }

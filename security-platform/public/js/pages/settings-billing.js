@@ -17,6 +17,15 @@ export async function billingPane(pane, { settingsCards, wireSettingsCards }) {
         ['bill_hour', 'Run each day after this hour (0–23)', 'number'],
         ['autopay_retry_days', 'Try declined autopay again after these days (comma-separated)', 'text', 'e.g. 3,7'],
       ], note: 'Who pays automatically: tick Autopay on the customer (Billing tab). How invoices go out: Invoice delivery on the customer (email, mail, or both). Wording: Settings → Message templates (Invoice, Autopay notice, Autopay declined).' },
+      { title: 'Commission statements (payroll)', fields: [
+        ['commission_statements', 'Make a commission statement for the owner to approve each month', 'check'],
+        ['commission_statement_day', 'On this day of the month (for the month before)', 'number'],
+      ], note: 'Approved statements are emailed to accounting to add to QuickBooks Payroll as Commission; Commissions & goals → Monthly statements.' },
+      { title: 'Supplier bills', fields: [
+        ['bill_approval', 'Received supplier invoices need the owner’s or an administrator’s approval before they go to QuickBooks to pay', 'check'],
+        ['bill_auto_approve_under', 'Approve automatically when under this amount ($, 0 = never)', 'number'],
+        ['bill_terms_days', 'Due this many days after the invoice date (when the invoice doesn’t say)', 'number'],
+      ], note: 'Approved bills go to QuickBooks within seconds (account chosen on the Accounting page) and are paid there with bill pay; they’re marked paid here when QuickBooks shows them paid.' },
       { title: 'Online booking (optional)', intro: html`<p class="small muted" style="margin-top:0">Off: customers <b>request</b> service in the portal with a preferred day and time of day, and the office calls to arrange it. On: they can also pick an open time slot themselves.</p>`, fields: [
         ['online_booking', 'Let customers pick an open time themselves (optional)', 'check'],
         ['booking_mode', 'When a customer books', 'select', [['confirm', 'Hold the time; the office assigns a technician and confirms'], ['instant', 'Assign a free technician and confirm right away']]],

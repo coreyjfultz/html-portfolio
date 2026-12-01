@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   company_license: '',
   tax_rate: '0',
   payment_terms_days: '30',
+  labor_burden_pct: '20', commission_statements: '1', commission_statement_day: '1',
+  bill_approval: '1', bill_auto_approve_under: '0', bill_terms_days: '30', qbo_bill_account: '',
   auto_billing: '0', bill_days_ahead: '10', bill_hour: '7', autopay_retry_days: '3,7', autobill_last_run: '',
   online_booking: '0', booking_mode: 'confirm', booking_slot_hours: '2', booking_notice_hours: '24', booking_days: '14', booking_types: 'service,maintenance,inspection,estimate',
   default_labor_rate: '95',
@@ -269,6 +271,13 @@ function migrate(db) {
     -- Job costing: hours adjusted by the office per person, weekly gas prices.
     CREATE TABLE IF NOT EXISTS job_labor (service_call_id INTEGER NOT NULL REFERENCES service_calls(id) ON DELETE CASCADE, technician_id INTEGER NOT NULL, onsite_hours REAL, drive_hours REAL, edited_by TEXT, PRIMARY KEY (service_call_id, technician_id));
     CREATE TABLE IF NOT EXISTS gas_prices (week TEXT PRIMARY KEY, price REAL NOT NULL, source TEXT);
+    -- Pay rates (HR/owner/admin): cost per hour for estimates and job costing; link to the QuickBooks employee.
+    CREATE TABLE IF NOT EXISTS employee_pay (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      technician_id INTEGER UNIQUE REFERENCES technicians(id) ON DELETE CASCADE, pay_type TEXT NOT NULL DEFAULT 'hourly', rate REAL, burden_pct REAL,
+      hours_per_year REAL NOT NULL DEFAULT 2080, source TEXT NOT NULL DEFAULT 'manual', qbo_employee_id TEXT, qbo_name TEXT, notes TEXT, updated_by TEXT, updated_at TEXT);
+    -- Monthly commission statements: owner approves, then they're paid through payroll.
+    CREATE TABLE IF NOT EXISTS commission_statements (id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'pending',
+      total REAL NOT NULL DEFAULT 0, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), approved_by TEXT, approved_at TEXT, paid_at TEXT, paid_by TEXT);
     -- Automatic billing: each autopay charge attempt (paid / processing / failed) for retries and history.
     CREATE TABLE IF NOT EXISTS autopay_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
       attempted_at TEXT NOT NULL, result TEXT NOT NULL, detail TEXT);
@@ -631,6 +640,7 @@ function migrate(db) {
   if (!ncols.has('updated_at')) db.exec('ALTER TABLE notifications ADD COLUMN updated_at TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_customer ON notifications(customer_id, id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_provider ON notifications(provider_id)');
+  if (!db.prepare('PRAGMA table_info(commissions)').all().some(c => c.name === 'statement_id')) db.exec('ALTER TABLE commissions ADD COLUMN statement_id INTEGER REFERENCES commission_statements(id) ON DELETE SET NULL');
   if (!db.prepare('PRAGMA table_info(route_cache)').all().some(c => c.name === 'meters')) db.exec('ALTER TABLE route_cache ADD COLUMN meters REAL');
   if (!db.prepare('PRAGMA table_info(qbo_map)').all().some(c => c.name === 'dirty')) db.exec('ALTER TABLE qbo_map ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT');

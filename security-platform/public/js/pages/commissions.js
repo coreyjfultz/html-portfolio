@@ -4,7 +4,7 @@
 //  * Plans (owners/admins): each salesperson's rates, when commission is earned, and their monthly base.
 //  * Goals: this month's sales, new monthly revenue and deals against each person's base.
 // Salespeople see only their own commissions and goals.
-import { html, mount, $, $$, money, dataTable, promptForm, toast, fmtDate, raw } from '../ui.js';
+import { html, mount, $, $$, money, dataTable, promptForm, toast, fmtDate, raw, confirmDialog } from '../ui.js';
 import { GET, PUT, POST } from '../api.js';
 import { can, refresh, state } from '../app.js';
 
@@ -20,7 +20,8 @@ const planText = p => {
 export async function render(view, _, query) {
   const tab = query.tab || 'list';
   const manage = can.manage();
-  const tabs = [['list', 'Commissions'], ['goals', 'Goals'], ...(manage ? [['plans', 'Plans & goals setup']] : [])];
+  const payroll = can.manage() || can.billing();
+  const tabs = [['list', 'Commissions'], ['goals', 'Goals'], ...(payroll ? [['payroll', 'Monthly statements (payroll)']] : []), ...(manage ? [['plans', 'Plans & goals setup']] : [])];
   mount(view, html`
     <div class="page-head"><div><h1>Commissions & goals</h1><div class="sub">${manage ? 'What each salesperson has earned, their plan, and how they are doing against their monthly base' : 'What you have earned and how you are doing this month'}</div></div></div>
     <div class="tabs">${tabs.map(([k, l]) => html`<button class="${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`)}</div>
@@ -28,6 +29,7 @@ export async function render(view, _, query) {
   $$('[data-tab]', view).forEach(b => b.addEventListener('click', () => { location.hash = `#/commissions?tab=${b.dataset.tab}`; }));
   const pane = $('[data-pane]', view);
   if (tab === 'plans' && manage) return plans(pane);
+  if (tab === 'payroll' && payroll) return statements(pane, query);
   if (tab === 'goals') return goals(pane, query);
   return list(pane, query);
 }
@@ -156,6 +158,59 @@ async function goals(pane, query) {
       ${query.user ? html`<a class="btn sm ghost" href="#/commissions?tab=goals&month=${month}">Show everyone</a>` : ''}</div>
     ${d.people.length ? html`<div class="grid g3">${d.people.map(p => personCard(p, p.month_done_pct))}</div>` : html`<div class="empty">No salespeople with a base yet.${can.manage() ? html` Set one under <a href="#/commissions?tab=plans">Plans & goals setup</a>.` : ''}</div>`}`);
   $('[data-month]', pane).addEventListener('change', e => { location.hash = `#/commissions?tab=goals&month=${e.target.value}`; });
+}
+
+// ------------------------------------------------------------------ monthly statements → payroll
+const ST_BADGE = { pending: ['waiting for the owner', 'warn'], approved: ['approved — add to payroll', ''], paid: ['paid in payroll', 'ok'] };
+async function statements(pane, query) {
+  const d = await GET('/api/commissions/statements');
+  const id = Number(query.id) || d.statements[0]?.id;
+  mount(pane, html`
+    <div class="note" style="margin-bottom:14px">Salespeople are paid commission <b>through payroll</b> (it's wages). Early each month, last month's earned commissions become a statement.
+      The <b>owner approves</b> it (and can take a line off until next month); accounting gets the list by email, adds each amount to the next <b>QuickBooks Payroll</b> run as <i>Commission</i>, then marks it paid here with the payroll date. Salespeople are emailed at each step.</div>
+    <div class="filters">
+      <select data-st aria-label="Statement">${d.statements.map(st => html`<option value="${st.id}" ${st.id === id ? 'selected' : ''}>${new Date(`${st.period}-15T12:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} — ${money(st.total)} (${ST_BADGE[st.status]?.[0] || st.status})</option>`)}</select>
+      ${d.waiting.n ? html`<span class="small muted">${d.waiting.n} earned commission${d.waiting.n === 1 ? '' : 's'} (${money(d.waiting.t)}) not on a statement yet</span>` : ''}
+      ${can.manage() ? html`<button class="btn sm" data-make>Make a statement now</button>` : ''}
+    </div>
+    <div data-detail>${d.statements.length ? '' : html`<div class="empty">No statements yet. The first one is made on the statement day (Settings → Automatic billing), or press “Make a statement now”.</div>`}</div>`);
+  $('[data-st]', pane)?.addEventListener('change', e => { location.hash = `#/commissions?tab=payroll&id=${e.target.value}`; });
+  $('[data-make]', pane)?.addEventListener('click', () => promptForm({
+    title: 'Make a commission statement', fields: [{ name: 'period', label: 'For the month (earned up to its end)', type: 'month', value: new Date(new Date().setDate(0)).toISOString().slice(0, 7) }],
+    onSubmit: async v => { const st = await POST('/api/commissions/statements', v); location.hash = `#/commissions?tab=payroll&id=${st.id}`; },
+  }));
+  if (!id) return;
+  const st = await GET(`/api/commissions/statements/${id}`);
+  const [label, cls] = ST_BADGE[st.status] || [st.status, ''];
+  mount($('[data-detail]', pane), html`
+    <div class="kpis"><div class="kpi"><div class="label">${st.label}</div><div class="value">${money(st.total)}</div><div class="hint"><span class="badge ${cls}">${label}</span></div></div>
+      <div class="kpi"><div class="label">Approved</div><div class="value" style="font-size:16px">${st.approved_by ? `${st.approved_by}` : '—'}</div><div class="hint">${st.approved_at ? fmtDate(st.approved_at) : ''}</div></div>
+      <div class="kpi"><div class="label">Paid in payroll</div><div class="value" style="font-size:16px">${st.paid_at ? fmtDate(st.paid_at) : '—'}</div><div class="hint">${st.paid_by || ''}</div></div></div>
+    <div class="row" style="gap:8px;margin-bottom:12px">
+      ${st.status === 'pending' && d.can_approve ? html`<button class="btn primary" data-approve>Approve ${money(st.total)}</button>` : ''}
+      ${st.status === 'pending' && !d.can_approve ? html`<span class="small muted">Waiting for the owner to approve.</span>` : ''}
+      ${st.status === 'approved' && d.can_pay ? html`<button class="btn primary" data-paid>Paid in payroll…</button>` : ''}
+      <button class="btn" data-csv>Download for payroll (CSV)</button><button class="btn" data-print>Print</button></div>
+    <div class="card"><div class="card-head"><h2>For QuickBooks Payroll: add as Commission</h2></div><div class="card-body flush">${dataTable({
+      rows: st.people, columns: [
+        { label: 'Employee in QuickBooks', render: p => html`<b>${p.qbo_name || p.name}</b>${p.qbo_name ? '' : html`<div class="small muted">not linked: Team → Pay rates → Match with QuickBooks</div>`}` },
+        { label: 'Deals', render: p => p.lines.length, cls: 'num' }, { label: 'Commission', render: p => html`<b>${money(p.total)}</b>`, cls: 'num' }] })}</div></div>
+    <div class="card" style="margin-top:14px"><div class="card-head"><h2>Every deal on it</h2></div><div class="card-body flush">${dataTable({
+      rows: st.people.flatMap(p => p.lines), columns: [
+        { label: 'Salesperson', render: l => l.salesperson }, { label: 'Deal', render: l => html`<a href="#/proposals/${l.proposal_id}">#${l.proposal_number}</a> ${l.customer}` },
+        { label: 'Earned', render: l => fmtDate(l.earned_at) }, { label: 'Commission', render: l => html`${money(l.final)}${l.adjust_note ? html`<div class="small muted">${l.adjust_note}</div>` : ''}`, cls: 'num' },
+        ...(st.status === 'pending' && d.can_approve ? [{ label: '', cls: 'actions-cell', render: l => html`<button class="btn sm ghost" data-out="${l.id}" title="Moves it to next month's statement">Not this month</button>` }] : [])] })}</div></div>`);
+  $('[data-approve]', pane)?.addEventListener('click', async () => {
+    if (!await confirmDialog(`Approve ${money(st.total)} of commission for ${st.label}? Accounting will add it to the next payroll.`, { okLabel: 'Approve' })) return;
+    await POST(`/api/commissions/statements/${st.id}/approve`, {}); toast('Approved. Accounting and the salespeople have been emailed.'); statements(pane, query);
+  });
+  $('[data-paid]', pane)?.addEventListener('click', () => promptForm({
+    title: 'Paid in payroll', fields: [{ name: 'payroll_date', label: 'Payroll pay date', type: 'date', value: new Date().toISOString().slice(0, 10) }],
+    onSubmit: async v => { await POST(`/api/commissions/statements/${st.id}/paid`, v); toast('Marked paid'); statements(pane, query); },
+  }));
+  $$('[data-out]', pane).forEach(b => b.addEventListener('click', async () => { await POST(`/api/commissions/statements/${st.id}/remove`, { commission_id: Number(b.dataset.out) }); statements(pane, query); }));
+  $('[data-csv]', pane).addEventListener('click', () => downloadCsv(`commissions-${st.period}.csv`, [['Employee', 'Pay type', 'Amount', 'Deals', 'Period'], ...st.people.map(p => [p.qbo_name || p.name, 'Commission', p.total.toFixed(2), p.lines.length, st.period])]));
+  $('[data-print]', pane).addEventListener('click', () => window.print());
 }
 
 /** Dashboard card: this month against the base (own, or everyone's for owners/accounting). */

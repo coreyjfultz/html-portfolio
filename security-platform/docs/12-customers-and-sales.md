@@ -236,6 +236,14 @@ Use any mix of the three rates; each deal keeps the rates of the day it was sign
 - **Mark selected paid** (owners/admins/accounting): tick earned lines and mark them paid, e.g. with payroll. Paid lines are locked.
 - Filter by status, salesperson and dates; **Export CSV** for payroll.
 
+### Paying commission through payroll
+
+Salespeople are employees, so commission is paid as **wages through payroll** (QuickBooks Payroll), not straight from the app. **Commissions & goals → Monthly statements**:
+
+1. On the statement day (the 1st by default; Settings → Automatic billing & booking), last month's **earned, unpaid** commissions become a statement, and the **owner** gets an alert.
+2. The owner looks it over, can move a line to next month (**Not this month**), and **approves** it. Accounting gets an email listing each salesperson by their QuickBooks name and amount; each salesperson gets an email saying what was approved.
+3. Accounting adds each amount to the next **QuickBooks Payroll** run as *Commission* (or uses **Download for payroll (CSV)**), then presses **Paid in payroll** with the pay date. The commissions are marked paid and the salespeople are told.
+
 ### Goals ("the base")
 
 The **Goals** tab (and the **Sales goals** dashboard card) shows each salesperson's month: sales, new monthly revenue and deals against their base, with **on pace / behind / base met**. In the first days of each month, if someone finished last month **under their base**, the owner, administrators and that salesperson get an alert.

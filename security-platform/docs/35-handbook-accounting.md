@@ -10,6 +10,8 @@ For whoever keeps the money side: invoicing jobs, the monthly billing run (month
 
 > **Automatic billing:** once it's turned on (Settings → Automatic billing & booking), recurring invoices are created and sent by themselves and autopay customers are charged on the due date, with retries. Your job becomes the morning **billing summary** email, the **autopay declined** alerts, and **Reports → Invoices to print & mail** for customers on mail.
 
+> **Payroll and bills:** when the owner approves the monthly **commission statement** you get an email with each salesperson's QuickBooks name and amount: add them to the next QuickBooks Payroll run as *Commission*, then press **Paid in payroll** on the statement. Approved **supplier bills** appear in QuickBooks as bills within seconds; pay them there with bill pay and they're marked paid here.
+
 ## 1. Daily
 
 - [ ] **Clock in.**

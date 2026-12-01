@@ -36,6 +36,14 @@ Everyone else sees **My recent punches**.
 
 ---
 
+## Pay rates
+
+**Team → Pay rates** (HR, the owner and administrators change them; accounting can look; nobody else sees this page).
+
+For each person: paid **by the hour** or a **yearly salary**, the rate, and a **burden** % for payroll taxes, workers' comp and benefits (blank = the company default, e.g. 20%). Their **cost per hour** = hourly pay (or salary ÷ working hours a year, 2,080 by default) × (1 + burden). For a technician this becomes their *hourly cost to company*, which the sales **profit estimate** and **job costing** use. The amount is never written to the activity log.
+
+**Match with QuickBooks** (with QuickBooks connected) links each person to their QuickBooks employee, by email and then by name, so commission statements show the names payroll knows. QuickBooks shares an employee's **cost rate** (on their QuickBooks profile) but not the pay rates inside QuickBooks Payroll, which outside apps can't read: set a person to *Keep up to date from QuickBooks* to use the cost rate (refreshed daily), or enter the pay here.
+
 ## Time off
 
 **Menu → Time off.**

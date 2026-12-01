@@ -6,6 +6,7 @@ import { DATA_DIR, getSettings, tx } from './db.js';
 import { HttpError, adjustStock, create, round2, nowLocal, todayLocal } from './resources.js';
 import { audit } from './security.js';
 import { extractWithClaude, aiConfigured } from './extract.js';
+import { billReceived } from './vendorbills.js';
 
 export const FILES_DIR = path.join(DATA_DIR, 'invoices');
 const MAX_FILE = 20 * 1024 * 1024;
@@ -276,6 +277,7 @@ export function receive(db, id, user, { record_expense = true, allowDuplicate = 
     db.prepare(`UPDATE purchase_invoices SET status = 'received', received_at = ?, expense_id = ?, review_note = NULL, updated_at = datetime('now','localtime') WHERE id = ?`)
       .run(nowLocal(), expenseId, id);
     audit(db, user, 'receive supplier invoice', 'purchase_invoices', id, `${todo.length} lines into ${loc ? 'vehicle ' + loc : 'warehouse'}`);
+    billReceived(db, id); // now it needs paying: approval, then a bill in QuickBooks
     return { ok: true, lines: todo.length, expense_id: expenseId };
   });
 }

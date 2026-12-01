@@ -60,6 +60,8 @@ Guides: [20 — Email](20-integrations.md#email-smtp), [18 — Twilio](18-phone-
 | Days before the 1st to create invoices | 10 | Unless the recurring charge has its own. |
 | Run each day after this hour | 7 | |
 | Retry declined autopay after | 3,7 | Days after the first decline. |
+| Make a commission statement each month / on day | on / 1 | For the owner to approve, then payroll ([12](12-customers-and-sales.md#paying-commission-through-payroll)). |
+| Supplier invoices need approval / auto-approve under / due after | on / $0 / 30 days | [16 — Paying suppliers](16-billing-and-accounting.md#paying-suppliers-through-quickbooks). |
 | Let customers pick an open time themselves (optional) | off | Off: customers request service with a preferred day and time of day. On: they can also pick a slot ([12 — Online booking](12-customers-and-sales.md#online-booking)). |
 | When a customer books | hold & confirm | Or *instant*: assign a free technician and confirm. |
 | Slot length / minimum notice / days ahead | 2 h / 24 h / 14 days | |

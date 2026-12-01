@@ -22,7 +22,7 @@ import { registerPhoneTrackRoutes } from './phonetrack.js';
 import { importExpenses, accountMapping, setAccountCategory } from './qboexpenses.js';
 import { registerBudgetRoutes } from './budget.js';
 import { registerCommsRoutes, smsInboundUrl, smsStatusUrl } from './comms.js';
-import { registerCommissionRoutes } from './commissions.js';
+import { registerCommissionRoutes, registerStatementRoutes } from './commissions.js';
 import { registerReportHubRoutes } from './reporthub.js';
 import { registerImportRoutes } from './importer.js';
 import { validStockLocation } from './offices.js';
@@ -80,6 +80,8 @@ import { G, ROLES } from '../public/js/schema.js';
 import { render as renderMessage, registerTemplateRoutes, registerRmrRoutes } from './templates.js';
 import { billingPlan, lineFor, monthsOf, createMonthlyInvoice, registerAutoBillingRoutes } from './autobill.js';
 import { registerBookingAdminRoutes } from './booking.js';
+import { registerPayRateRoutes } from './payrates.js';
+import { registerBillRoutes } from './vendorbills.js';
 const ALL = G.all;
 const MANAGE = G.manage;
 const BILLING = G.billing;
@@ -448,7 +450,7 @@ export function buildRoutes() {
     const errors = db.prepare("SELECT entity, local_id, error, synced_at FROM qbo_map WHERE error IS NOT NULL ORDER BY synced_at DESC LIMIT 50").all();
     const synced = db.prepare("SELECT entity, COUNT(*) AS n FROM qbo_map WHERE qbo_id IS NOT NULL AND error IS NULL GROUP BY entity").all();
     return { has_app: !!(c.clientId && c.clientSecret), client_id: c.clientId, env: c.env, connected: qboConnected(db), company: c.company, item_id: c.itemId, tax_item_id: c.taxItemId,
-      auto_sync: c.autoSync, sync_drafts: c.syncDrafts, last_sync: c.lastSync, redirect_uri: c.redirectUri, errors, synced: Object.fromEntries(synced.map(x => [x.entity, x.n])),
+      auto_sync: c.autoSync, sync_drafts: c.syncDrafts, bill_account: getSettings(db).qbo_bill_account || '', last_sync: c.lastSync, redirect_uri: c.redirectUri, errors, synced: Object.fromEntries(synced.map(x => [x.entity, x.n])),
       expenses: { on: getSettings(db).qbo_import_expenses !== '0', from: getSettings(db).qbo_expenses_from || `${todayLocal().slice(0, 4)}-01-01`, last: getSettings(db).qbo_expenses_synced || null,
         count: db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE source = 'quickbooks'").get().n, linked: db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE qbo_id IS NOT NULL AND source <> 'quickbooks'").get().n } };
   });
@@ -458,6 +460,7 @@ export function buildRoutes() {
     if ('qbo_environment' in body) up.run('qbo_environment', body.qbo_environment === 'production' ? 'production' : 'sandbox');
     if ('qbo_auto_sync' in body) up.run('qbo_auto_sync', body.qbo_auto_sync ? '1' : '0');
     if ('qbo_sync_drafts' in body) up.run('qbo_sync_drafts', body.qbo_sync_drafts ? '1' : '0');
+    if ('qbo_bill_account' in body) up.run('qbo_bill_account', String(body.qbo_bill_account || ''));
     if ('qbo_import_expenses' in body) up.run('qbo_import_expenses', body.qbo_import_expenses ? '1' : '0');
     if ('qbo_expenses_from' in body) {
       if (body.qbo_expenses_from && !/^\d{4}-\d{2}-\d{2}$/.test(body.qbo_expenses_from)) throw new HttpError(400, 'Pick a start date');
@@ -511,6 +514,9 @@ export function buildRoutes() {
   registerTemplateRoutes(r);
   registerImportRoutes(r);
   registerAutoBillingRoutes(r);
+  registerPayRateRoutes(r);
+  registerStatementRoutes(r);
+  registerBillRoutes(r);
   registerBookingAdminRoutes(r);
   registerRmrRoutes(r);
 
