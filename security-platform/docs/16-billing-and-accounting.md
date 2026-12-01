@@ -204,11 +204,13 @@ The dashboard shows the headline numbers (MRR, billed and collected this month, 
 
 After a one-time connection ([20](20-integrations.md#quickbooks-online)), Covenant Systems keeps QuickBooks Online up to date by itself:
 
-- **Customers** are created/updated in QuickBooks.
-- **Invoices** are created, and later **edits and voids** are sent too.
+- **Real time:** a new invoice is in QuickBooks **within a few seconds** of being created here (the short pause lets an invoice's lines go together). Edits, voids and payments follow the same way.
+- **Customers** are created in QuickBooks with their first invoice.
+- **Draft invoices** go too, as soon as they're created (untick *Send draft invoices too* to wait until they're sent). Deleting a draft here deletes it in QuickBooks.
 - **Payments** are recorded against the matching invoices.
+- **If QuickBooks can't be reached** (or refuses something), it's retried every 5 minutes and the office gets an alert with the reason. Nothing is lost or sent twice.
 
-**Sync now** pushes anything pending immediately; otherwise it happens automatically. The page shows the last sync and any item that failed, with the reason (e.g. a QuickBooks setting). **Disconnect** stops syncing (nothing is deleted in QuickBooks).
+**Sync now** pushes anything pending immediately. The page shows the last sync and any item that failed, with the reason (e.g. a QuickBooks setting). **Disconnect** stops syncing (nothing is deleted in QuickBooks). History imported from WorkHorse is never sent (it's already in QuickBooks).
 
 Choose the QuickBooks **item** used for invoice lines and for sales tax on the Accounting page. Ask your accountant which to use.
 

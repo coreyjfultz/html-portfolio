@@ -134,7 +134,8 @@ test('company holidays: US preset with observed dates, not counted as time off, 
   assert.equal(pre.find(h => h.key === 'independence').date, '2027-07-05', 'July 4 2027 is a Sunday → observed Monday');
   assert.equal(pre.find(h => h.key === 'thanksgiving').date, '2027-11-25');
   assert.equal(pre.find(h => h.key === 'memorial').date, '2027-05-31');
-  const h = day(50);
+  // A weekday after the vacation week booked above (a fixed offset can land inside it).
+  const h = new Date(new Date(ids.fri + 'T12:00:00').getTime() + 4 * 864e5).toISOString().slice(0, 10);
   await owner.post('/api/holidays', { holidays: [{ date: h, name: 'Company picnic' }] });
   assert.equal((await tess.post('/api/holidays', { date: h, name: 'x' })).status, 403);
   assert.equal((await tess.get(`/api/holidays?from=${day(0)}&to=${day(60)}`)).data[0].name, 'Company picnic');

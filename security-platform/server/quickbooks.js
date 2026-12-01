@@ -5,6 +5,7 @@ import { getSettings } from './db.js';
 import { HttpError, round2, todayLocal, registerHooks } from './resources.js';
 import { encrypt, decrypt, audit } from './security.js';
 import { appUrl, queue } from './notify.js';
+import { raiseAlert } from './alerts.js';
 
 const AUTH_URL = 'https://appcenter.intuit.com/connect/oauth2';
 const OAUTH = () => process.env.QBO_OAUTH_BASE || 'https://oauth.platform.intuit.com';
@@ -23,7 +24,7 @@ export function qboConfig(db) {
     env: s.qbo_environment || 'sandbox',
     realm: s.qbo_realm_id, company: s.qbo_company_name,
     access: dec(s.qbo_access), refresh: dec(s.qbo_refresh), accessExpires: Number(s.qbo_access_expires) || 0,
-    itemId: s.qbo_item_id, taxItemId: s.qbo_tax_item_id, autoSync: s.qbo_auto_sync === '1', lastSync: s.qbo_last_sync,
+    itemId: s.qbo_item_id, taxItemId: s.qbo_tax_item_id, autoSync: s.qbo_auto_sync === '1', syncDrafts: s.qbo_sync_drafts !== '0', lastSync: s.qbo_last_sync,
     redirectUri: `${appUrl(db)}/api/qbo/callback`,
   };
 }
@@ -184,11 +185,19 @@ async function syncPayment(db, id) {
   mapSet(db, 'payment', id, r.Payment.Id, r.Payment.SyncToken);
 }
 
+// One sync at a time (a second request waits for the first), so nothing is ever sent twice.
+let chain = Promise.resolve();
 /** Send every new/changed invoice and payment to QuickBooks. Safe to run as often as you like. */
-export async function syncAll(db, { user } = {}) {
+export function syncAll(db, opts = {}) {
+  const run = chain.then(() => syncAllNow(db, opts));
+  chain = run.catch(() => {});
+  return run;
+}
+async function syncAllNow(db, { user, quiet = false } = {}) {
   const result = { invoices: 0, payments: 0, errors: [] };
+  const drafts = qboConfig(db).syncDrafts;
   const invoices = db.prepare(`SELECT i.id, i.number FROM invoices i LEFT JOIN qbo_map m ON m.entity = 'invoice' AND m.local_id = i.id
-    WHERE i.status <> 'draft' AND (m.local_id IS NULL OR m.error IS NOT NULL OR m.dirty = 1) AND COALESCE(m.qbo_id, '') NOT LIKE 'skip:%'
+    WHERE (i.status <> 'draft' OR ${drafts ? 1 : 0} = 1) AND (m.local_id IS NULL OR m.error IS NOT NULL OR m.dirty = 1) AND COALESCE(m.qbo_id, '') NOT LIKE 'skip:%'
       AND NOT (i.status = 'void' AND m.qbo_id IS NULL) ORDER BY i.id LIMIT 500`).all();
   for (const i of invoices) {
     try { await syncInvoice(db, i.id); result.invoices++; } catch (e) { mapSet(db, 'invoice', i.id, null, null, e.message); result.errors.push(`Invoice #${i.number}: ${e.message}`); }
@@ -200,16 +209,31 @@ export async function syncAll(db, { user } = {}) {
     try { await syncPayment(db, p.id); result.payments++; } catch (e) { mapSet(db, 'payment', p.id, null, null, e.message); result.errors.push(`Payment ${p.id}: ${e.message}`); }
   }
   put(db, 'qbo_last_sync', new Date().toISOString());
-  audit(db, user || { name: 'QuickBooks sync' }, 'quickbooks sync', null, null, `${result.invoices} invoices, ${result.payments} payments, ${result.errors.length} errors`);
+  if (!quiet || result.invoices || result.payments || result.errors.length) audit(db, user || { name: 'QuickBooks sync' }, 'quickbooks sync', null, null, `${result.invoices} invoices, ${result.payments} payments, ${result.errors.length} errors`);
+  // Something won't go through: tell the office (once a day per problem), with the reason.
+  if (result.errors.length) raiseAlert(db, { kind: 'qbo_sync', severity: 'warn', roles: 'owner,admin,accounting', link: '#/accounting', dedupeHours: 24,
+    title: `QuickBooks: ${result.errors.length} item${result.errors.length === 1 ? '' : 's'} didn't sync`, body: result.errors.slice(0, 5).join('\n') });
   return result;
 }
 
 let autoTimer = null;
-/** With auto-sync on, changes are pushed a little after they happen (batched). */
+/**
+ * Real time: with auto-sync on, a change goes to QuickBooks about 2 seconds after it happens (just long
+ * enough for an invoice's lines and payments, saved one after another, to go together).
+ */
 export function scheduleAutoSync(db) {
   if (!qboConnected(db) || !qboConfig(db).autoSync || autoTimer) return;
-  autoTimer = setTimeout(() => { autoTimer = null; queue(() => syncAll(db).catch(e => console.error('QuickBooks sync:', e.message))); }, 15000);
+  const delay = Number(process.env.QBO_SYNC_DELAY_MS ?? 2000);
+  autoTimer = setTimeout(() => { autoTimer = null; syncAll(db, { quiet: true }).catch(e => console.error('QuickBooks sync:', e.message)); }, delay);
   autoTimer.unref?.();
+}
+/** Every 5 minutes: retry anything that didn't go through (QuickBooks down, internet out…). */
+export function scheduleSyncRetry(db) {
+  setInterval(() => {
+    if (!qboConnected(db) || !qboConfig(db).autoSync) return;
+    const waiting = db.prepare("SELECT 1 FROM qbo_map WHERE (error IS NOT NULL OR dirty = 1) AND COALESCE(qbo_id,'') NOT LIKE 'skip:%' LIMIT 1").get();
+    if (waiting) syncAll(db, { quiet: true }).catch(e => console.error('QuickBooks retry:', e.message));
+  }, 5 * 60e3).unref?.();
 }
 
 // ------------------------------------------------------------------ export files
@@ -283,7 +307,20 @@ export function markInvoiceDirty(db, invoiceId) {
   scheduleAutoSync(db);
 }
 // Every change to an invoice, its lines or its payments marks it for re-sync.
-registerHooks('invoices', { afterSave: (db, row) => markInvoiceDirty(db, row.id) });
+registerHooks('invoices', {
+  afterSave: (db, row) => markInvoiceDirty(db, row.id),
+  // A (draft) invoice deleted here is deleted in QuickBooks too.
+  beforeDelete(db, row) {
+    const m = mapGet(db, 'invoice', row.id);
+    if (!m?.qbo_id || String(m.qbo_id).startsWith('skip:') || !qboConnected(db)) return;
+    db.prepare("DELETE FROM qbo_map WHERE entity = 'invoice' AND local_id = ?").run(row.id);
+    const run = chain.then(async () => {
+      const cur = (await qbo(db, 'GET', `/invoice/${m.qbo_id}`)).Invoice;
+      await qbo(db, 'POST', '/invoice?operation=delete', { Id: m.qbo_id, SyncToken: cur.SyncToken });
+    });
+    chain = run.catch(e => { console.error('QuickBooks delete:', e.message); raiseAlert(db, { kind: 'qbo_sync', severity: 'warn', roles: 'owner,admin,accounting', link: '#/accounting', title: `QuickBooks: invoice #${row.number} was deleted here but not in QuickBooks`, body: e.message }); });
+  },
+});
 for (const name of ['invoice_items', 'payments']) {
   registerHooks(name, { afterSave: (db, row) => markInvoiceDirty(db, row.invoice_id), afterDelete: (db, row) => markInvoiceDirty(db, row.invoice_id) });
 }

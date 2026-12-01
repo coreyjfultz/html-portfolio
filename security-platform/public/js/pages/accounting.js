@@ -35,7 +35,8 @@ export async function render(view, _, query) {
             <div class="field"><label for="it">Post sales to this QuickBooks product/service</label><select id="it" name="qbo_item_id"><option value="">Choose…</option>${items.map(i => html`<option value="${i.id}" ${i.id === st.item_id ? raw('selected') : ''}>${i.name} (${i.type})</option>`)}</select></div>
             <div class="field"><label for="tx">Post sales tax to</label><select id="tx" name="qbo_tax_item_id"><option value="">Same as above</option>${items.map(i => html`<option value="${i.id}" ${i.id === st.tax_item_id ? raw('selected') : ''}>${i.name}</option>`)}</select>
               <span class="help">Tax calculated here is sent as its own line so totals match exactly. Ask your accountant which item to use.</span></div>`}
-            <label class="row"><input type="checkbox" name="qbo_auto_sync" ${st.auto_sync ? raw('checked') : ''}> Sync automatically as invoices and payments change</label>
+            <label class="row"><input type="checkbox" name="qbo_auto_sync" ${st.auto_sync ? raw('checked') : ''}> Real-time sync: send invoices, payments and customers to QuickBooks within seconds of every change</label>
+            <label class="row"><input type="checkbox" name="qbo_sync_drafts" ${st.sync_drafts ? raw('checked') : ''}> Send draft invoices too, as soon as they're created (deleting a draft here deletes it there)</label>
             <div class="row"><button class="btn primary">Save</button><button type="button" class="btn" data-sync>Sync now</button><button type="button" class="btn ghost danger" data-disc>Disconnect</button></div></form>`
         : html`
           <ol class="small" style="padding-left:18px;margin-top:0">
@@ -89,7 +90,7 @@ export async function render(view, _, query) {
   $('[data-map]', view)?.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;
-    await PUT('/api/qbo/settings', { qbo_item_id: f.qbo_item_id?.value, qbo_tax_item_id: f.qbo_tax_item_id?.value, qbo_auto_sync: f.qbo_auto_sync.checked });
+    await PUT('/api/qbo/settings', { qbo_item_id: f.qbo_item_id?.value, qbo_tax_item_id: f.qbo_tax_item_id?.value, qbo_auto_sync: f.qbo_auto_sync.checked, qbo_sync_drafts: f.qbo_sync_drafts.checked });
     toast('Saved');
   });
   $('[data-sync]', view)?.addEventListener('click', async e => {

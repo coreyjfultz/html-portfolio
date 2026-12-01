@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS = {
   travel_check: 'on', travel_buffer_min: '10', map_tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   stripe_secret: '', stripe_webhook_secret: '', stripe_ach: '1',
   qbo_client_id: '', qbo_client_secret: '', qbo_environment: 'sandbox', qbo_realm_id: '', qbo_company_name: '',
-  qbo_access: '', qbo_refresh: '', qbo_access_expires: '', qbo_item_id: '', qbo_tax_item_id: '', qbo_auto_sync: '1', qbo_last_sync: '',
+  qbo_access: '', qbo_refresh: '', qbo_access_expires: '', qbo_item_id: '', qbo_tax_item_id: '', qbo_auto_sync: '1', qbo_sync_drafts: '1', qbo_last_sync: '',
   qbo_income_map: '', qbo_actuals_pulled: '', qbo_accounting_method: 'Accrual',
   qbo_import_expenses: '1', qbo_expenses_from: '', qbo_expenses_synced: '', qbo_expense_map: '', // expenses from QuickBooks (purchases and bills)
   export_income_account: '', export_tax_account: '',

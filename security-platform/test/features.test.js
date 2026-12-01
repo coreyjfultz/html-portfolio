@@ -528,7 +528,7 @@ test('QuickBooks Online: connect, sync customers/invoices/payments once, update 
   Object.assign(process.env, { QBO_OAUTH_BASE: fb, QBO_API_BASE: fb, QBO_REVOKE_URL: `${fb}/revoke` });
   try {
     assert.equal((await owner.post('/api/qbo/connect')).status, 400, 'needs app keys first');
-    await owner.put('/api/qbo/settings', { qbo_client_id: 'client-1', qbo_client_secret: 'secret-1' });
+    await owner.put('/api/qbo/settings', { qbo_client_id: 'client-1', qbo_client_secret: 'secret-1', qbo_auto_sync: false }); // syncs by hand here; real-time sync has its own test
     const { url } = (await owner.post('/api/qbo/connect')).data;
     const auth = new URL(url);
     assert.equal(auth.searchParams.get('scope'), 'com.intuit.quickbooks.accounting');
