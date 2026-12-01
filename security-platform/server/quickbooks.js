@@ -6,6 +6,7 @@ import { HttpError, round2, todayLocal, registerHooks } from './resources.js';
 import { encrypt, decrypt, audit } from './security.js';
 import { appUrl, queue } from './notify.js';
 import { raiseAlert } from './alerts.js';
+import { matchCustomer, rememberQboCustomer, existingInvoice } from './qbodupes.js';
 
 const AUTH_URL = 'https://appcenter.intuit.com/connect/oauth2';
 const OAUTH = () => process.env.QBO_OAUTH_BASE || 'https://oauth.platform.intuit.com';
@@ -123,11 +124,16 @@ function mapSet(db, type, localId, qboId, syncToken, error = null) {
 
 async function syncCustomer(db, id) {
   const m = mapGet(db, 'customer', id);
-  if (m?.qbo_id) return m.qbo_id;
+  if (m?.qbo_id && m.qbo_id !== 'new') return m.qbo_id;
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
-  // Reuse a QuickBooks customer with the same name (names must be unique there).
-  const found = (await qboQuery(db, `select Id, SyncToken from Customer where DisplayName = '${qstr(c.name)}'`)).Customer?.[0];
-  if (found) { mapSet(db, 'customer', id, found.Id, found.SyncToken); return found.Id; }
+  // Never make a second copy: reuse the QuickBooks customer with the same name, and stop (for a person
+  // to decide) when the only matches are by email/phone or there are several. "new" = confirmed new.
+  if (m?.qbo_id !== 'new') {
+    const found = (await qboQuery(db, `select Id, SyncToken from Customer where DisplayName = '${qstr(c.name)}'`)).Customer?.[0];
+    if (found) { mapSet(db, 'customer', id, found.Id, found.SyncToken); return found.Id; }
+    const match = await matchCustomer(db, c);
+    if (match) { mapSet(db, 'customer', id, match.id, match.syncToken || null); return match.id; }
+  }
   const body = {
     DisplayName: c.name.slice(0, 100),
     ...(c.type === 'commercial' ? { CompanyName: c.name.slice(0, 100) } : {}),
@@ -138,6 +144,7 @@ async function syncCustomer(db, id) {
   };
   const r = await qbo(db, 'POST', '/customer', body);
   mapSet(db, 'customer', id, r.Customer.Id, r.Customer.SyncToken);
+  rememberQboCustomer({ ...r.Customer, DisplayName: body.DisplayName, PrimaryEmailAddr: body.PrimaryEmailAddr, PrimaryPhone: body.PrimaryPhone });
   return r.Customer.Id;
 }
 
@@ -164,9 +171,15 @@ async function syncInvoice(db, id) {
   if (inv.tax > 0) Line.push({ DetailType: 'SalesItemLineDetail', Amount: inv.tax, Description: `Sales tax (${inv.tax_rate}%)`, SalesItemLineDetail: { ItemRef: { value: cfg.taxItemId || cfg.itemId }, Qty: 1, UnitPrice: inv.tax } });
   const body = { CustomerRef: { value: customerRef }, DocNumber: String(inv.number), TxnDate: inv.issue_date, DueDate: inv.due_date || undefined, Line, PrivateNote: `Covenant Systems invoice #${inv.number}${inv.notes ? ` — ${inv.notes.slice(0, 900)}` : ''}` };
   let r;
-  if (m?.qbo_id) {
-    const cur = (await qbo(db, 'GET', `/invoice/${m.qbo_id}`)).Invoice;
-    r = await qbo(db, 'POST', '/invoice', { ...body, Id: m.qbo_id, SyncToken: cur.SyncToken, sparse: false });
+  // The same invoice number already in QuickBooks: link it if it's this invoice, otherwise stop.
+  if (!m?.qbo_id) {
+    const there = await existingInvoice(db, inv, customerRef);
+    if (there) mapSet(db, 'invoice', id, there.Id, there.SyncToken);
+  }
+  const mm = mapGet(db, 'invoice', id);
+  if (mm?.qbo_id) {
+    const cur = (await qbo(db, 'GET', `/invoice/${mm.qbo_id}`)).Invoice;
+    r = await qbo(db, 'POST', '/invoice', { ...body, Id: mm.qbo_id, SyncToken: cur.SyncToken, sparse: false });
   } else r = await qbo(db, 'POST', '/invoice', body);
   mapSet(db, 'invoice', id, r.Invoice.Id, r.Invoice.SyncToken);
 }

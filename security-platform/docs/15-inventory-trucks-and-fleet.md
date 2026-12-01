@@ -63,6 +63,10 @@ Every movement (received, transferred, used on job SC-1042, counted, returned…
 
 ---
 
+### Where a product was sold
+
+On a product's page, **Where it was sold** lists every invoice line it was on (date, invoice, customer, quantity, amount), plus the proposals and jobs it was on, with totals and **Export CSV**. Parts used on a job carry the product onto the invoice made from the job; older lines that mention the product's SKU are matched too (marked ≈). On invoices, pick the **Product** on a line to link it.
+
 ## Receiving (supplier invoices)
 
 **Menu → Receiving.** Distributor invoices and packing slips become stock without typing them in.

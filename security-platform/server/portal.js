@@ -244,7 +244,7 @@ export function registerPortalRoutes(r) {
       next_visit: upcoming[0] ? publicCall(upcoming[0]) : null,
       to_sign: proposals.map(p => ({ title: p.title, kind: p.kind, number: p.number, total: p.total, monthly: p.monthly_amount, url: signingUrl(db, p.public_token) })),
       open_requests: requests.map(publicCall),
-      monthly: db.prepare(`SELECT COALESCE(SUM(amount / (CASE frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) AS s FROM recurring_charges WHERE customer_id = ? AND active = 1`).get(id).s,
+      monthly: db.prepare(`SELECT COALESCE(SUM(amount),0) AS s FROM recurring_charges WHERE customer_id = ? AND active = 1`).get(id).s,
     };
   });
 

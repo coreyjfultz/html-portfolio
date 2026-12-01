@@ -111,8 +111,10 @@ test('upload, import, check the numbers, import again, remove', async () => {
   assert.equal(db.prepare("SELECT name FROM contacts WHERE customer_id = ?").get(acme.id).name, 'Pat Manager');
   // Subscriptions: pre-tax, taxable, billing starts at WorkHorse's next invoice
   const fire = db.prepare('SELECT * FROM recurring_charges WHERE customer_id = ?').get(acme.id);
-  assert.equal(fire.amount, 120);
+  assert.equal(fire.amount, 40, 'the monthly rate (WorkHorse “Monthly Fee”)');
   assert.equal(fire.frequency, 'quarterly');
+  const { lineFor } = await import('../server/autobill.js');
+  assert.equal(lineFor(fire, '2027-02').unit_price, 120, 'each quarterly bill is 3 months');
   assert.equal(fire.taxable, 1);
   assert.equal(fire.start_month, '2027-02');
   assert.equal(fire.system_type, 'fire alarm');

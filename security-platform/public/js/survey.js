@@ -32,6 +32,7 @@ function thanks(d) {
     <div class="survey-q"><b>Overall, how happy are you with the visit?</b>${stars('rating')}</div>
     <div class="survey-q"><b>How was ${tech}?</b>${stars('tech_rating')}</div>
     <div class="survey-q"><b>Did ${tech} arrive on time?</b><div class="seg survey-seg"><label class="pass"><input type="radio" name="on_time" value="yes"> Yes</label><label class="fail"><input type="radio" name="on_time" value="no"> No</label></div></div>
+    ${d.ask_training ? html`<div class="survey-q"><b>Did ${tech} show you how to use your new system?</b><div class="seg survey-seg"><label class="pass"><input type="radio" name="trained" value="yes"> Yes</label><label class="fail"><input type="radio" name="trained" value="no"> No</label></div></div>` : ''}
     <div class="survey-q"><label for="sv_c"><b>Anything you’d like to tell us?</b> <span class="muted small">(optional)</span></label><textarea id="sv_c" name="comment" rows="3"></textarea></div>
     <label class="check-row"><input type="checkbox" name="contact_ok"> <span>It’s OK to contact me about my answers</span></label>
     <button class="btn primary lg" type="submit" style="margin-top:14px;width:100%">Send</button></form>`);
@@ -45,7 +46,7 @@ function thanks(d) {
     const f = new FormData(form);
     const err = $('[data-err]', form);
     if (!f.get('rating')) { err.textContent = 'Tap the stars to rate the visit.'; err.classList.remove('hidden'); return; }
-    try { thanks(await call('POST', { rating: f.get('rating'), tech_rating: f.get('tech_rating'), on_time: f.get('on_time'), comment: f.get('comment'), contact_ok: !!f.get('contact_ok') })); }
+    try { thanks(await call('POST', { rating: f.get('rating'), tech_rating: f.get('tech_rating'), on_time: f.get('on_time'), trained: f.get('trained'), comment: f.get('comment'), contact_ok: !!f.get('contact_ok') })); }
     catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
   });
 })();

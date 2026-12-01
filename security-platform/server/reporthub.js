@@ -4,6 +4,7 @@
 // the screen shows as a table and can download as CSV.
 import { HttpError, round2, todayLocal } from './resources.js';
 import { G } from '../public/js/schema.js';
+import { agreementAudit } from './officetools.js';
 
 const D = /^\d{4}-\d{2}-\d{2}$/;
 const monthStart = () => `${todayLocal().slice(0, 7)}-01`;
@@ -14,6 +15,12 @@ const officeWhere = (o, alias = 'c') => (o.office_id ? { sql: ` AND ${alias}.off
 
 /** key → { group, title, desc, roles, columns, run(db, o) → rows, totals? } */
 export const REPORTS = {
+  agreement_audit: {
+    group: 'Customers & subscriptions', title: 'Agreement audit', desc: 'Alarm and fire monitoring customers with no signed agreement on file (signed here, or ticked “agreement on file”).', roles: 'salesOrBilling', noDates: true,
+    columns: [['name', 'Customer'], ['type', 'Type'], ['phone', 'Phone'], ['email', 'Email'], ['account_number', 'Monitoring #'], ['systems', 'Monitored'], ['rmr', 'Monthly', 'money'], ['last_signed', 'Last signed anything', 'date']],
+    run(db) { return agreementAudit(db).map(r => ({ ...r, last_signed: r.last_signed ? r.last_signed.slice(0, 10) : '' })); },
+    totals: ['rmr'],
+  },
   // ---------------------------------------------------------------- Sales & deals
   sales_by_person: {
     group: 'Sales & deals', title: 'Sales by salesperson', desc: 'Deals signed, one-time sales and new monthly revenue per salesperson.', roles: 'salesOrBilling',
@@ -194,7 +201,7 @@ export const REPORTS = {
     run(db, o) {
       const of = officeWhere(o);
       return db.prepare(`SELECT c.id, c.name, c.type, COALESCE(f.name,'') AS office, COALESCE(c.phone,'') AS phone, COALESCE(c.email,'') AS email, COALESCE(NULLIF(c.service_city,''), c.city, '') AS city,
-          ROUND(COALESCE((SELECT SUM(r.amount / (CASE r.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)) FROM recurring_charges r WHERE r.customer_id = c.id AND r.active = 1),0),2) AS mrr,
+          ROUND(COALESCE((SELECT SUM(r.amount) FROM recurring_charges r WHERE r.customer_id = c.id AND r.active = 1),0),2) AS mrr,
           ROUND(COALESCE((SELECT SUM(i.total - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0)) FROM invoices i WHERE i.customer_id = c.id AND i.status NOT IN ('draft','void','paid')),0),2) AS balance,
           substr(c.created_at,1,10) AS since
         FROM customers c LEFT JOIN offices f ON f.id = c.office_id WHERE c.status = 'active'${of.sql} ORDER BY c.name COLLATE NOCASE`).all(...of.args);
@@ -221,10 +228,10 @@ export const REPORTS = {
     run(db, o) {
       const of = officeWhere(o);
       return db.prepare(`SELECT substr(l.created_at,1,10) AS date, c.id AS customer_id, c.name AS customer, COALESCE(l.from_stage,'') || ' → ' || l.to_stage AS change, COALESCE(l.reason,'') AS reason, COALESCE(l.user_name,'') AS by,
-          ROUND(COALESCE((SELECT SUM(r.amount / (CASE r.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)) FROM recurring_charges r WHERE r.customer_id = c.id AND r.active = 0),0),2) AS mrr
+          ROUND(COALESCE((SELECT SUM(r.amount) FROM recurring_charges r WHERE r.customer_id = c.id AND r.active = 0),0),2) AS mrr
         FROM customer_stage_log l JOIN customers c ON c.id = l.customer_id WHERE l.to_stage = 'lost' AND substr(l.created_at,1,10) BETWEEN ? AND ?${of.sql}
         UNION ALL
-        SELECT substr(c.updated_at,1,10), c.id, c.name, 'status → inactive', '', '', ROUND(COALESCE((SELECT SUM(r.amount / (CASE r.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)) FROM recurring_charges r WHERE r.customer_id = c.id AND r.active = 0),0),2)
+        SELECT substr(c.updated_at,1,10), c.id, c.name, 'status → inactive', '', '', ROUND(COALESCE((SELECT SUM(r.amount) FROM recurring_charges r WHERE r.customer_id = c.id AND r.active = 0),0),2)
         FROM customers c WHERE c.status = 'inactive' AND c.stage <> 'lost' AND substr(c.updated_at,1,10) BETWEEN ? AND ?${of.sql}
         ORDER BY 1 DESC`).all(o.from, o.to, ...of.args, o.from, o.to, ...of.args);
     },
@@ -307,7 +314,7 @@ export const REPORTS = {
         ['Jobs completed', one(`SELECT COUNT(*) AS v FROM service_calls s JOIN customers c ON c.id = s.customer_id WHERE s.status = 'completed' AND substr(s.completed_at,1,10) BETWEEN ? AND ?${of.sql}`, [...range, ...of.args])],
         ['Open jobs now', one(`SELECT COUNT(*) AS v FROM service_calls s JOIN customers c ON c.id = s.customer_id WHERE s.status IN ('new','scheduled','in progress','on hold')${of.sql}`, of.args)],
         ['Active customers now', one(`SELECT COUNT(*) AS v FROM customers c WHERE c.status = 'active'${of.sql}`, of.args)],
-        ['Monthly recurring revenue now', m(one(`SELECT SUM(r.amount / (CASE r.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)) AS v FROM recurring_charges r JOIN customers c ON c.id = r.customer_id WHERE r.active = 1${of.sql}`, of.args))],
+        ['Monthly recurring revenue now', m(one(`SELECT SUM(r.amount) AS v FROM recurring_charges r JOIN customers c ON c.id = r.customer_id WHERE r.active = 1${of.sql}`, of.args))],
         ['Owed to us now (A/R)', m(one(`SELECT SUM(i.total - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0)) AS v FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status NOT IN ('draft','void','paid')${of.sql}`, of.args))],
       ].map(([measure, value]) => ({ measure, value }));
     },

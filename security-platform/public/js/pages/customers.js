@@ -14,7 +14,7 @@ export async function list(view, _, query) {
   const offices = (await R.list('offices', { active: 1 }).catch(() => [])).filter(o => o.kind !== 'warehouse');
   mount(view, html`
     <div class="page-head"><div><h1>Customers</h1><div class="sub">Residential and commercial accounts</div></div>
-      <div class="actions">${editor ? html`<a class="btn" href="/api/export/customers">Export CSV</a><button class="btn primary" data-new>+ New customer</button>` : ''}</div></div>
+      <div class="actions">${can.manage() ? html`<a class="btn" href="#/duplicates">Duplicates</a>` : ''}${editor ? html`<a class="btn" href="/api/export/customers">Export CSV</a><button class="btn primary" data-new>+ New customer</button>` : ''}</div></div>
     <div class="filters">
       <div class="seg" data-type>
         <button data-v="">All</button><button data-v="residential">Residential</button><button data-v="commercial">Commercial</button></div>

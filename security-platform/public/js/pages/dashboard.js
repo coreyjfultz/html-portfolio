@@ -123,6 +123,14 @@ function renderCard(id, { d, onTest, alerts, alertRow, outToday, office }) {
         <div class="card"><div class="card-head"><h2 style="${od.length ? 'color:var(--bad)' : ''}">Overdue (${od.length})</h2><a href="#/maintenance" class="small">All →</a></div><div class="card-body flush">${table(od, 'Nothing overdue. 🎉')}</div></div>
         <div class="card"><div class="card-head"><h2>Next 30 days (${soon.length})</h2><a href="#/maintenance" class="small">All →</a></div><div class="card-body flush">${table(soon, 'Nothing due in the next 30 days.')}</div></div></div>`);
     }
+    case 'duplicates':
+      return card(id, html`<div class="card"><div class="card-head"><h2>Possible duplicate customers</h2><a href="#/duplicates" class="small">Review →</a></div>
+        <div class="card-body">${d.duplicates?.count ? html`<p style="margin-top:0"><b>${d.duplicates.count}</b> group${d.duplicates.count === 1 ? '' : 's'} of customers look like the same person or business.</p>
+          <ul class="small" style="margin:0;padding-left:18px">${d.duplicates.top.map(g => html`<li>${g.names.join(' / ')} <span class="muted">(same ${g.reasons.join(', ')})</span></li>`)}</ul>` : html`<span class="small muted">✓ No likely duplicates.</span>`}</div></div>`);
+    case 'agreements':
+      return card(id, html`<div class="card"><div class="card-head"><h2>Monitored, no agreement</h2><a href="#/reports?report=agreement_audit" class="small">Full list →</a></div>
+        <div class="card-body">${d.agreements?.count ? html`<p style="margin-top:0"><b>${d.agreements.count}</b> monitored customer${d.agreements.count === 1 ? '' : 's'} (${money(d.agreements.rmr)}/mo) with no signed agreement on file: ${d.agreements.residential} residential, ${d.agreements.commercial} commercial.</p>
+          <ul class="small" style="margin:0;padding-left:18px">${d.agreements.top.map(c => html`<li><a href="#/customers/${c.id}">${c.name}</a> <span class="muted">${money(c.rmr)}/mo</span></li>`)}</ul>` : html`<span class="small muted">✓ Every monitored customer has an agreement on file.</span>`}</div></div>`);
     case 'toschedule':
       return card(id, html`<div class="card"><div class="card-head"><h2>Needs scheduling (${(d.toSchedule || []).length})</h2><a href="#/schedule" class="small">Dispatch board →</a></div>
         <div class="card-body flush">${dataTable({

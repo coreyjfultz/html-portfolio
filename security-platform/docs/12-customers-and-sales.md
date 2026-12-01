@@ -16,7 +16,8 @@ This guide covers customer records (with their sites, contacts and parent accoun
 | **Name / Business name** | For homes, the household name ("Smith, John & Mary"); for businesses, the business. |
 | **Stage** | Where they are in the sales pipeline (see below). New leads start at *Lead*. |
 | **Parent account / owner** | For businesses with one owner (e.g. three restaurants owned by one person): pick the parent customer. The parent sees all of them in the customer portal. |
-| Primary contact, email, phone, alt. phone | Main contact details. Add more people under **Contacts**. |
+| **Phone** (required), email (optional), primary contact, alt. phone | Every customer needs a phone number; email is optional (no email = invoices go by mail). Add more people under **Contacts**. |
+| **Salesperson** | Who works this lead or account. They get an **email, text and phone notification** when it's assigned to them. |
 | **Monitoring account #** | Quick reference; full monitoring details live under the **Monitoring** tab. |
 | **Status** | Active, Inactive (no longer a customer; kept for history) or Prospect. |
 | Billing address, city, state, ZIP | Printed on invoices. Used for the map unless there's a service address. |
@@ -29,6 +30,8 @@ This guide covers customer records (with their sites, contacts and parent accoun
 | **Lead source** | Referral, website, Google, Facebook, yard sign, builder / contractor, repeat customer, portal sign-up, other. |
 | **Tax exempt** | No sales tax on their invoices. |
 | **Gate / door code**, **Site access notes** | Shown to the tech on the job (keys, dogs, hours, where to park). |
+| **Reporting agency** + email | Where fire, sprinkler and extinguisher **inspection reports** are sent as well as to the customer (the fire marshal / AHJ, or a compliance service). A **site** (Locations) can have its own; it wins over the customer's. |
+| **Signed agreement on file** | Tick for customers whose agreement was signed on paper or in the old system, so the **agreement audit** doesn't list them. |
 | Notes | Internal only. |
 
 Addresses are placed on the map automatically when an address lookup service is turned on ([15](15-inventory-trucks-and-fleet.md#gps-tracking-and-the-live-map)); if an address can't be found, the record says *Address not found on map*: check the spelling, or enter latitude/longitude.
@@ -52,6 +55,13 @@ Opening a customer shows a header (name, type, stage, phone/email buttons, direc
 | **Communications** | Every email and text sent to the customer (appointment confirmations, "on my way", invoices, proposals, portal invites, messages from the office), texts they sent back, and calls through the company number, newest first. Each shows **Sent**, **Delivered** or **Not delivered** with the reason (e.g. *Unknown phone number*, *Landline*, *Replied STOP*), who sent it and a link to the job, invoice or proposal. **💬 Text** and **✉️ Email** send the customer a message from here. Office roles only. |
 
 Fire inspection reports for the customer are listed under **Fire inspections** (menu) and on their systems.
+
+### Duplicate customers
+
+**Customers → Duplicates** (owners and administrators; also a dashboard card) lists customers that look like the same person or business: the same name (“Smith, John” = “John Smith”, “Inc”/“LLC” ignored), email, phone or street address. For each group:
+
+- **Keep this one** merges the others into it: their jobs, invoices, payments, systems, subscriptions, proposals, photos, notes and portal login move over, blank fields are filled in from the duplicate (a second phone becomes the alt. phone), and the duplicate is deleted. It can't be undone. If both were separate customers in QuickBooks, merge them there too (you're told).
+- **Not duplicates** (e.g. a family sharing a phone) stops suggesting them.
 
 ### Recurring charges (monthly, quarterly, every 6 months, yearly)
 
@@ -83,7 +93,31 @@ Customers with invoices, payments or other history **can't be deleted**. Set **S
 
 ---
 
+### Subscriptions (all recurring charges)
+
+**Menu → Subscriptions** (sales and billing) is every recurring charge in one list, like WorkHorse's *All Subscriptions*:
+
+- **Cards:** number of subscriptions, **Active RMR** (monthly recurring revenue), **Annual RMR**, **Average RMR**, and **Next billing** (the next day automatic billing makes invoices, how many and how much).
+- **Last month / This month / Next month:** what bills in each month, its active RMR, and the split by **M**onthly, **Q**uarterly, **S**emi-annual and **A**nnual (count and amount). Last month also shows what was actually invoiced.
+- **The table:** note, system, products, status (live / canceled / inactive), term (payment days), days in advance, frequency and rate, customer, site ID and name, address. **Search**, filter by status, frequency, system and product, and **Export CSV**.
+- **+ New subscription**, **Edit**, and **Bulk update days in advance** (tick rows, or it applies to all shown).
+
+The **amount** on a subscription is always the **monthly rate**; a quarterly bill is 3 × it, a yearly one 12 ×. Imported WorkHorse subscriptions bring their site, products, term, cancel date and note.
+
+### Find equipment
+
+**Menu → Find equipment**: type a brand, model or service, e.g. *Alarm.com*, *Alula*, *Total Connect*, *Vista 20P*, *Hikvision*, and see every customer that has it, and where it was found (alarm panel, communicator, monitoring account, camera or fire system, installed equipment, subscription products). Codes and passwords are never searched. **Export CSV** for a mailing or an upgrade campaign (e.g. 3G/LTE sunsets). Put the communicator or app service in **Communicator / app service** on the alarm system.
+
+### Agreement audit
+
+**Reports → Customers & subscriptions → Agreement audit** (and the dashboard card *Monitored, no agreement*): every active customer paying for **alarm or fire monitoring** with **no signed agreement on file**: none signed in the app (monitoring, installation or service agreement) and *Signed agreement on file* not ticked. Send them a monitoring agreement to sign, or tick the box if you have a paper copy.
+
 ## The sales pipeline
+
+### New leads
+
+A new lead (stage *Lead* or status *Prospect*: typed in, from the portal sign-up, or the website) is announced to **everyone in sales** by email, text and phone notification, or, with *Assign new leads to each salesperson in turn* (Settings → Automatic billing & booking → Sales), assigned to the next salesperson, who alone is told. Setting or changing **Salesperson** on a customer tells that person too.
+
 
 **Menu → Pipeline.** Every customer has a **stage**:
 
@@ -180,6 +214,14 @@ On every proposal, sales sees **Will this job make money?** (never shown to the 
 - **Similar past jobs:** how finished installs of that kind went in the last 12 months: average margin, hours on site, crew size, any that lost money, and whether they took longer than booked. Adjust hours or crew before you send.
 - **Save estimate.** When it's signed, the installation job gets the kind of work, the estimated hours, and the suggested crew in its notes for the office to book.
 
+### Owner approval (estimates made in the field)
+
+An estimate made by **sales or a technician** waits for the **owner's approval** before it can be sent or signed (the owner gets an alert and a dashboard banner; Settings can let administrators approve too, or turn this off). On the proposal: **Approve**, or **Ask for changes** with a note (the salesperson is emailed); they fix it and **Send for approval again**. Changing the lines, price or terms after approval sends it back for approval. Estimates the owner or an administrator make themselves don't need it.
+
+### Customer purchase order
+
+**Customer purchase order → + Attach PO** on the proposal: the customer's **PO number** and the PO itself (PDF or photo). The number goes onto the **install job**, the **deposit invoice** and the **invoice from the job** (printed as *PO #*), and you can **search** proposals, jobs and invoices by it. Attaching it after signing updates the job and open invoices.
+
 ### Sending and signing
 
 - **Send** emails the customer a private link to review and sign (it needs email set up). Status goes *Draft → Sent*, and *Viewed* the first time they open it.
@@ -198,6 +240,8 @@ On every proposal, sales sees **Will this job make money?** (never shown to the 
 2. If there's a **monthly fee**, a recurring charge is added (with the proposal's billing frequency, first billed this month) and the customer is marked **Active**.
 3. For proposals and installation agreements with line items, an **installation service call** is created (status *New*, 4 hours, with the items listed) and the equipment is added to that job's **materials** list, ready to check out to a truck ([13](13-service-calls-and-scheduling.md#job-materials)).
 4. If there's a **deposit %**, a **deposit invoice** is created and marked sent.
+
+5. The **office is alerted** (and the owner and administrators get a phone notification): *Signed — schedule the install*. The job shows on the dashboard under **Needs scheduling** with the proposal number and PO.
 
 The proposal page links to the job and invoice it created.
 

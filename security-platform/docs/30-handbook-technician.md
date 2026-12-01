@@ -115,6 +115,8 @@ Ladders, meters, drills and other tools assigned to your truck are part of the w
 
 ## 6. A job from start to finish
 
+> You get a **notification about an hour before each job**, and each morning a list of your jobs. On **installations**, show the customer how to use their system (app, keypad, cameras, what to do on an alarm) and tick that you did in *Complete job*; it won't complete without it unless the office says training isn't needed.
+
 Open the job from **My Day** (or the calendar). The top shows the customer, site, **address (tap for directions)**, **phone (tap to call)**, gate code and access notes.
 
 1. **Read the job:** summary, problem / work requested, systems on file. Stored passwords: tap **Show** (visible for 30 seconds; every reveal is logged with your name).

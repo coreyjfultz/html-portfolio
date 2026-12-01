@@ -30,6 +30,8 @@ Every override is recorded with your name and reason in the **Activity log**.
 
 ## 2. Alerts that come to you
 
+> New: **estimates to approve** (sales and technicians' estimates wait for you: *Approve* or *Ask for changes* on the proposal), **signed agreements** (schedule the install), **inspections coming due** (15 days ahead), possible **duplicate customers** and **monitored customers with no agreement** (dashboard cards).
+
 They appear under **Dashboard → Alerts** (with **Open** and **Dismiss**) and as phone notifications:
 
 | Alert | What to do |

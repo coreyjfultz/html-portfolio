@@ -62,6 +62,11 @@ Guides: [20 — Email](20-integrations.md#email-smtp), [18 — Twilio](18-phone-
 | Retry declined autopay after | 3,7 | Days after the first decline. |
 | Make a commission statement each month / on day | on / 1 | For the owner to approve, then payroll ([12](12-customers-and-sales.md#paying-commission-through-payroll)). |
 | Supplier invoices need approval / auto-approve under / due after | on / $0 / 30 days | [16 — Paying suppliers](16-billing-and-accounting.md#paying-suppliers-through-quickbooks). |
+| Estimates from sales/technicians need approval / who approves | on / owner | [12 — Owner approval](12-customers-and-sales.md#owner-approval-estimates-made-in-the-field). |
+| New leads | tell all of sales | Or assign to each salesperson in turn. Also text them: on. |
+| Remind technicians before each job / minutes / also by text | on / 60 / off | Plus the morning list at 6. |
+| Tell the office what's coming due / days / to | on / 15 / company email | [14 — Coming due](14-monitoring-systems-and-fire.md#coming-due-the-15-day-heads-up-and-automatic-work-orders). |
+| Make the work order automatically / days before | on / 7 | |
 | Let customers pick an open time themselves (optional) | off | Off: customers request service with a preferred day and time of day. On: they can also pick a slot ([12 — Online booking](12-customers-and-sales.md#online-booking)). |
 | When a customer books | hold & confirm | Or *instant*: assign a free technician and confirm. |
 | Slot length / minimum notice / days ahead | 2 h / 24 h / 14 days | |
@@ -112,6 +117,8 @@ The first Settings tab lists every setting in groups (Company, Billing & payment
 Guide: [15 — Receiving](15-inventory-trucks-and-fleet.md#receiving-supplier-invoices), [20 — Supplier invoices by email](20-integrations.md#supplier-invoices-by-email).
 
 ## Field rules
+
+*Installations need a tick that the customer was trained* (default on; owners/admins can waive it per job) and the optional survey question *Did the technician show you how to use your new system?* are here too.
 
 **Completing a job**
 

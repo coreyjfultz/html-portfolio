@@ -12,6 +12,8 @@ For whoever keeps the money side: invoicing jobs, the monthly billing run (month
 
 > **Payroll and bills:** when the owner approves the monthly **commission statement** you get an email with each salesperson's QuickBooks name and amount: add them to the next QuickBooks Payroll run as *Commission*, then press **Paid in payroll** on the statement. Approved **supplier bills** appear in QuickBooks as bills within seconds; pay them there with bill pay and they're marked paid here.
 
+> **QuickBooks duplicates:** before the sync goes live, run **Accounting → Duplicate check**: link or confirm the customers it asks about, and fix the invoice numbering if it says so. After that, anything that might be a duplicate waits for you with an alert instead of being posted. **Subscriptions** (menu) shows RMR and what bills last, this and next month.
+
 ## 1. Daily
 
 - [ ] **Clock in.**

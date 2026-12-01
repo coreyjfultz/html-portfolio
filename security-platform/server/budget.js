@@ -142,7 +142,7 @@ export async function projection(db, year, source = 'app') {
   const prev = source === 'quickbooks' && qbPrev ? fill(qbPrev) : appPrevTotal ? appPrev : qbPrev ? fill(qbPrev) : appPrev;
   const budget = getBudget(db, year);
   const lastDone = year < curY ? 11 : year > curY ? -1 : curM - 1;
-  const mrr = round2(db.prepare(`SELECT COALESCE(SUM(amount / (CASE frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) AS n FROM recurring_charges WHERE active = 1`).get().n);
+  const mrr = round2(db.prepare(`SELECT COALESCE(SUM(amount),0) AS n FROM recurring_charges WHERE active = 1`).get().n);
   const backlog = round2(db.prepare(`SELECT COALESCE(SUM(p.subtotal),0) AS n FROM proposals p LEFT JOIN service_calls sc ON sc.id = p.service_call_id
     WHERE p.status = 'signed' AND (sc.id IS NULL OR sc.status <> 'completed')`).get().n);
   const projected = {};

@@ -119,6 +119,8 @@ export async function detail(view, [id]) {
           <dt>Labor</dt><dd>${c.labor_hours ?? 0} h${office ? html` × ${money(c.labor_rate)}` : ''}</dd>
           <dt>Work performed</dt><dd style="white-space:pre-wrap">${c.resolution || '—'}</dd>
           ${c.no_parts_used ? html`<dt>Parts</dt><dd>Tech confirmed no parts were used</dd>` : ''}
+          ${c.call_type === 'installation' ? html`<dt>Customer trained</dt><dd>${c.customer_trained ? '✓ Shown how to use the system' : c.training_waived ? 'Not needed (office)' : html`<span class="muted">Not yet</span>`}</dd>` : ''}
+          ${c.po_number ? html`<dt>Customer PO</dt><dd>${c.po_number}${c.proposal_id ? html` · <a href="#/proposals/${c.proposal_id}">proposal</a>` : ''}</dd>` : ''}
           ${c.completion_override ? html`<dt>Rule override</dt><dd>${badge('override', 'warn')} ${c.completion_override}</dd>` : ''}` : ''}
         <dt>Billable</dt><dd>${c.billable ? 'Yes' : 'No (warranty / estimate / no charge)'}</dd>
         ${c.status === 'completed' && can.manage() ? html`<div data-survey style="display:contents"></div>` : ''}
@@ -257,6 +259,7 @@ async function completeDialog(c, cust, { signOnly = false, office = false, parts
           ${equipment.length ? check(eqDone === equipment.length, `Serial numbers & label photos (${eqDone} of ${equipment.length})`) : ''}
         </ul>
         ${partsCount ? '' : html`<label class="row small" style="margin:-4px 0 12px"><input type="checkbox" data-noparts> No parts or equipment were used on this job</label>`}
+        ${c.call_type === 'installation' && !c.training_waived ? html`<label class="row small" style="margin:-4px 0 12px"><input type="checkbox" data-trained ${c.customer_trained ? 'checked' : ''}> I showed the customer how to use their new system (app, keypad, cameras, what to do on an alarm)</label>` : ''}
         <div class="field hidden" data-override style="margin-bottom:12px"><label for="cd_override">Override reason (recorded on the job)</label><input id="cd_override" type="text" placeholder="e.g. Customer would not allow photos inside"></div>
         <div class="form-grid">
         <div class="field"><label for="cd_hours">Labor hours</label><input id="cd_hours" type="number" step="0.25" value="${c.labor_hours ?? c.duration_hours ?? 1}"></div>
@@ -290,6 +293,7 @@ async function completeDialog(c, cust, { signOnly = false, office = false, parts
         await R.update('service_calls', c.id, {
           status: 'completed', labor_hours: $('#cd_hours', el).value, resolution: $('#cd_res', el).value,
           no_parts_used: !!$('[data-noparts]', el)?.checked, override_reason: approve || undefined,
+          ...($('[data-trained]', el) ? { customer_trained: $('[data-trained]', el).checked ? 1 : 0 } : {}),
         });
       }
       close();

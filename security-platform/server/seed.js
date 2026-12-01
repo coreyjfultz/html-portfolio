@@ -794,6 +794,36 @@ await processInvoice(db, r2);
   }
 }
 
+// Office tools: communicator brands to search, a duplicate customer, products on subscriptions,
+// invoice lines tied to products, an opened email, and agreements on file for older customers.
+{
+  db.prepare("UPDATE alarm_systems SET communicator_brand = 'Alarm.com' WHERE panel_brand = 'Qolsys'").run();
+  db.prepare("UPDATE alarm_systems SET communicator_brand = 'Alula Connect+' WHERE panel_brand = 'DSC'").run();
+  db.prepare("UPDATE alarm_systems SET communicator_brand = 'Total Connect 2.0' WHERE panel_brand = 'Honeywell'").run();
+  // Entered twice by mistake, the way it happens with a phone call and a web form.
+  C('customers', { type: 'residential', name: 'Gonzalez, Maria', phone: '(555) 0202', email: 'maria.gonzalez@example.com', billing_address: '908 Elm Street', city: 'Springfield', zip: '45504', status: 'active', stage: 'active', portal_invite: 0, notes: 'Called in for a quote on a doorbell camera.' });
+  db.prepare(`UPDATE recurring_charges SET products = CASE
+      WHEN lower(description) LIKE '%fire%' THEN 'Monthly Fire Monitoring'
+      WHEN lower(description) LIKE '%cloud%' OR lower(description) LIKE '%video%' THEN 'Remote Video Access'
+      WHEN lower(description) LIKE '%monitor%' THEN 'Monitoring, Interactive Services'
+      ELSE description END,
+    term_days = 30, site_id = (SELECT id FROM locations l WHERE l.customer_id = recurring_charges.customer_id ORDER BY id LIMIT 1)`).run();
+  // Older invoice lines that name a product get linked to it.
+  for (const it of db.prepare('SELECT id, name FROM inventory_items').all()) db.prepare('UPDATE invoice_items SET item_id = ? WHERE item_id IS NULL AND description LIKE ?').run(it.id, `${it.name}%`);
+  db.prepare(`UPDATE notifications SET open_token = lower(hex(randomblob(12))), opened_at = datetime(created_at, '+2 hours'), open_count = 2
+    WHERE channel = 'email' AND status IN ('sent','skipped') AND id IN (SELECT id FROM notifications WHERE channel = 'email' AND customer_id IS NOT NULL ORDER BY id LIMIT 4)`).run();
+  // Most older customers signed paper agreements years ago; leave two for the agreement audit to find.
+  const monitored = db.prepare(`SELECT DISTINCT c.id FROM customers c JOIN recurring_charges rc ON rc.customer_id = c.id AND rc.active = 1
+    WHERE c.status = 'active' AND (rc.system_type IN ('alarm','fire alarm','sprinkler') OR lower(rc.description) LIKE '%monitor%')
+      AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.customer_id = c.id AND p.status = 'signed' AND p.kind LIKE '%agreement') ORDER BY c.id`).all().map(r => r.id);
+  for (const id of monitored.slice(2)) db.prepare('UPDATE customers SET agreement_on_file = 1 WHERE id = ?').run(id);
+  // Two monitored accounts taken over years ago with no agreement on file: the audit finds them.
+  for (const [type, name, phone, desc, amount, system] of [['commercial', 'Ridgeway Apartments', '555-0381', 'Fire alarm monitoring — Building A', 55, 'fire alarm'], ['residential', 'Carl Whitaker', '555-0282', '24/7 alarm monitoring', 32.99, 'alarm']]) {
+    const c = C('customers', { type, name, phone, city: 'Springfield', status: 'active', stage: 'active', portal_invite: 0, notes: 'Monitoring takeover from another dealer.' });
+    C('recurring_charges', { customer_id: c.id, description: desc, products: system === 'fire alarm' ? 'Monthly Fire Monitoring' : 'Monitoring', amount, frequency: 'monthly', system_type: system, term_days: 30 });
+  }
+}
+
 // Inspections coming due: the office heads-up and the automatic work orders (as the daily run would).
 {
   const { runInspectionPlanner } = await import('./scheduling.js');

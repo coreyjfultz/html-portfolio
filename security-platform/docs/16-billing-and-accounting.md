@@ -214,6 +214,12 @@ After a one-time connection ([20](20-integrations.md#quickbooks-online)), Covena
 
 Choose the QuickBooks **item** used for invoice lines and for sales tax on the Accounting page. Ask your accountant which to use.
 
+### No duplicates in QuickBooks
+
+- **Customers:** before a customer is created in QuickBooks, it's looked for there, by name (ignoring case, punctuation, *Inc/LLC*, and “Smith, John” vs “John Smith”), email and phone. One clear match by name is **linked** instead of created. If several QuickBooks customers match, or the only match is by email/phone (maybe the same customer under another name), that customer's invoices **wait** with an alert until someone decides.
+- **Invoice numbers:** if QuickBooks already has an invoice with the same number, it's linked when it's the same invoice (customer and total), otherwise it's **stopped** with a message instead of being posted twice.
+- **Accounting → Duplicate check** (run it before turning on the sync, and any time): how many customers are already linked, will link, will be new, and those **you need to decide** (**Link** to a QuickBooks customer, or **It's a different customer**); duplicates that already exist **inside** QuickBooks (to merge there); and whether **invoice numbers** are safe: if the next number here isn't above QuickBooks' highest, **Start at …** fixes it. Importing from WorkHorse sets the next invoice number above WorkHorse's automatically.
+
 ### Paying suppliers through QuickBooks
 
 When a supplier invoice is **received** (Receiving), it needs paying:

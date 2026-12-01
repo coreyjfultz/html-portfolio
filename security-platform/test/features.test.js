@@ -75,7 +75,7 @@ test('stages move with the work and are logged', async () => {
   await owner.put(`/api/r/customers/${ids.cust}`, { stage: 'accepted' });
   const inst = await owner.post('/api/r/service_calls', { customer_id: ids.cust, title: 'Install', call_type: 'installation', technician_id: ids.tech, scheduled_start: '2031-01-12T08:00', duration_hours: 6 });
   assert.equal(stageOf(ids.cust), 'installation');
-  await owner.put(`/api/r/service_calls/${inst.data.id}`, { status: 'completed', labor_hours: 6 });
+  await owner.put(`/api/r/service_calls/${inst.data.id}`, { status: 'completed', labor_hours: 6, customer_trained: 1 });
   assert.equal(stageOf(ids.cust), 'active');
   assert.equal(db.prepare('SELECT status FROM customers WHERE id = ?').get(ids.cust).status, 'active');
   // An active customer booking another install stays active

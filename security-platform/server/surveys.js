@@ -77,6 +77,7 @@ function publicView(db, sv) {
     company: { name: s.company_name, phone: s.company_phone, logo: !!s.logo_key },
     tech: call?.tech_name ? call.tech_name.split(' ')[0] : null, job: call?.title, date: call?.completed_at?.slice(0, 10),
     answered: !!sv.responded_at, rating: sv.rating, review_url: sv.responded_at && sv.rating >= 5 ? s.review_url || null : null,
+    ask_training: s.survey_training_question === '1' && call?.call_type === 'installation',
   };
 }
 
@@ -101,8 +102,13 @@ export function registerSurveyRoutes(r) {
     if (tech != null && !(tech >= 1 && tech <= 5)) throw new HttpError(400, 'Choose 1 to 5 stars for the technician');
     const onTime = body.on_time === true || body.on_time === 'yes' ? 1 : body.on_time === false || body.on_time === 'no' ? 0 : null;
     const comment = String(body.comment || '').trim().slice(0, 2000) || null;
-    db.prepare('UPDATE job_surveys SET rating = ?, tech_rating = ?, on_time = ?, comment = ?, contact_ok = ?, responded_at = ?, ip = ? WHERE id = ?')
-      .run(rating, tech, onTime, comment, body.contact_ok ? 1 : 0, nowLocal(), String(ip || '').slice(0, 64), sv.id);
+    const trained = body.trained === true || body.trained === 'yes' ? 1 : body.trained === false || body.trained === 'no' ? 0 : null;
+    db.prepare('UPDATE job_surveys SET rating = ?, tech_rating = ?, on_time = ?, comment = ?, contact_ok = ?, responded_at = ?, ip = ?, trained = ? WHERE id = ?')
+      .run(rating, tech, onTime, comment, body.contact_ok ? 1 : 0, nowLocal(), String(ip || '').slice(0, 64), trained, sv.id);
+    if (trained === 0) {
+      const info = db.prepare('SELECT sc.id, sc.number, c.name FROM service_calls sc JOIN customers c ON c.id = sc.customer_id WHERE sc.id = ?').get(sv.service_call_id);
+      raiseAlert(db, { kind: 'survey_training', severity: 'warn', roles: 'owner,admin', link: `#/calls/${info.id}`, title: `${info.name} says nobody showed them how to use their system (SC-${info.number})`, body: 'Call to set up a quick walkthrough.' });
+    }
     const s = getSettings(db);
     const low = Math.min(rating, tech ?? 5) <= (Number(s.survey_alert_below) || 3) || onTime === 0;
     if (low) {

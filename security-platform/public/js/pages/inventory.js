@@ -135,8 +135,10 @@ export async function detail(view, [id]) {
         ${office ? html`<dt>Unit cost</dt><dd>${money(item.unit_cost)}</dd><dt>Sell price</dt><dd>${money(item.unit_price)}${item.unit_cost && item.unit_price ? html` <span class="muted">(${Math.round((1 - item.unit_cost / item.unit_price) * 100)}% margin)</span>` : ''}</dd>` : ''}
         <dt>Reorder level</dt><dd>${item.reorder_level ?? 0} ${item.total_qty < item.reorder_level ? html`<span class="badge bad">reorder now</span>` : ''}</dd>
         ${item.notes ? html`<dt>Notes</dt><dd>${item.notes}</dd>` : ''}</dl></div></div>
+      ${office || can.sales() ? html`<div class="card span2" style="grid-column:1/-1" data-sold><div class="card-body small muted">Loading sales…</div></div>` : ''}
       <div class="card span2" style="grid-column:1/-1"><div class="card-head"><h2>Movement history</h2></div><div class="card-body flush">${movesTable(moves)}</div></div>
     </div>`);
+  if ($('[data-sold]', view)) import('./finder.js').then(m => m.productSales($('[data-sold]', view), item.id)).catch(e => { $('[data-sold]', view).textContent = e.message; });
   $('[data-photo]', view)?.addEventListener('click', async () => {
     const [f] = await pickPhotos({ camera: false, multiple: false });
     if (!f) return;

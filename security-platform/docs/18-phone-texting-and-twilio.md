@@ -248,3 +248,9 @@ A small company typically spends **$20–60 a month**.
 | Tech's voicemail picked up | Turn on **Announce the caller… press 1**. |
 | Click-to-call: "Add your mobile number first" | Enter your mobile when asked (saved on your account). |
 | In-app calls ring but don't connect | Turn on a relay server (above). |
+
+## Read receipts (opened emails)
+
+Emails the app sends carry a tiny invisible image; when the customer's email program shows it, the email is marked **👁 Opened** with the time on the customer's **Communications** tab (or *not opened yet*). It needs the app's public web address (Settings → Company) and can be turned off (`email_open_tracking`). It's a good sign, not proof: some email programs load images automatically (Apple Mail's privacy protection can show an email as opened when it wasn't) and some block them (opened but not marked).
+
+**Texts don't have read receipts**: phone carriers don't report them for business texting. What you see is **delivery**: *Delivered*, or *Failed* with the reason, from Twilio.

@@ -65,7 +65,21 @@ When you book or move a job, Covenant Systems checks the technician's time. If t
 
 ## The dispatch board
 
-**Menu → Dispatch board** (the *Technician schedule*). A **week** at a time (**‹ Prev**, **This week**, **Next ›**): a row per technician plus an **Unassigned** row, a column per day. **Drag** a job to another technician or day to reassign or move it (the same scheduling checks apply); **double-click** an empty cell to add a job there. (Technicians see the board but can't drag or add.) Below the board, jobs that aren't scheduled yet wait in a list.
+**Menu → Dispatch board.** Three views (it remembers the last one):
+
+- **Day:** a column per technician, hours down the side (6 am–8 pm). Drag a job to another technician or hour.
+- **Week:** a row per technician plus **Unassigned**, a column per day, with hours booked of 40. Drag to another technician or day.
+- **Month:** a calendar; each day shows its jobs (click the date for that day). Drag a job to another day (same technician and time).
+
+**Technicians on approved time off show as 🌴 Out** (striped) for those days or hours, and **company holidays** are shaded with their name, so nobody is booked by accident (booking one anyway still asks first). **Double-click** an empty spot to add a job there. Technicians see the board but can't drag or add. Below the board, **Needs scheduling** lists jobs with no date (signed installs, automatic inspections, requests): drag one on.
+
+### Needs scheduling (dashboard)
+
+The dashboard card **Needs scheduling** (owners, administrators, dispatch) lists every open job with no technician or no time yet: signed installs (with the proposal and PO), **automatic inspection work orders**, and customer requests, emergencies first.
+
+### Technician reminders
+
+Each technician (and helpers on the job) gets a **phone notification about an hour before each job**: time, customer, what and where (optionally a text too), and each morning **a list of the day's jobs** (notification and email). Moving a job sends a fresh reminder. Settings → Automatic billing & booking → *Technician reminders*.
 
 ## The jobs map
 
@@ -117,6 +131,8 @@ Plus **💬 Message the office** (a chat thread for this job with the office) an
 ---
 
 ## Job completion rules
+
+**Installations: customer training.** An installation job can't be completed until the technician ticks **I showed the customer how to use their new system** (app, keypad, cameras, what to do on an alarm) in *Complete job*. An owner or administrator can tick **Training not needed for this install** on the job. Turn the rule off under Settings → Field rules. Optionally, the satisfaction survey after an install also asks *Did the technician show you how to use your new system?*; a “No” alerts the office.
 
 *Settings → Field rules → Completing a job* decides what must be done before **Complete job** works. Defaults are all on:
 

@@ -27,7 +27,7 @@ export async function communicationsTab(pane, c) {
           <div class="comm-icon" aria-hidden="true">${ICON[m.kind] || '•'}</div>
           <div class="comm-main">
             <div class="comm-top"><b>${m.kind === 'call' ? (m.direction === 'in' ? 'Call from customer' : 'Call to customer') : m.direction === 'in' ? 'Text from customer' : m.kind === 'email' ? (m.subject || 'Email') : 'Text'}</b>
-              ${label ? badge(label, cls) : ''}${rel ? html` <a class="small" href="#/${rel[1]}/${m.related.id}">${rel[0]} →</a>` : ''}
+              ${label ? badge(label, cls) : ''}${m.opened_at ? html` <span class="badge good" title="Opened ${m.open_count > 1 ? `${m.open_count} times, first ` : ''}${fmtDateTime(m.opened_at)}">👁 Opened ${fmtDateTime(m.opened_at)}</span>` : m.kind === 'email' && m.status === 'sent' && m.direction !== 'in' ? html` <span class="small muted">not opened yet</span>` : ''}${rel ? html` <a class="small" href="#/${rel[1]}/${m.related.id}">${rel[0]} →</a>` : ''}
               <span class="small muted comm-when">${fmtDateTime(m.at)}</span></div>
             <div class="small muted">${m.direction === 'in' ? `from ${m.from || m.to}` : `to ${m.to || '—'}`}${m.sent_by ? ` · sent by ${m.sent_by}` : ''}${m.answered_by ? ` · answered by ${m.answered_by}` : ''}${m.duration ? ` · ${dur(m.duration)}` : ''}</div>
             ${m.error ? html`<div class="small" style="color:var(--bad)">${m.error}</div>` : ''}

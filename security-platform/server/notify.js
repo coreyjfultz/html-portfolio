@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Outgoing email (SMTP via nodemailer) and text messages (Twilio), with a log of
 // everything sent. Sending happens after the database change is saved and never
 // blocks or breaks the request that triggered it.
@@ -62,11 +63,11 @@ export function queue(task) {
 }
 export const notifyIdle = () => chain;
 
-function log(db, { channel, to, subject, body, status, error, related, customerId, sentBy, providerId }) {
+function log(db, { channel, to, subject, body, status, error, related, customerId, sentBy, providerId, openToken }) {
   // Messages to a customer also show on the customer's Communications tab.
   const cust = customerId ?? customerForMessage(db, related, to);
-  db.prepare(`INSERT INTO notifications (channel, to_addr, subject, body, status, error, related_type, related_id, customer_id, direction, sent_by, provider_id)
-    VALUES (?,?,?,?,?,?,?,?,?,'out',?,?)`).run(channel, to || '', subject || null, body || '', status, error || null, related?.type || null, related?.id || null, cust || null, sentBy || null, providerId || null);
+  db.prepare(`INSERT INTO notifications (channel, to_addr, subject, body, status, error, related_type, related_id, customer_id, direction, sent_by, provider_id, open_token)
+    VALUES (?,?,?,?,?,?,?,?,?,'out',?,?,?)`).run(channel, to || '', subject || null, body || '', status, error || null, related?.type || null, related?.id || null, cust || null, sentBy || null, providerId || null, openToken || null);
 }
 
 // ---------------------------------------------------------------- senders
@@ -86,8 +87,13 @@ export async function sendEmail(db, { to, subject, text, html, icalEvent, attach
   try {
     const t = await getTransport(cfg);
     const name = getSettings(db).company_name;
-    await t.sendMail({ from: { name, address: cfg.from }, to, subject, text, html: html || emailHtml(db, text), icalEvent, attachments });
-    log(db, { channel: 'email', to, subject, body: attachments?.length ? `${text}\n\n[Attached: ${attachments.map(x => x.filename).join(', ')}]` : text, status: 'sent', related, sentBy, customerId });
+    // A 1-pixel image tells us when it's opened (only where the app has a public address).
+    const base = appUrl(db);
+    const openToken = getSettings(db).email_open_tracking !== '0' && /^https?:\/\//.test(base) ? crypto.randomBytes(16).toString('base64url') : null;
+    let body = html || emailHtml(db, text);
+    if (openToken) { const px = `<img src="${base}/api/public/o/${openToken}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">`; body = body.includes('</body>') ? body.replace('</body>', `${px}</body>`) : body + px; }
+    await t.sendMail({ from: { name, address: cfg.from }, to, subject, text, html: body, icalEvent, attachments });
+    log(db, { channel: 'email', to, subject, body: attachments?.length ? `${text}\n\n[Attached: ${attachments.map(x => x.filename).join(', ')}]` : text, status: 'sent', related, sentBy, customerId, openToken });
     return true;
   } catch (e) {
     log(db, { channel: 'email', to, subject, body: text, status: 'failed', error: e.message, related, sentBy, customerId });

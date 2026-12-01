@@ -45,7 +45,7 @@ const EXTRAS = {
     `(SELECT COUNT(*) FROM locations l WHERE l.customer_id = t.id AND l.active = 1) AS location_count`,
     `(SELECT COUNT(*) FROM customers k WHERE k.parent_id = t.id) AS child_count`,
     `(SELECT created_at FROM customer_stage_log g WHERE g.customer_id = t.id ORDER BY g.id DESC LIMIT 1) AS stage_since`,
-    `(SELECT COALESCE(SUM(rc.amount / (CASE rc.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) FROM recurring_charges rc WHERE rc.customer_id = t.id AND rc.active = 1) AS mrr`,
+    `(SELECT COALESCE(SUM(rc.amount),0) FROM recurring_charges rc WHERE rc.customer_id = t.id AND rc.active = 1) AS mrr`,
     `(SELECT COALESCE(SUM(i.total),0) FROM invoices i WHERE i.customer_id = t.id AND i.status NOT IN ('void','draft'))
       - (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN invoices i ON i.id = p.invoice_id
          WHERE i.customer_id = t.id AND i.status NOT IN ('void','draft')) AS balance`,
@@ -448,6 +448,10 @@ function enforceCompletionRules(db, call, existing, user, body, data) {
     if (noSerial) missing.push(`serial numbers for ${noSerial} installed item${noSerial === 1 ? '' : 's'}`);
     if (noPhoto) missing.push(`a label / warranty photo for ${noPhoto} installed item${noPhoto === 1 ? '' : 's'}`);
   }
+  // New installs: the customer is shown how to use their system (owners/admins can waive it).
+  if (s.require_training === '1' && call.call_type === 'installation' && !call.customer_trained && !call.training_waived && !body?.customer_trained) {
+    missing.push('a tick that the customer was shown how to use the system');
+  }
   if (s.require_parts === '1' && call.call_type !== 'estimate') {
     const parts = existing ? db.prepare('SELECT COUNT(*) AS n FROM service_call_parts WHERE service_call_id = ?').get(existing.id).n : 0;
     if (!parts && !body?.no_parts_used) missing.push('the parts used (or tick “No parts used”)');
@@ -723,6 +727,7 @@ const HOOKS = {
         }
       }
       if (merged.status === 'new' && merged.technician_id && merged.scheduled_start) data.status = 'scheduled';
+      if ('training_waived' in data && !!data.training_waived !== !!existing?.training_waived && !G.manage.includes(user?.role)) throw new HttpError(403, 'Only an owner or administrator can waive customer training');
       if ('signature_waived' in data && !!data.signature_waived !== !!existing?.signature_waived) {
         if (!G.manage.includes(user?.role)) throw new HttpError(403, 'Only an owner or administrator can approve completing a job without the customer’s signature');
         data.signature_waived_by = data.signature_waived ? user.name : null;

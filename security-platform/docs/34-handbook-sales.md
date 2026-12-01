@@ -24,6 +24,8 @@ Lead → Site survey → Bid sent → Accepted → Installation → Active
 
 ## 2. Leads
 
+New leads come to you by email, text and phone notification (to all of sales, or to you when one is assigned to you). Every customer needs a **phone number**; email is optional.
+
 **+ Customer**: type (residential/commercial), name, contact, phone, email, address, **lead source** (referral, website, Google, Facebook, yard sign, builder/contractor, repeat customer, portal sign-up, other). Leave **Stage = Lead**.
 
 Where leads come from without you typing them:
@@ -79,6 +81,8 @@ Who sees them: sales, owners, administrators; accounting can view. They're inter
 ---
 
 ## 5. Building the proposal
+
+> **Owner approval:** estimates you make wait for the owner to approve before you can send them or have them signed. You're emailed when it's approved, or what to change; fix it and press **Send for approval again**. Changing the price after approval sends it back. Got the customer's **PO**? Attach it on the proposal (*Customer purchase order*): the number follows to the job and invoices.
 
 **+ Proposal** (Menu → Proposals, or the customer's Proposals tab).
 

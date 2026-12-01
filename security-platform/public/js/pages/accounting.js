@@ -63,6 +63,9 @@ export async function render(view, _, query) {
             <div class="field"><label for="ta">Sales tax account (IIF)</label><input id="ta" type="text" data-acct="export_tax_account" placeholder="Sales Tax Payable"></div></div></details>
           <div><button class="btn primary">Download</button></div></form></div></div>
     </div>
+    ${st.connected ? html`<div class="card" style="margin-top:16px" data-dupes><div class="card-head"><div><h2>Duplicate check</h2>
+        <div class="small muted">Before customers and invoices go to QuickBooks: who will be linked to an existing QuickBooks customer, who needs a person to decide, and whether invoice numbers could clash</div></div>
+        <button class="btn" data-dupecheck>Run the check</button></div><div class="card-body small muted" data-dupeout>Nothing is ever posted twice: a customer already in QuickBooks (same name) is linked, one that only matches by email or phone waits for you, and an invoice number QuickBooks already uses is stopped.</div></div>` : ''}
     ${st.connected ? html`<div class="card" style="margin-top:16px"><div class="card-head"><div><h2>Expenses from QuickBooks</h2>
         <div class="small muted">Purchases (card, check, cash) and bills come in as expenses every hour, for profit, the budget and Money in & out</div></div>
         ${st.expenses.on ? html`<span class="badge good">On</span>` : html`<span class="badge">Off</span>`}</div>
@@ -84,6 +87,7 @@ export async function render(view, _, query) {
       rows: st.errors, href: e => e.entity === 'invoice' ? `#/invoices/${e.local_id}` : '',
       columns: [{ label: 'Record', render: e => `${e.entity} ${e.local_id}` }, { label: 'Problem', key: 'error' }, { label: 'When', key: 'synced_at' }] })}</div></div>` : ''}`);
 
+  $('[data-dupecheck]', view)?.addEventListener('click', () => dupeCheck($('[data-dupeout]', view)));
   $('[data-app]', view)?.addEventListener('submit', async e => {
     e.preventDefault();
     await PUT('/api/qbo/settings', Object.fromEntries(new FormData(e.target)));
@@ -160,5 +164,35 @@ export async function render(view, _, query) {
     await PUT('/api/qbo/settings', acct).catch(() => {});
     const q = new URLSearchParams(Object.fromEntries(new FormData(e.target)));
     location.href = `/api/accounting/export?${q}`;
+  });
+}
+
+async function dupeCheck(out) {
+  loading(out);
+  let d;
+  try { d = await GET('/api/qbo/duplicate-check'); } catch (e) { mount(out, html`<div class="err-box">${e.message}</div>`); return; }
+  const n = d.invoice_numbers;
+  mount(out, html`<div class="kpis" style="margin-bottom:12px">
+      <div class="kpi"><div class="label">Already linked</div><div class="value">${d.customers.linked}</div></div>
+      <div class="kpi"><div class="label">Will link to an existing one</div><div class="value">${d.customers.will_link}</div><div class="hint">same name in QuickBooks</div></div>
+      <div class="kpi"><div class="label">New in QuickBooks</div><div class="value">${d.customers.will_create}</div></div>
+      <div class="kpi ${d.customers.to_review.length ? 'alert' : ''}"><div class="label">Need you to decide</div><div class="value">${d.customers.to_review.length}</div></div></div>
+    <div class="${n.safe ? 'note' : 'banner warn'}" style="margin-bottom:12px">${n.safe ? html`✓ Invoice numbers are safe: the next one here is <b>${n.next}</b>, QuickBooks’ highest is ${n.qbo_highest || 'none'}.`
+      : html`⚠ The next invoice number here (<b>${n.next}</b>) is not above QuickBooks’ highest (<b>${n.qbo_highest}</b>), so new invoices could share a number with old ones. <button class="btn sm primary" data-renumber>Start at ${n.suggested}</button>`}</div>
+    ${d.customers.to_review.length ? html`<h3 style="margin:8px 0">Possible matches to decide</h3>${dataTable({
+      rows: d.customers.to_review,
+      columns: [
+        { label: 'Here', render: c => html`<a href="#/customers/${c.id}"><b>${c.name}</b></a><div class="small muted">${[c.phone, c.email].filter(Boolean).join(' · ')}</div>` },
+        { label: 'In QuickBooks', render: c => html`${c.candidates.map(q => html`<div class="row" style="gap:6px;margin-bottom:4px"><button class="btn sm" data-link="${c.id}:${q.id}">Link</button> ${q.name} <span class="small muted">(same ${q.why.join(' & ')}${q.active ? '' : ', inactive'})</span></div>`)}` },
+        { label: '', cls: 'actions-cell', render: c => html`<button class="btn sm ghost" data-new="${c.id}">It’s a different customer</button>` },
+      ] })}` : ''}
+    ${d.qbo_duplicates.length ? html`<h3 style="margin:14px 0 6px">Duplicates already inside QuickBooks (${d.qbo_duplicates.length})</h3>
+      <p class="small muted" style="margin-top:0">Merge these in QuickBooks (rename one to exactly match the other and QuickBooks offers to merge).</p>
+      <ul class="small">${d.qbo_duplicates.slice(0, 30).map(g => html`<li>${g.customers.map(c => c.name).join(' / ')} <span class="muted">(${g.reason})</span></li>`)}</ul>` : ''}`);
+  $$('[data-link]', out).forEach(b => b.addEventListener('click', async () => { const [cid, qid] = b.dataset.link.split(':'); await POST('/api/qbo/link-customer', { customer_id: Number(cid), qbo_id: qid }); toast('Linked'); dupeCheck(out); }));
+  $$('[data-new]', out).forEach(b => b.addEventListener('click', async () => { await POST('/api/qbo/link-customer', { customer_id: Number(b.dataset.new), create_new: true }); toast('It will be added to QuickBooks as a new customer'); dupeCheck(out); }));
+  $('[data-renumber]', out)?.addEventListener('click', async () => {
+    if (!(await confirmDialog(`New invoices will be numbered from ${n.suggested}. Continue?`, { okLabel: 'Change numbering' }))) return;
+    try { await POST('/api/qbo/invoice-number', { next: n.suggested }); toast('Updated'); dupeCheck(out); } catch (e) { toast(e.message, 'error'); }
   });
 }

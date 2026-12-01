@@ -9,7 +9,7 @@
 //
 // History comes in quietly: no texts, emails, surveys or QuickBooks pushes, imported jobs aren't
 // "waiting to be invoiced", and subscriptions start billing from WorkHorse's next invoice date.
-import { getSettings, tx } from './db.js';
+import { getSettings, setSetting, tx } from './db.js';
 import { HttpError, nowLocal, todayLocal, round2 } from './resources.js';
 import { audit } from './security.js';
 import { G } from '../public/js/schema.js';
@@ -292,9 +292,12 @@ export function runImport(db, files, user) {
       const freq = FREQ[low(sb.Interval)] || 'monthly';
       const multi = db.prepare('SELECT COUNT(*) AS n FROM locations WHERE customer_id = ?').get(cust).n > 1;
       upsert('subscription', sb.ID, 'recurring_charges', {
-        customer_id: cust, description: `${sb.Products || 'Monitoring'}${multi && sb['Site Name'] ? ` — ${sb['Site Name']}` : ''}`.slice(0, 200),
+        customer_id: cust, site_id: map.get('sites', sb['Site ID']) || undefined, products: sb.Products || undefined,
+        term_days: sb.Term !== '' && sb.Term != null && !isNaN(Number(sb.Term)) ? Number(sb.Term) : undefined, cancel_date: date(sb['Cancel Date']) || undefined, note: sb.Note || undefined,
+        description: `${sb.Products || 'Monitoring'}${multi && sb['Site Name'] ? ` — ${sb['Site Name']}` : ''}`.slice(0, 200),
         // "Total" includes sales tax where it's charged (e.g. Ohio): keep the price before tax and mark it taxable.
-        amount: money(sb['Sub Total']) || money(sb.Total), frequency: freq, start_month: next ? next.slice(0, 7) : undefined,
+        // The monthly rate (bills every 3 / 6 / 12 months are that many times it), before tax.
+        amount: money(sb['Monthly Fee']) || round2((money(sb['Sub Total']) || money(sb.Total)) / ({ quarterly: 3, semiannual: 6, annual: 12 }[freq] || 1)), frequency: freq, start_month: next ? next.slice(0, 7) : undefined,
         taxable: money(sb.Total) > money(sb['Sub Total']) + 0.004 ? 1 : 0, active: live ? 1 : 0,
         days_in_advance: sb['Days in Advance'] !== '' && sb['Days in Advance'] != null ? Number(sb['Days in Advance']) || 0 : undefined,
         system_type: sb.System ? systemOf(sb.System) : systemOf(sb.Products),
@@ -475,6 +478,10 @@ export function runImport(db, files, user) {
       }
     }
 
+    // New invoices are numbered above WorkHorse's, so they never clash in QuickBooks.
+    const whMax = Math.max(0, ...by('transactions').map(t => String(t['Invoice Reference'] || '')).filter(x => /^\d{1,9}$/.test(x)).map(Number));
+    if (whMax && Number(getSettings(db).invoice_next_number || 0) <= whMax) { setSetting(db, 'invoice_next_number', String(whMax + 1)); rep('invoice_numbers').updated++; }
+
     // 12. Who's still a customer: a live subscription, or work/payments in the last two years.
     const cutoff = `${Number(todayLocal().slice(0, 4)) - 2}${todayLocal().slice(4, 10)}`;
     const ours = db.prepare("SELECT DISTINCT local_id FROM import_map WHERE source = ? AND kind IN ('account','contact','payer') AND tbl = 'customers'").all(SOURCE).map(r => r.local_id);
@@ -489,10 +496,9 @@ export function runImport(db, files, user) {
     }
 
     // Checks against WorkHorse's own numbers
-    const PER = { monthly: 1, quarterly: 3, semiannual: 6, annual: 12 };
     const fileRmr = round2(by('subscriptions').filter(x => x.Status === 'Live').reduce((t, x) => t + money(x['Monthly Fee']), 0)); // before tax
     const ourRmr = round2(db.prepare("SELECT r.amount, r.frequency FROM recurring_charges r JOIN import_map m ON m.local_id = r.id AND m.source = ? AND m.kind = 'subscription' WHERE r.active = 1").all(SOURCE)
-      .reduce((t, r) => t + r.amount / (PER[r.frequency] || 1), 0));
+      .reduce((t, r) => t + r.amount, 0));
     const sumWhere = (sql, ...a) => round2(db.prepare(sql).get(...a)?.v || 0);
     const checks = {
       customers_active: active, customers_inactive: inactive,

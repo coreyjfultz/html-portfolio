@@ -231,6 +231,7 @@ export async function render(view, _, query) {
         ['require_photos', 'Require at least one “before” and one “after” photo', 'check'],
         ['photo_exempt_types', 'Job types that don’t need photos (comma-separated)', 'text', 'e.g. estimate, warranty'],
         ['require_parts', 'Require the parts used to be recorded, or “No parts used” ticked', 'check'],
+        ['require_training', 'Installations: require a tick that the customer was shown how to use their system (owners/admins can waive it per job)', 'check'],
         ['require_signature', 'Require the customer’s signature (owners/admins can pre-approve jobs where nobody will be on site)', 'check'],
         ['signature_exempt_types', 'Job types that don’t need a signature (comma-separated)', 'text', 'e.g. estimate'],
         ['require_serials', 'Require serial numbers for serial-tracked equipment used on the job', 'check'],
@@ -251,6 +252,7 @@ export async function render(view, _, query) {
         ['survey_skip_types', 'Job types to skip (comma-separated)', 'text', 'e.g. estimate'],
         ['survey_alert_below', 'Alert the owner at this many stars or fewer', 'number'],
         ['review_url', 'Google review link (offered to 5-star customers)', 'text', 'https://g.page/r/…/review'],
+        ['survey_training_question', 'After installations, also ask “Did the technician show you how to use your new system?” (a “No” alerts the office)', 'check'],
         ['tpl_survey_sms', 'Text message ({company} {tech} {link})', 'text'],
       ], note: 'Results: Field work → Customer ratings. Customers can be excluded on their record. The survey wording is under Message templates.' },
       { title: 'Vehicle checklist', fields: [

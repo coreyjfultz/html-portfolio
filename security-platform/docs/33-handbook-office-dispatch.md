@@ -47,7 +47,8 @@ Customers can also **request service** in the portal; those arrive as new servic
 
 - **Crews:** for jobs that need more than one person, the job's technician is the lead and **Also on this job** adds the helpers; everyone is checked for conflicts and sees the job. Signed proposals come with sales' suggested crew and hours in the job notes.
 - **Calendar:** month view; filter by technician; double-click a day to book.
-- **Dispatch board:** a week, a row per tech. **Drag** a job to move or reassign (the same checks apply); double-click an empty cell to add. Unscheduled jobs wait below.
+- **Dispatch board:** **Day**, **Week** or **Month**. **Drag** a job to move or reassign (the same checks apply); double-click an empty spot to add. Technicians on time off show as **🌴 Out**, holidays are shaded. Unscheduled jobs wait below.
+- **Needs scheduling** (dashboard): signed installs (with proposal and PO), automatic inspection work orders (made a week before they're due; you get the 15-day heads-up email first) and requests. Book them from the board.
 - **Jobs map:** today's or this week's jobs as pins by technician, plus unscheduled jobs, to group nearby work ([13](13-service-calls-and-scheduling.md#the-jobs-map)).
 - **Live map** (owners/admins): where each truck is (with GPS connected) and each tech on the clock (with phone location turned on); useful for squeezing in an urgent call. An alert says when a tech's phone stops reporting.
 - **Drive times:** the travel check uses real drive times (with routing set up) plus the extra minutes between jobs from Settings.

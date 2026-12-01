@@ -84,6 +84,8 @@ import { registerPayRateRoutes } from './payrates.js';
 import { registerBillRoutes } from './vendorbills.js';
 import { registerSalesFlowRoutes, approvers } from './salesflow.js';
 import { registerSchedulingRoutes, upcomingInspections } from './scheduling.js';
+import { registerQboDupeRoutes } from './qbodupes.js';
+import { registerOfficeToolRoutes, duplicateCustomers, agreementAudit } from './officetools.js';
 const ALL = G.all;
 const MANAGE = G.manage;
 const BILLING = G.billing;
@@ -349,6 +351,8 @@ export function buildRoutes() {
         FROM service_calls sc JOIN customers c ON c.id = sc.customer_id LEFT JOIN proposals p ON p.id = sc.proposal_id LEFT JOIN technicians t ON t.id = sc.technician_id
         WHERE sc.status NOT IN ('completed','cancelled') AND (sc.technician_id IS NULL OR sc.scheduled_start IS NULL)
         ORDER BY CASE sc.priority WHEN 'emergency' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, (p.id IS NULL), sc.created_at LIMIT 40`).all()),
+      duplicates: G.manage.includes(user.role) ? (dg => ({ count: dg.length, top: dg.slice(0, 5).map(g => ({ names: g.customers.map(c => c.name), reasons: g.reasons })) }))(duplicateCustomers(db)) : null,
+      agreements: G.salesOrBilling.includes(user.role) ? (a => ({ count: a.length, rmr: round2(a.reduce((t, c) => t + c.rmr, 0)), residential: a.filter(c => c.type === 'residential').length, commercial: a.filter(c => c.type === 'commercial').length, top: a.slice(0, 5) }))(agreementAudit(db)) : null,
       estimatesToApprove: approvers(db).includes(user.role) ? db.prepare(`SELECT id, number, title, sales_user, total, monthly_amount FROM proposals WHERE approval_status = 'needs approval' AND status = 'draft' ORDER BY id`).all() : [],
       // Emergencies are for the people who dispatch and work jobs, not for accounting.
       emergencies: templateFor(user.role) === 'accounting' ? 0
@@ -362,7 +366,7 @@ export function buildRoutes() {
     };
     if (seesMoney) {
       const m = today.slice(0, 7);
-      out.mrr = round2(db.prepare(`SELECT COALESCE(SUM(rc.amount / (CASE rc.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id
+      out.mrr = round2(db.prepare(`SELECT COALESCE(SUM(rc.amount),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id
         WHERE rc.active = 1 AND c.status = 'active'`).get().s);
       const open = list(db, 'invoices', { status__in: 'sent,partial' }, user).filter(i => i.balance > 0);
       out.arTotal = round2(open.reduce((s, i) => s + i.balance, 0));
@@ -529,6 +533,8 @@ export function buildRoutes() {
   registerBillRoutes(r);
   registerSalesFlowRoutes(r);
   registerSchedulingRoutes(r);
+  registerQboDupeRoutes(r);
+  registerOfficeToolRoutes(r);
   registerBookingAdminRoutes(r);
   registerRmrRoutes(r);
 
@@ -1207,7 +1213,7 @@ export function buildRoutes() {
     return ['residential', 'commercial'].map(type => {
       const q = (sql, ...p) => db.prepare(sql).get(type, ...p);
       const active = q(`SELECT COUNT(*) AS n FROM customers WHERE type = ? AND status = 'active'`).n;
-      const mrr = round2(q(`SELECT COALESCE(SUM(rc.amount / (CASE rc.frequency WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 WHEN 'annual' THEN 12 ELSE 1 END)),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id WHERE c.type = ? AND c.status = 'active' AND rc.active = 1`).s);
+      const mrr = round2(q(`SELECT COALESCE(SUM(rc.amount),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id WHERE c.type = ? AND c.status = 'active' AND rc.active = 1`).s);
       const revenue = round2(q(`SELECT COALESCE(SUM(i.total),0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status NOT IN ('void','draft') AND i.issue_date BETWEEN ? AND ?`, from, to).s);
       const billed = q(`SELECT COALESCE(SUM(i.total),0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status IN ('sent','partial')`).s;
       const paid = q(`SELECT COALESCE(SUM(p.amount),0) AS s FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status IN ('sent','partial')`).s;

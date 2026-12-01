@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   proposal_approval: '1', proposal_approvers: 'owner', lead_assign: 'manual', lead_sms: '1', lead_rr_last: '',
   tech_reminders: '1', tech_reminder_minutes: '60', tech_reminder_sms: '0', tech_day_summary: '1', tech_day_summary_email: '1', tech_day_summary_hour: '6', scheduling_last_run: '',
   inspection_notice: '1', inspection_notice_days: '15', inspection_notice_email: '', auto_work_orders: '1', auto_wo_days: '7', auto_wo_overdue_days: '30',
+  require_training: '1', survey_training_question: '0', email_open_tracking: '1',
   auto_billing: '0', bill_days_ahead: '10', bill_hour: '7', autopay_retry_days: '3,7', autobill_last_run: '',
   online_booking: '0', booking_mode: 'confirm', booking_slot_hours: '2', booking_notice_hours: '24', booking_days: '14', booking_types: 'service,maintenance,inspection,estimate',
   default_labor_rate: '95',
@@ -289,6 +290,8 @@ function migrate(db) {
     CREATE TABLE IF NOT EXISTS auto_work_orders (key TEXT PRIMARY KEY, maint_key TEXT NOT NULL, ids TEXT NOT NULL, customer_id INTEGER REFERENCES customers(id) ON DELETE CASCADE, due TEXT, label TEXT, what TEXT,
       noticed_at TEXT, service_call_id INTEGER REFERENCES service_calls(id) ON DELETE SET NULL, done_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
     CREATE INDEX IF NOT EXISTS idx_auto_wo_call ON auto_work_orders(service_call_id);
+    -- Customers someone checked and said are not duplicates of each other (a < b).
+    CREATE TABLE IF NOT EXISTS customer_not_dupes (a INTEGER NOT NULL, b INTEGER NOT NULL, decided_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), PRIMARY KEY (a, b));
     -- Moving in from WorkHorse: uploaded exports, and which record each WorkHorse ID became.
     CREATE TABLE IF NOT EXISTS import_files (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT, rows INTEGER, content TEXT NOT NULL,
       uploaded_by TEXT, uploaded_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
@@ -645,6 +648,9 @@ function migrate(db) {
   if (!ncols.has('sent_by')) db.exec('ALTER TABLE notifications ADD COLUMN sent_by TEXT');
   if (!ncols.has('provider_id')) db.exec('ALTER TABLE notifications ADD COLUMN provider_id TEXT');
   if (!ncols.has('updated_at')) db.exec('ALTER TABLE notifications ADD COLUMN updated_at TEXT');
+  if (!ncols.has('open_token')) db.exec('ALTER TABLE notifications ADD COLUMN open_token TEXT; ALTER TABLE notifications ADD COLUMN opened_at TEXT; ALTER TABLE notifications ADD COLUMN open_count INTEGER NOT NULL DEFAULT 0;');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_open ON notifications(open_token)');
+  if (!db.prepare('PRAGMA table_info(job_surveys)').all().some(c => c.name === 'trained')) db.exec('ALTER TABLE job_surveys ADD COLUMN trained INTEGER');
   db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_customer ON notifications(customer_id, id)');
   db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_provider ON notifications(provider_id)');
   if (!db.prepare('PRAGMA table_info(commissions)').all().some(c => c.name === 'statement_id')) db.exec('ALTER TABLE commissions ADD COLUMN statement_id INTEGER REFERENCES commission_statements(id) ON DELETE SET NULL');

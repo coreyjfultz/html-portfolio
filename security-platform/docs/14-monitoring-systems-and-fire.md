@@ -89,6 +89,16 @@ A developer can add a connector for your station's dealer integration (most whol
 
 ## Maintenance Due
 
+### Coming due: the 15-day heads-up and automatic work orders
+
+Every morning the app checks inspections and services coming due (fire alarm and sprinkler inspections, alarm tests, camera service, extinguishers):
+
+- **15 days ahead** the office manager gets **one email and alert** listing what's newly coming up (Settings → Automatic billing & booking → *Inspections & maintenance coming due*: days ahead and who gets it).
+- **7 days ahead** a **work order is made automatically**: an unassigned *New* job (“Fire system inspection — Building A”, with a note saying it's automatic and when it's due) that shows under **Needs scheduling**. Two systems due at the same customer share one visit. Already-overdue items (up to 30 days) get one too.
+- **Completing that job sets the next due date** (from the system's interval), the same as *Mark done*.
+
+The dashboard card **Inspections: overdue & next 30 days** shows both lists with each one's work order and when it's booked.
+
 **Menu → Maintenance Due.** One list of everything **overdue** and **due soon** (choose 30, 60, 90, 180 or 365 days ahead):
 
 - camera **service** (next service due),
@@ -108,6 +118,8 @@ The dashboard shows the overdue count; the list can be filtered by customer, typ
 ---
 
 ## Fire inspection reports
+
+> **Where reports go:** a new report starts with the **reporting agency** of the site (or customer) filled in as the fire marshal / AHJ and its email, so **Send** goes to them as well as the customer ([12](12-customers-and-sales.md#customers)).
 
 **Menu → Fire inspections** (also from a job or a fire system). Reports are filled in on the phone at the site.
 

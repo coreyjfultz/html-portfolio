@@ -18,6 +18,8 @@ export const DASHBOARD_CARDS = [
   { id: 'ontest', label: 'Accounts on test', desc: 'Monitoring accounts on test and when each comes off.', who: 'cust' },
   { id: 'inspections', label: 'Inspections: overdue & next 30 days', desc: 'Overdue inspections and those due in 30 days, with their work order and when it’s booked.', who: 'staff', wide: true },
   { id: 'maintenance', label: 'Maintenance & inspections due', desc: 'Inspections, services, extinguishers and vehicles due in 30 days.', who: 'cust' },
+  { id: 'duplicates', label: 'Possible duplicate customers', desc: 'Customers that look like the same person or business (name, phone, email, address).', who: 'manage' },
+  { id: 'agreements', label: 'Monitored, no agreement', desc: 'Alarm and fire monitoring customers with no signed agreement on file.', who: 'salesOrBilling' },
   { id: 'budget', label: 'Budget this month', desc: 'Income, spending and profit against the budget; categories over budget.', who: 'billing' },
   { id: 'goals', label: 'Sales goals', desc: 'This month’s sales against each salesperson’s base (salespeople see their own).', who: 'salesOrBilling' },
   { id: 'overdue', label: 'Overdue invoices', desc: 'Invoices past their due date.', who: 'billing' },
@@ -27,7 +29,7 @@ export const DASHBOARD_CARDS = [
 export const CARD = Object.fromEntries(DASHBOARD_CARDS.map(c => [c.id, c]));
 
 export const DASHBOARD_TEMPLATES = {
-  owner: { label: 'Owner overview', cards: ['attention', 'clock', 'alerts', 'numbers', 'toschedule', 'inspections', 'schedule', 'map', 'ontest', 'maintenance', 'overdue', 'budget', 'goals', 'lowstock', 'tasks', 'out', 'billing'] },
+  owner: { label: 'Owner overview', cards: ['attention', 'clock', 'alerts', 'numbers', 'toschedule', 'inspections', 'schedule', 'map', 'ontest', 'maintenance', 'overdue', 'budget', 'goals', 'agreements', 'duplicates', 'lowstock', 'tasks', 'out', 'billing'] },
   dispatch: { label: 'Office & dispatch', cards: ['attention', 'clock', 'tasks', 'toschedule', 'inspections', 'schedule', 'map', 'ontest', 'alerts', 'maintenance', 'out', 'lowstock'] },
   accounting: { label: 'Accounting', cards: ['attention', 'clock', 'tasks', 'numbers', 'billing', 'budget', 'overdue', 'out'] },
   sales: { label: 'Sales', cards: ['attention', 'clock', 'goals', 'tasks', 'schedule', 'map', 'numbers'] },

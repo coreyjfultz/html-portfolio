@@ -61,7 +61,7 @@ export function communications(db, customerId, { kind = 'all', limit = 200 } = {
     const where = kind === 'all' ? '' : 'AND channel = ?';
     for (const n of db.prepare(`SELECT * FROM notifications WHERE customer_id = ? ${where} ORDER BY id DESC LIMIT ?`).all(...(kind === 'all' ? [customerId, limit] : [customerId, kind, limit]))) {
       out.push({ kind: n.channel, id: `n${n.id}`, at: n.created_at, direction: n.direction || 'out', to: n.to_addr, subject: n.subject, body: n.body, status: n.status, error: n.error,
-        sent_by: n.sent_by, related: n.related_type && n.related_id && n.related_type !== 'customer' ? { type: n.related_type, id: n.related_id } : null });
+        sent_by: n.sent_by, opened_at: n.opened_at || null, open_count: n.open_count || 0, related: n.related_type && n.related_id && n.related_type !== 'customer' ? { type: n.related_type, id: n.related_id } : null });
     }
   }
   if (kind === 'all' || kind === 'call') {

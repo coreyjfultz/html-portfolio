@@ -103,7 +103,7 @@ test('times are recorded as the job moves: on the way, started, completed', asyn
   assert.ok(j.en_route_at);
   await tess.put(`/api/r/service_calls/${ids.job}`, { status: 'in progress' });
   assert.ok(db.prepare('SELECT started_at FROM service_calls WHERE id = ?').get(ids.job).started_at);
-  await tess.put(`/api/r/service_calls/${ids.job}`, { status: 'completed', no_parts_used: 1 });
+  await tess.put(`/api/r/service_calls/${ids.job}`, { status: 'completed', no_parts_used: 1, customer_trained: 1 });
   // Make the times exact for the math: 30 min drive, 4 h on site.
   db.prepare('UPDATE service_calls SET en_route_at = ?, started_at = ?, completed_at = ? WHERE id = ?').run(at(7, 30), at(8), at(12), ids.job);
 });
