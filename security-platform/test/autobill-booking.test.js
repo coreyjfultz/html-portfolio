@@ -63,7 +63,7 @@ const ids = {};
 test('setup', async () => {
   await owner.post('/api/auth/setup', { name: 'Olivia Owner', email: 'owner@example.com', password: 'password123', company_name: 'Bill Co' });
   await owner.put('/api/settings', { company_email: 'office@billco.example', public_url: 'https://app.billco.example', tax_rate: '0' });
-  const mk = async (name, extra) => (await owner.post('/api/r/customers', { name, type: 'residential', status: 'active', email: `${name.split(' ')[0].toLowerCase()}@example.com`, phone: '5550100000', ...extra })).data.id;
+  const mk = async (name, extra) => (await owner.post('/api/r/customers', { phone: '555-0100', name, type: 'residential', status: 'active', email: `${name.split(' ')[0].toLowerCase()}@example.com`, phone: '5550100000', ...extra })).data.id;
   ids.auto = await mk('Amy Auto', { autopay: 1 });
   ids.bad = await mk('Bob Bounce', { autopay: 1 });
   ids.mail = await mk('Meg Mail', { invoice_delivery: 'mail' });

@@ -98,7 +98,7 @@ test('offices and warehouses: stock rooms, truck restocking, clock-in anywhere',
   assert.equal(c.flag, 'office');
   assert.equal(c.where, 'Warehouse');
   // Customers and jobs carry an office; jobs default to the customer's.
-  ids.cust = (await owner.post('/api/r/customers', { name: 'North Diner', type: 'commercial', email: 'diner@example.com', office_id: ids.north })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'North Diner', type: 'commercial', email: 'diner@example.com', office_id: ids.north })).data.id;
   const job = (await owner.post('/api/r/service_calls', { customer_id: ids.cust, title: 'Inspect extinguishers' })).data;
   assert.equal(job.office_id, ids.north);
   assert.equal((await owner.get(`/api/r/customers?office_id=${ids.north}`)).data.length, 1);
@@ -207,7 +207,7 @@ test('message templates: edit, catch typos, used when sending, reset', async () 
 
 // ------------------------------------------------------------------ RMR updating
 test('raise prices: preview, then apply to the ticked charges', async () => {
-  const c2 = (await owner.post('/api/r/customers', { name: 'Home Two', type: 'residential' })).data.id;
+  const c2 = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Home Two', type: 'residential' })).data.id;
   const a = (await owner.post('/api/r/recurring_charges', { customer_id: ids.cust, description: 'Alarm monitoring', amount: 30, system_type: 'alarm' })).data.id;
   const b = (await owner.post('/api/r/recurring_charges', { customer_id: c2, description: 'Alarm monitoring', amount: 25, system_type: 'alarm' })).data.id;
   await owner.post('/api/r/recurring_charges', { customer_id: c2, description: 'Cloud video', amount: 10, system_type: 'camera' });

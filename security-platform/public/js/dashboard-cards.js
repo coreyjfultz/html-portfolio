@@ -12,9 +12,11 @@ export const DASHBOARD_CARDS = [
   { id: 'alerts', label: 'Alerts', desc: 'Truck counts, missing tools, vehicle problems, clock-ins away, voicemails, failed backups…', who: 'staff', wide: true },
   { id: 'numbers', label: 'Key numbers', desc: 'Customers, open calls, maintenance overdue; money figures for billing roles.', who: 'cust', wide: true },
   { id: 'billing', label: 'Billing to-dos', desc: 'Draft invoices, completed jobs not invoiced, supplier invoices to check.', who: 'billing', wide: true },
+  { id: 'toschedule', label: 'Needs scheduling', desc: 'Jobs with no technician or time yet: signed installs, automatic inspections, customer requests.', who: 'manage', wide: true },
   { id: 'schedule', label: "Today's schedule", desc: 'Every job today, with the technician and status.', who: 'cust' },
   { id: 'map', label: "Today's jobs on the map", desc: 'Where today’s jobs are, colored by technician.', who: 'cust' },
   { id: 'ontest', label: 'Accounts on test', desc: 'Monitoring accounts on test and when each comes off.', who: 'cust' },
+  { id: 'inspections', label: 'Inspections: overdue & next 30 days', desc: 'Overdue inspections and those due in 30 days, with their work order and when it’s booked.', who: 'staff', wide: true },
   { id: 'maintenance', label: 'Maintenance & inspections due', desc: 'Inspections, services, extinguishers and vehicles due in 30 days.', who: 'cust' },
   { id: 'budget', label: 'Budget this month', desc: 'Income, spending and profit against the budget; categories over budget.', who: 'billing' },
   { id: 'goals', label: 'Sales goals', desc: 'This month’s sales against each salesperson’s base (salespeople see their own).', who: 'salesOrBilling' },
@@ -25,8 +27,8 @@ export const DASHBOARD_CARDS = [
 export const CARD = Object.fromEntries(DASHBOARD_CARDS.map(c => [c.id, c]));
 
 export const DASHBOARD_TEMPLATES = {
-  owner: { label: 'Owner overview', cards: ['attention', 'clock', 'alerts', 'numbers', 'schedule', 'map', 'ontest', 'maintenance', 'overdue', 'budget', 'goals', 'lowstock', 'tasks', 'out', 'billing'] },
-  dispatch: { label: 'Office & dispatch', cards: ['attention', 'clock', 'tasks', 'schedule', 'map', 'ontest', 'alerts', 'maintenance', 'out', 'lowstock'] },
+  owner: { label: 'Owner overview', cards: ['attention', 'clock', 'alerts', 'numbers', 'toschedule', 'inspections', 'schedule', 'map', 'ontest', 'maintenance', 'overdue', 'budget', 'goals', 'lowstock', 'tasks', 'out', 'billing'] },
+  dispatch: { label: 'Office & dispatch', cards: ['attention', 'clock', 'tasks', 'toschedule', 'inspections', 'schedule', 'map', 'ontest', 'alerts', 'maintenance', 'out', 'lowstock'] },
   accounting: { label: 'Accounting', cards: ['attention', 'clock', 'tasks', 'numbers', 'billing', 'budget', 'overdue', 'out'] },
   sales: { label: 'Sales', cards: ['attention', 'clock', 'goals', 'tasks', 'schedule', 'map', 'numbers'] },
   technician: { label: 'Technician', cards: ['attention', 'clock', 'tasks', 'schedule', 'map', 'ontest', 'maintenance'] },

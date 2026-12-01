@@ -7,7 +7,7 @@ import { openDb, DB_PATH, DATA_DIR, tx } from './db.js';
 import { create, update, adjustStock, todayLocal, addDays, addMonths } from './resources.js';
 import { hashPassword } from './security.js';
 import { ingest, processInvoice } from './receiving.js';
-import { sendForSignature } from './proposals.js';
+import { sendForSignature, sign } from './proposals.js';
 import { submitCount, countSheet } from './truckstock.js';
 import { createReport, completeReport } from './inspections.js';
 import * as chatApi from './chat.js';
@@ -774,6 +774,30 @@ await processInvoice(db, r2);
   db.prepare("UPDATE purchase_invoices SET pay_status = 'paid elsewhere' WHERE status = 'received'").run();
   const last = db.prepare("SELECT id FROM purchase_invoices WHERE status = 'received' ORDER BY id DESC LIMIT 1").get();
   if (last) db.prepare("UPDATE purchase_invoices SET pay_status = 'to approve' WHERE id = ?").run(last.id);
+}
+
+// Sales workflow: an estimate from sales waiting for the owner, a signed job with the customer's PO
+// waiting to be scheduled, and where a fire customer's inspection reports go.
+{
+  const samUser = db.prepare("SELECT id, name, role FROM users WHERE email = 'sales@demo.local'").get();
+  const lead = db.prepare("SELECT id FROM customers WHERE stage IN ('lead','bid') ORDER BY id LIMIT 1").get() || db.prepare('SELECT id FROM customers ORDER BY id LIMIT 1').get();
+  const est = create(db, 'proposals', { customer_id: lead.id, kind: 'proposal', category: 'camera', title: '4 cameras + NVR (field estimate)', intro: 'Four 4K cameras covering the lot and entrances, NVR with 2TB.', monthly_amount: 19.99, monthly_description: 'Cloud backup + remote support', term_months: 12 }, samUser);
+  [['4K turret IP camera', 4, 219], ['8-channel PoE NVR', 1, 499], ['Installation labor', 6, 95]].forEach(([d, q, pr], i) => create(db, 'proposal_items', { proposal_id: est.id, description: d, qty: q, unit_price: pr, taxable: i < 2 ? 1 : 0, sort: i }, samUser));
+  const fireCust = db.prepare('SELECT DISTINCT customer_id AS id FROM fire_systems ORDER BY customer_id LIMIT 1').get();
+  if (fireCust) {
+    db.prepare("UPDATE customers SET report_agency = 'Springfield Fire Marshal', report_agency_email = 'firemarshal@springfield.example' WHERE id = ?").run(fireCust.id);
+    const po = C('proposals', { customer_id: fireCust.id, kind: 'installation agreement', category: 'fire alarm', title: 'Add 6 smoke detectors — east wing', intro: 'Six addressable smoke detectors with bases, wired to the existing panel, programmed and tested.', deposit_percent: 0, po_number: 'PO-44817' });
+    C('proposal_items', { proposal_id: po.id, description: 'Addressable smoke detector with base, installed', qty: 6, unit_price: 185, taxable: 1 });
+    const url = sendForSignature(db, po.id, sys, { email: false }).url;
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    sign(db, url.split('/').pop(), { name: 'Greg Miller', title: 'Facilities manager', agree: true, image: PNG }, { ip: '203.0.113.20', agent: 'demo' });
+  }
+}
+
+// Inspections coming due: the office heads-up and the automatic work orders (as the daily run would).
+{
+  const { runInspectionPlanner } = await import('./scheduling.js');
+  runInspectionPlanner(db);
 }
 
 console.log(`Demo data loaded into ${DB_PATH}`);

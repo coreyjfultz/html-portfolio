@@ -114,8 +114,8 @@ const ids = {};
 
 test('setup: some data, photos and a saved alarm code', async () => {
   await call('POST', '/api/auth/setup', { name: 'Olivia Owner', email: 'owner@example.com', password: 'password123', company_name: 'Backup Co' });
-  ids.cust = (await call('POST', '/api/r/customers', { name: 'Rosie’s Diner', type: 'commercial' })).data.id;
-  ids.keep = (await call('POST', '/api/r/customers', { name: 'Keeper Hardware', type: 'commercial' })).data.id;
+  ids.cust = (await call('POST', '/api/r/customers', { phone: '555-0100', name: 'Rosie’s Diner', type: 'commercial' })).data.id;
+  ids.keep = (await call('POST', '/api/r/customers', { phone: '555-0100', name: 'Keeper Hardware', type: 'commercial' })).data.id;
   ids.call = (await call('POST', '/api/r/service_calls', { customer_id: ids.cust, title: 'Smoke detector chirping' })).data.id;
   ids.contact = (await call('POST', '/api/r/contacts', { customer_id: ids.cust, name: 'Rosie', phone: '555-0101' })).data?.id;
   fs.mkdirSync(path.join(tmp, 'photos'), { recursive: true });

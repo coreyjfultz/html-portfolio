@@ -64,8 +64,9 @@ function renderCard(id, { d, onTest, alerts, alertRow, outToday, office }) {
   const noCust = d.no_customers;
   switch (id) {
     case 'attention':
-      return html`<section class="dash-card wide dash-attention ${d.emergencies ? '' : 'hidden'}" data-card="attention" data-attention>
+      return html`<section class="dash-card wide dash-attention ${d.emergencies || d.estimatesToApprove?.length ? '' : 'hidden'}" data-card="attention" data-attention>
         ${d.emergencies ? html`<div class="err-box">🚨 ${d.emergencies} open emergency call${d.emergencies > 1 ? 's' : ''}. <a href="#/calls?priority=emergency">View</a></div>` : ''}
+        ${d.estimatesToApprove?.length ? html`<div class="banner warn">📝 ${d.estimatesToApprove.length} estimate${d.estimatesToApprove.length > 1 ? 's' : ''} waiting for your approval: ${d.estimatesToApprove.slice(0, 4).map((x, i) => html`${i ? ', ' : ''}<a href="#/proposals/${x.id}">P-${x.number} ${x.title}</a>${x.sales_user ? html` <span class="muted">(${x.sales_user})</span>` : ''}`)}${d.estimatesToApprove.length > 4 ? '…' : ''}</div>` : ''}
         <div class="banner warn hidden" data-approvals></div></section>`;
     case 'clock': return card(id, html`<div class="card"><div class="card-body" data-clock></div></div>`);
     case 'tasks': return card(id, html`<div class="card hidden" data-mytasks></div>`);
@@ -108,6 +109,30 @@ function renderCard(id, { d, onTest, alerts, alertRow, outToday, office }) {
             { label: 'Tech', render: c => c.technician_id_label ? html`<span class="dot" style="background:${c.technician_color || '#64748b'}"></span> ${c.technician_id_label}` : html`<span class="muted">Unassigned</span>` },
             { label: 'Status', render: c => html`${badge(c.status)} ${c.priority === 'emergency' || c.priority === 'high' ? badge(c.priority) : ''}` },
           ] })}</div></div>`);
+    case 'inspections': {
+      const all = d.inspections || [];
+      const od = all.filter(m => m.overdue), soon = all.filter(m => !m.overdue);
+      const woCell = m => m.work_order?.service_call_id ? html`<a href="#/calls/${m.work_order.service_call_id}">SC-${m.work_order.number}</a><div class="small muted">${m.work_order.scheduled_start ? `${fmtDate(m.work_order.scheduled_start.slice(0, 10))}${m.work_order.technician ? ` · ${m.work_order.technician}` : ''}` : 'not booked yet'}</div>` : html`<span class="small muted">no job yet</span>`;
+      const table = (rows, empty) => dataTable({ rows: rows.slice(0, 8), empty, href: m => `#/customers/${m.customer_id}?tab=systems`,
+        columns: [
+          { label: 'Due', render: m => html`<b class="nowrap" style="${m.overdue ? 'color:var(--bad)' : ''}">${fmtDate(m.due)}</b><div class="small muted">${relDays(m.due)}</div>` },
+          { label: 'Customer', render: m => html`${m.customer}<div class="small muted">${m.label} · ${m.what}</div>` },
+          { label: 'Work order', render: woCell },
+        ] });
+      return card(id, html`<div class="grid g2">
+        <div class="card"><div class="card-head"><h2 style="${od.length ? 'color:var(--bad)' : ''}">Overdue (${od.length})</h2><a href="#/maintenance" class="small">All →</a></div><div class="card-body flush">${table(od, 'Nothing overdue. 🎉')}</div></div>
+        <div class="card"><div class="card-head"><h2>Next 30 days (${soon.length})</h2><a href="#/maintenance" class="small">All →</a></div><div class="card-body flush">${table(soon, 'Nothing due in the next 30 days.')}</div></div></div>`);
+    }
+    case 'toschedule':
+      return card(id, html`<div class="card"><div class="card-head"><h2>Needs scheduling (${(d.toSchedule || []).length})</h2><a href="#/schedule" class="small">Dispatch board →</a></div>
+        <div class="card-body flush">${dataTable({
+          rows: (d.toSchedule || []).slice(0, 10), href: c => `#/calls/${c.id}`, empty: 'Every open job has a technician and a time. ✓',
+          columns: [
+            { label: 'Job', render: c => html`<b>SC-${c.number}</b> ${c.priority === 'emergency' || c.priority === 'high' ? badge(c.priority) : ''}<div class="small muted">${c.call_type}</div>` },
+            { label: 'Customer', render: c => html`${c.customer} ${typeBadge(c.customer_type)}<div class="small muted">${c.title}</div>` },
+            { label: 'Why', render: c => c.proposal_id ? html`<span class="badge good">Signed P-${c.proposal_number}</span><div class="small muted">${fmtDate(c.signed_at?.slice(0, 10))}${c.po_number ? ` · PO ${c.po_number}` : ''}</div>` : /^Automatic/.test(c.description || '') ? html`<span class="badge info">Inspection due</span>` : html`<span class="small muted">Added ${fmtDate(c.created_at?.slice(0, 10))}</span>` },
+            { label: 'Needs', render: c => html`<span class="small">${[!c.technician_id && 'technician', !c.scheduled_start && 'date & time'].filter(Boolean).join(' + ')}</span>` },
+          ] })}${(d.toSchedule || []).length > 10 ? html`<div class="card-body small muted">…and ${d.toSchedule.length - 10} more on the <a href="#/calls?status=new">service calls</a> list.</div>` : ''}</div></div>`);
     case 'map': return card(id, html`<div class="card" data-jobsmap><div class="card-head"><h2>Today's jobs on the map</h2></div><div class="dash-map"></div></div>`);
     case 'ontest': return card(id, testsCard(onTest));
     case 'maintenance':

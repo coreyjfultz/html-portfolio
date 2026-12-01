@@ -68,7 +68,7 @@ export function renderInvoice(d, { logoUrl, signatureUrl, editable = false } = {
     <section class="doc-parties">
       <div><div class="doc-label">Bill to</div><b>${d.customer.name}</b>${d.customer.contact_name && d.customer.contact_name !== d.customer.name ? html`<div>Attn: ${d.customer.contact_name}</div>` : ''}
         ${addr(d.customer).map(l => html`<div>${l}</div>`)}${d.customer.account_number ? html`<div class="doc-muted">Account ${d.customer.account_number}</div>` : ''}</div>
-      <div><div class="doc-label">Issued</div>${fmtDate(d.issue_date)}${d.period ? html`<div class="doc-muted">Service period ${d.period}</div>` : ''}</div>
+      <div><div class="doc-label">Issued</div>${fmtDate(d.issue_date)}${d.period ? html`<div class="doc-muted">Service period ${d.period}</div>` : ''}${d.po_number ? html`<div class="doc-muted">PO # ${d.po_number}</div>` : ''}</div>
       <div><div class="doc-label">Due</div><b>${fmtDate(d.due_date)}</b></div>
       <div><div class="doc-label">Amount due</div><b style="font-size:18px">${money(d.balance)}</b></div>
     </section>

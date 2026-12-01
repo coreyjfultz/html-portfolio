@@ -1,5 +1,5 @@
 // Installed equipment: serial numbers, where it's installed, warranty, label photos.
-import { html, mount, $, $$, fmtDate, badge, dataTable, openForm, openModal, toast, pickPhotos, resizeImage, todayStr } from '../ui.js';
+import { html, mount, $, $$, fmtDate, badge, dataTable, openForm, openModal, toast, pickPhotos, resizeImage, todayStr, confirmDialog } from '../ui.js';
 import { R, GET, POST, api } from '../api.js';
 
 const warrantyCell = e => {
@@ -29,7 +29,7 @@ export async function photosDialog(e, onChange) {
   });
   const again = () => { close(); onChange?.(); photosDialog(e, onChange); };
   $('[data-add]', el).addEventListener('click', () => addPhotos(e, again));
-  $$('[data-del]', el).forEach(b => b.addEventListener('click', async () => { await api('DELETE', `/api/equipment-photos/${b.dataset.del}`); again(); }));
+  $$('[data-del]', el).forEach(b => b.addEventListener('click', async () => { if (!(await confirmDialog('Delete this photo? This can’t be undone.', { okLabel: 'Delete', danger: true }))) return; await api('DELETE', `/api/equipment-photos/${b.dataset.del}`); again(); }));
 }
 
 /** Job page card: one line per serialized unit used — serial, where, label photo. */

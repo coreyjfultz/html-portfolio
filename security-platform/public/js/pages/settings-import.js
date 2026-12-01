@@ -37,7 +37,7 @@ export async function importPane(pane) {
     }
     importPane(pane);
   });
-  $$('[data-del]', pane).forEach(b => b.addEventListener('click', async () => { await api('DELETE', `/api/import/files/${b.dataset.del}`); importPane(pane); }));
+  $$('[data-del]', pane).forEach(b => b.addEventListener('click', async () => { if (!(await confirmDialog('Remove this uploaded file? Nothing already imported is changed.', { okLabel: 'Remove', danger: true }))) return; await api('DELETE', `/api/import/files/${b.dataset.del}`); importPane(pane); }));
   $('[data-undo]', pane)?.addEventListener('click', async () => {
     if (!await confirmDialog('Remove every customer, site, job, invoice, payment and product that came from WorkHorse? Anything you added yourself stays.', { okLabel: 'Remove imported data', danger: true })) return;
     const n = await POST('/api/import/workhorse/undo', {});

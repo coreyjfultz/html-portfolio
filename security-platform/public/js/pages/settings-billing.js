@@ -1,4 +1,4 @@
-// Settings → Automatic billing & online booking.
+// Settings → Automatic billing, booking, sales and scheduling automation.
 import { html, mount, $, money, toast, dataTable, fmtDate, confirmDialog } from '../ui.js';
 import { GET, POST } from '../api.js';
 import { state } from '../app.js';
@@ -21,6 +21,26 @@ export async function billingPane(pane, { settingsCards, wireSettingsCards }) {
         ['commission_statements', 'Make a commission statement for the owner to approve each month', 'check'],
         ['commission_statement_day', 'On this day of the month (for the month before)', 'number'],
       ], note: 'Approved statements are emailed to accounting to add to QuickBooks Payroll as Commission; Commissions & goals → Monthly statements.' },
+      { title: 'Technician reminders', fields: [
+        ['tech_reminders', 'Remind technicians before each job (phone notification)', 'check'],
+        ['tech_reminder_minutes', 'This many minutes before the job', 'number'],
+        ['tech_reminder_sms', 'Also send the reminder as a text message', 'check'],
+        ['tech_day_summary', 'Each morning, send each technician their jobs for the day', 'check'],
+        ['tech_day_summary_hour', 'Morning list at this hour (0–23)', 'number'],
+      ], note: 'Notifications go to the technician’s phone app (and helpers on the job). A rescheduled job gets a new reminder.' },
+      { title: 'Inspections & maintenance coming due', fields: [
+        ['inspection_notice', 'Tell the office what’s coming due', 'check'],
+        ['inspection_notice_days', 'This many days ahead', 'number'],
+        ['inspection_notice_email', 'Send the heads-up to (blank = the company email)', 'text', 'office manager’s email'],
+        ['auto_work_orders', 'Make the work order automatically (unassigned, under Needs scheduling)', 'check'],
+        ['auto_wo_days', 'This many days before it’s due', 'number'],
+      ], note: 'Covers fire alarm and sprinkler inspections, alarm tests, camera service and extinguishers. Completing the automatic job sets the next due date. Already-overdue items (up to 30 days) get a work order too.' },
+      { title: 'Sales: estimate approval & new leads', fields: [
+        ['proposal_approval', 'Estimates made by sales or technicians need approval before they go to the customer', 'check'],
+        ['proposal_approvers', 'Who approves', 'select', [['owner', 'The owner only'], ['owner,admin', 'The owner or an administrator']]],
+        ['lead_assign', 'New leads', 'select', [['manual', 'Tell everyone in sales; the office assigns a salesperson'], ['round_robin', 'Assign to each salesperson in turn']]],
+        ['lead_sms', 'Also text the salesperson about new leads (as well as email and phone notification)', 'check'],
+      ], note: 'Estimates the owner or an administrator make themselves don’t need approval. Changing the lines or price after approval sends it back for approval. A salesperson is told by email, text and phone notification when a lead is assigned to them (Salesperson on the customer).' },
       { title: 'Supplier bills', fields: [
         ['bill_approval', 'Received supplier invoices need the owner’s or an administrator’s approval before they go to QuickBooks to pay', 'check'],
         ['bill_auto_approve_under', 'Approve automatically when under this amount ($, 0 = never)', 'number'],

@@ -436,5 +436,5 @@ async function techAccessDialog(c) {
     try { await POST(`/api/customers/${c.id}/access`, { user_id: $('#ta_u', el).value, hours: $('#ta_h', el).value, reason: $('#ta_r', el).value }); toast('Access given'); close(); }
     catch (e) { const b = $('[data-err]', el); b.textContent = e.message; b.classList.remove('hidden'); }
   });
-  el.querySelectorAll('[data-revoke]').forEach(b => b.addEventListener('click', async () => { await api('DELETE', `/api/customers/${c.id}/access/${b.dataset.revoke}`); toast('Access removed'); close(); }));
+  el.querySelectorAll('[data-revoke]').forEach(b => b.addEventListener('click', async () => { if (!(await confirmDialog('Remove this person’s access? They won’t be able to sign in to the portal for this customer any more.', { okLabel: 'Remove access', danger: true }))) return; await api('DELETE', `/api/customers/${c.id}/access/${b.dataset.revoke}`); toast('Access removed'); close(); }));
 }

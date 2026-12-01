@@ -44,7 +44,7 @@ test('setup', async () => {
     ids[name] = r.data.id;
     await login(c, email);
   }
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Acme Plaza', type: 'commercial' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Acme Plaza', type: 'commercial' })).data.id;
   ids.call = (await owner.post('/api/r/service_calls', { customer_id: ids.cust, title: 'Panel trouble', technician_id: ids.tech, scheduled_start: `${day(1)}T09:00` })).data.id;
   await owner.post('/api/r/customer_passwords', { customer_id: ids.cust, label: 'Alarm', secret: '4455' }).catch(() => {});
 });
@@ -55,7 +55,7 @@ test('HR: people, time off, holidays, pay & records; no customers, jobs or billi
   assert.equal((await hr.get(`/api/r/customers/${ids.cust}`)).status, 404);
   assert.deepEqual((await hr.get('/api/r/service_calls')).data, []);
   assert.equal((await hr.get(`/api/r/service_calls/${ids.call}`)).status, 404);
-  assert.equal((await hr.post('/api/r/customers', { name: 'Nope' })).status, 403);
+  assert.equal((await hr.post('/api/r/customers', { phone: '555-0100', name: 'Nope' })).status, 403);
   assert.equal((await hr.get('/api/r/invoices')).status, 403);
   assert.equal((await hr.get('/api/pipeline')).status, 403);
   assert.equal((await hr.get('/api/dashboard')).data.no_customers, true);
@@ -105,13 +105,13 @@ test('custom roles: an owner builds them; they work everywhere', async () => {
   assert.equal(u.status, 200, JSON.stringify(u.data));
   await login(asst, 'ava@example.com');
   assert.ok((await asst.get('/api/r/customers')).data.some(c => c.id === ids.cust));
-  assert.equal((await asst.post('/api/r/customers', { name: 'New Co' })).status, 200);
+  assert.equal((await asst.post('/api/r/customers', { phone: '555-0100', name: 'New Co' })).status, 200);
   assert.equal((await asst.get('/api/pipeline')).status, 200);
   assert.equal((await asst.get('/api/r/invoices')).status, 403);
   assert.equal((await asst.put('/api/settings', { company_name: 'x' })).status, 403);
   // Change the role: take away editing customers; it applies right away
   assert.equal((await owner.put(`/api/roles/${ids.asstRole}`, { permissions: ['staff', 'billing'] })).status, 200);
-  assert.equal((await asst.post('/api/r/customers', { name: 'Newer Co' })).status, 403);
+  assert.equal((await asst.post('/api/r/customers', { phone: '555-0100', name: 'Newer Co' })).status, 403);
   assert.equal((await asst.get('/api/r/invoices')).status, 200);
   // Built-in roles can't be edited; a role in use can't be deleted
   assert.equal((await owner.put('/api/roles/admin', { permissions: [] })).status, 400);

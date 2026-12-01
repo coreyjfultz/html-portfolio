@@ -66,7 +66,7 @@ test('setup: a connected QuickBooks company', async () => {
   }
   const set = db.prepare('INSERT INTO settings(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
   set.run('qbo_realm_id', '123'); set.run('qbo_refresh', encrypt('refresh')); set.run('qbo_access', encrypt('access')); set.run('qbo_access_expires', String(Date.now() + 3600e3));
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Becker Dental', type: 'commercial' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Becker Dental', type: 'commercial' })).data.id;
 });
 
 test('categories are guessed from QuickBooks account names', () => {

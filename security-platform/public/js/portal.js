@@ -60,7 +60,7 @@ function authPage(page, token) {
         <div class="row small" style="justify-content:space-between"><a href="#/forgot">Forgot password?</a><a href="#/signup">Create an account</a></div>`,
       signup: html`<div class="field"><label for="n">Your name or business name</label><input id="n" name="name" autocomplete="name" required></div>
         <div class="field"><label for="e">Email</label><input id="e" name="email" type="email" autocomplete="email" required></div>
-        <div class="field"><label for="ph">Mobile phone</label><input id="ph" name="phone" type="tel" autocomplete="tel"></div>
+        <div class="field"><label for="ph">Mobile phone</label><input id="ph" name="phone" type="tel" autocomplete="tel" required></div>
         <div class="field"><label for="ad">Service address</label><input id="ad" name="address" autocomplete="street-address"></div>
         <div class="seg" data-type><button type="button" class="on" data-v="residential">Home</button><button type="button" data-v="commercial">Business</button></div>
         <div class="field"><label for="p">Password (8+ characters)</label><input id="p" name="password" type="password" autocomplete="new-password" minlength="8" required></div>

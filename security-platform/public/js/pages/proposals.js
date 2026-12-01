@@ -1,4 +1,4 @@
-import { html, mount, $, $$, money, fmtDate, fmtDateTime, badge, dataTable, openForm, openModal, loading, toast, confirmDialog, typeBadge } from '../ui.js';
+import { html, mount, $, $$, money, fmtDate, fmtDateTime, badge, dataTable, openForm, openModal, loading, toast, confirmDialog, typeBadge, promptForm } from '../ui.js';
 import { R, GET, POST } from '../api.js';
 import { can, refresh } from '../app.js';
 import { BILLING_FREQ } from '../schema.js';
@@ -14,7 +14,7 @@ export function proposalsTable(rows, empty = 'No proposals yet.') {
       { label: 'No.', render: p => html`<b>P-${p.number}</b>` },
       { label: 'Customer', render: p => p.customer_id_label },
       { label: 'Title', render: p => html`${p.title}<div class="small muted">${p.kind}</div>` },
-      { label: 'Status', render: p => html`${pBadge(p.status)}${p.status === 'signed' ? html`<div class="small muted">${fmtDate(p.signed_at?.slice(0, 10))}</div>` : p.sent_at ? html`<div class="small muted">sent ${fmtDate(p.sent_at.slice(0, 10))}</div>` : ''}` },
+      { label: 'Status', render: p => html`${pBadge(p.status)}${p.approval_status === 'needs approval' && p.status === 'draft' ? html` ${badge('needs approval', 'warn')}` : p.approval_status === 'changes requested' && p.status === 'draft' ? html` ${badge('changes requested', 'warn')}` : ''}${p.status === 'signed' ? html`<div class="small muted">${fmtDate(p.signed_at?.slice(0, 10))}</div>` : p.sent_at ? html`<div class="small muted">sent ${fmtDate(p.sent_at.slice(0, 10))}</div>` : ''}` },
       { label: 'One-time', render: p => money(p.total), cls: 'num' },
       { label: 'Monthly', render: p => p.monthly_amount ? money(p.monthly_amount) : '—', cls: 'num' },
     ],
@@ -55,8 +55,9 @@ export async function list(view, _, query) {
 
 export async function detail(view, [id]) {
   loading(view);
-  const [p, items, doc] = await Promise.all([R.get('proposals', id), R.list('proposal_items', { proposal_id: id }), GET(`/api/proposals/${id}/document`)]);
+  const [p, items, doc, appr] = await Promise.all([R.get('proposals', id), R.list('proposal_items', { proposal_id: id }), GET(`/api/proposals/${id}/document`), GET('/api/estimate-approvers').catch(() => ({ can_approve: false }))]);
   const editable = can.sales() && !['signed', 'declined'].includes(p.status);
+  const held = ['needs approval', 'changes requested'].includes(p.approval_status) && !['signed', 'declined'].includes(p.status);
   const itemPhotos = new Set((await R.list('inventory_items', {})).filter(x => x.photo_key).map(x => x.id));
   const reload = () => refresh();
   mount(view, html`
@@ -69,8 +70,8 @@ export async function detail(view, [id]) {
         ${p.status === 'signed' ? html`<a class="btn" href="/api/proposals/${id}/pdf" target="_blank" rel="noopener">📄 Signed PDF</a>` : html`<a class="btn" href="/api/proposals/${id}/pdf" target="_blank" rel="noopener">PDF</a>`}
         <button class="btn" data-print>Print</button>
         ${doc.link && !['signed', 'declined'].includes(doc.status) ? html`<button class="btn" data-copy>Copy signing link</button>` : ''}
-        ${editable ? html`<button class="btn" data-inperson title="Open the signing screen on this phone or tablet and hand it to the customer">✍️ Sign in person</button>` : ''}
-        ${editable ? html`<button class="btn primary" data-send>${p.sent_at ? 'Resend for signature' : 'Send for signature'}</button>` : ''}
+        ${editable && !held ? html`<button class="btn" data-inperson title="Open the signing screen on this phone or tablet and hand it to the customer">✍️ Sign in person</button>` : ''}
+        ${editable && !held ? html`<button class="btn primary" data-send>${p.sent_at ? 'Resend for signature' : 'Send for signature'}</button>` : ''}
       </div></div>
     ${p.status === 'signed' ? html`<div class="card no-print" style="margin-bottom:16px"><div class="card-head"><h2>✅ Signed — what happened next</h2></div><div class="card-body grid g3">
       <dl class="dl small"><dt>Signed by</dt><dd>${p.signed_by}${p.signed_title ? `, ${p.signed_title}` : ''}</dd><dt>When</dt><dd>${fmtDateTime(p.signed_at)}</dd>
@@ -81,6 +82,12 @@ export async function detail(view, [id]) {
         ${p.invoice_id ? html`<a class="btn sm" href="#/invoices/${p.invoice_id}">Deposit invoice ${p.invoice_id_label}</a>` : ''}
         ${p.monthly_amount ? html`<a class="btn sm" href="#/customers/${p.customer_id}?tab=billing">Monthly billing started (${money(p.monthly_amount)})</a>` : ''}
         <a class="btn sm" href="#/customers/${p.customer_id}">Customer → ${p.customer_id_label}</a></div></div></div>` : ''}
+    ${held ? html`<div class="banner warn no-print" style="margin-bottom:16px">${p.approval_status === 'needs approval'
+      ? html`⏳ <b>Waiting for the owner’s approval.</b> It can’t be sent or signed until it’s approved.${appr.can_approve ? html` <span class="row" style="gap:6px;display:inline-flex;margin-left:8px"><button class="btn sm primary" data-approve>Approve</button><button class="btn sm" data-changes>Ask for changes</button></span>` : ''}`
+      : html`✏️ <b>The owner asked for changes</b>${p.approved_by ? ` (${p.approved_by})` : ''}: “${p.approval_note || ''}” ${editable ? html`<button class="btn sm" style="margin-left:8px" data-resubmit>Send for approval again</button>` : ''}${appr.can_approve ? html` <button class="btn sm primary" data-approve>Approve anyway</button>` : ''}`}</div>` : ''}
+    ${p.approval_status === 'approved' && !['signed', 'declined'].includes(p.status) ? html`<div class="note small no-print" style="margin-bottom:12px">✓ Approved by ${p.approved_by} ${fmtDateTime(p.approved_at)}</div>` : ''}
+    <div class="card no-print" style="margin-bottom:16px"><div class="card-head"><h2>Customer purchase order</h2>${can.sales() || can.billing() ? html`<div class="actions"><button class="btn sm" data-po>${p.po_file_key ? 'Replace PO' : '+ Attach PO'}</button></div>` : ''}</div>
+      <div class="card-body small">${p.po_number || p.po_file_key ? html`PO # <b>${p.po_number || '—'}</b>${p.po_file_key ? html` · <a href="/api/proposals/${id}/po" target="_blank" rel="noopener">📎 ${p.po_file_name || 'Purchase order'}</a>` : ''}<span class="muted"> · goes on the install job and invoices</span>` : html`<span class="muted">None yet. Commercial customers often send a purchase order once they sign: attach it here and its number follows to the job and invoices.</span>`}</div></div>
     ${p.status === 'declined' ? html`<div class="err-box no-print">Declined${p.declined_reason ? `: “${p.declined_reason}”` : ''}. Duplicate it to send a revised version.</div>` : ''}
     ${editable ? html`<div class="grid g3 no-print" style="margin-bottom:16px">
       <div class="card span2"><div class="card-head"><h2>Equipment & labor</h2><div class="actions"><button class="btn sm" data-additem>+ Line</button></div></div>
@@ -109,6 +116,24 @@ export async function detail(view, [id]) {
 
   if ($('[data-estimate]', view)) import('./estimate.js').then(m => m.estimateCard($('[data-estimate]', view), p, { editable }));
   $('[data-print]', view).addEventListener('click', () => window.print());
+  $('[data-approve]', view)?.addEventListener('click', async () => { await POST(`/api/proposals/${id}/approval`, { decision: 'approve' }); toast('Approved. The salesperson can send it.'); reload(); });
+  $('[data-changes]', view)?.addEventListener('click', () => promptForm({ title: 'Ask for changes', size: 'sm', submitLabel: 'Send back', fields: [{ name: 'note', label: 'What needs to change?', type: 'textarea', required: true }],
+    onSubmit: async x => { await POST(`/api/proposals/${id}/approval`, { decision: 'changes', note: x.note }); toast('Sent back to the salesperson'); reload(); } }));
+  $('[data-resubmit]', view)?.addEventListener('click', async () => { await POST(`/api/proposals/${id}/resubmit`); toast('Sent to the owner for approval'); reload(); });
+  $('[data-po]', view)?.addEventListener('click', () => {
+    const { el, close } = openModal({ title: 'Customer purchase order', size: 'sm',
+      body: html`<div class="err-box hidden" data-err></div><div class="field"><label for="pon">PO number</label><input id="pon" value="${p.po_number || ''}"></div>
+        <div class="field"><label for="pof">PO document (PDF or photo, optional)</label><input id="pof" type="file" accept="application/pdf,image/jpeg,image/png"></div>`,
+      foot: html`<button class="btn" data-close>Cancel</button><button class="btn primary" data-ok>Save</button>` });
+    $('[data-ok]', el).addEventListener('click', async () => {
+      try {
+        const f = $('#pof', el).files[0];
+        const data = f ? await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); }) : null;
+        await POST(`/api/proposals/${id}/po`, { po_number: $('#pon', el).value, data, name: f?.name });
+        toast('Purchase order saved'); close(); reload();
+      } catch (e) { const b = $('[data-err]', el); b.textContent = e.message; b.classList.remove('hidden'); }
+    });
+  });
   $('[data-inperson]', view)?.addEventListener('click', async () => {
     if (!(await confirmDialog(html`This opens the signing screen on this device. Hand it to <b>${p.customer_id_label}</b> to read and sign. A signed PDF copy is emailed to the address they enter.`, { okLabel: 'Open signing screen' }))) return;
     try { const r = await POST(`/api/proposals/${id}/in-person`); location.href = r.url; } catch (e) { toast(e.message, 'error'); }

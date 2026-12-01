@@ -45,7 +45,7 @@ test('setup', async () => {
     await c.post('/api/auth/login', { email, password: 'password123' });
   }
   await owner.put('/api/settings', { readiness_required: '0' });
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Becker Dental', type: 'commercial' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Becker Dental', type: 'commercial' })).data.id;
   const r = await admin.post('/api/r/service_calls', { customer_id: ids.cust, title: 'Camera down', technician_id: ids.t1, scheduled_start: `${today}T09:00`, duration_hours: 1, status: 'scheduled', allow_conflict: true });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   ids.call = r.data.id;

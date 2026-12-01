@@ -81,7 +81,7 @@ test('direct messages are private and reused; groups have members', async () => 
 });
 
 test('job threads: the assigned tech and the office; photos; delete own message', async () => {
-  const cust = (await owner.post('/api/r/customers', { name: 'Harbor Dental', type: 'commercial' })).data.id;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Harbor Dental', type: 'commercial' })).data.id;
   const job = (await owner.post('/api/r/service_calls', { customer_id: cust, title: 'Panel trouble', technician_id: ids.tTess })).data;
   assert.equal((await bo.post(`/api/service_calls/${job.id}/chat`)).status, 403);
   const ch = (await tess.post(`/api/service_calls/${job.id}/chat`)).data.id;

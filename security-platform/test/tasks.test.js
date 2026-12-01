@@ -172,7 +172,7 @@ test('daily reminder goes once per person', () => {
 test('blocked time: tasks show on the calendar; blocking keeps jobs from being booked', async () => {
   ids.tech = (await owner.post('/api/r/technicians', { name: 'Tess', phone: '555-201-0001' })).data.id;
   db.prepare('UPDATE users SET technician_id = ? WHERE id = ?').run(ids.tech, ids['Tess Tech']);
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Acme', type: 'commercial' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Acme', type: 'commercial' })).data.id;
   const d = plus(10);
   // Plain task with a time: shows on the calendar, blocks nothing
   const plain = await owner.post('/api/tasks', { title: 'Call the inspector back', assigned_to: ids['Tess Tech'], due_date: d, start_time: '08:00', end_time: '08:30' });

@@ -40,7 +40,7 @@ test('setup', async () => {
   ids.tech = (await owner.post('/api/r/technicians', { name: 'Tess', phone: '555-201-0001' })).data.id;
   ids.user = (await owner.post('/api/users', { name: 'Tess Tech', email: 'tess@example.com', password: 'password123', role: 'technician', technician_id: ids.tech })).data.id;
   await tess.post('/api/auth/login', { email: 'tess@example.com', password: 'password123' });
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Acme', type: 'commercial' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Acme', type: 'commercial' })).data.id;
   ids.job = (await owner.post('/api/r/service_calls', { customer_id: ids.cust, title: 'Already booked', technician_id: ids.tech, scheduled_start: `${day(10)}T09:00`, duration_hours: 2 })).data.id;
 });
 

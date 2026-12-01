@@ -58,7 +58,7 @@ test('setup', async () => {
   ids.contact = (await owner.post('/api/r/inventory_items', { name: 'Door contact', category: 'sensors & detectors', unit_cost: 6, unit_price: 25, truck_min: 6 })).data.id;
   ids.camera = (await owner.post('/api/r/inventory_items', { name: '4MP dome camera', category: 'cameras', unit_cost: 90, unit_price: 249 })).data.id;
   for (const [item, n] of [[ids.battery, 20], [ids.contact, 50], [ids.camera, 10]]) await owner.post('/api/stock/receive', { item_id: item, qty: n, location_id: 0 });
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Harbor Dental', type: 'commercial', phone: '555-301-0001', address: '10 Harbor Way', city: 'Springfield' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Harbor Dental', type: 'commercial', phone: '555-301-0001', address: '10 Harbor Way', city: 'Springfield' })).data.id;
 });
 
 test('standard truck stock: every truck gets the basics, short and extra are flagged, restock and return in one tap', async () => {
@@ -422,8 +422,8 @@ test('vehicle tracking (Samsara / push feed), address lookup, drive times, and t
     // Address lookup
     const g = (await owner.post('/api/geocode', { address: '1 Test Rd, Springfield OH' })).data;
     assert.equal(g.lat, 39.93);
-    const far = (await owner.post('/api/r/customers', { name: 'Far Away Farm', type: 'commercial', service_address: '9 County Rd', city: 'Xenia' })).data;
-    const near = (await owner.post('/api/r/customers', { name: 'Next Door Deli', type: 'commercial', service_address: '2 Main St', city: 'Springfield' })).data;
+    const far = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Far Away Farm', type: 'commercial', service_address: '9 County Rd', city: 'Xenia' })).data;
+    const near = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Next Door Deli', type: 'commercial', service_address: '2 Main St', city: 'Springfield' })).data;
     db.prepare('UPDATE customers SET lat = ?, lng = ? WHERE id = ?').run(39.68, -83.93, far.id); // ~18 mi south
     db.prepare('UPDATE customers SET lat = ?, lng = ? WHERE id = ?').run(39.9245, -83.8090, near.id);
     await owner.put(`/api/r/customers/${near.id}`, { service_address: '4 Main St' });

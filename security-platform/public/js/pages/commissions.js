@@ -208,7 +208,7 @@ async function statements(pane, query) {
     title: 'Paid in payroll', fields: [{ name: 'payroll_date', label: 'Payroll pay date', type: 'date', value: new Date().toISOString().slice(0, 10) }],
     onSubmit: async v => { await POST(`/api/commissions/statements/${st.id}/paid`, v); toast('Marked paid'); statements(pane, query); },
   }));
-  $$('[data-out]', pane).forEach(b => b.addEventListener('click', async () => { await POST(`/api/commissions/statements/${st.id}/remove`, { commission_id: Number(b.dataset.out) }); statements(pane, query); }));
+  $$('[data-out]', pane).forEach(b => b.addEventListener('click', async () => { if (!(await confirmDialog('Take this commission off this statement? It moves to next month’s.', { okLabel: 'Move to next month' }))) return; await POST(`/api/commissions/statements/${st.id}/remove`, { commission_id: Number(b.dataset.out) }); statements(pane, query); }));
   $('[data-csv]', pane).addEventListener('click', () => downloadCsv(`commissions-${st.period}.csv`, [['Employee', 'Pay type', 'Amount', 'Deals', 'Period'], ...st.people.map(p => [p.qbo_name || p.name, 'Commission', p.total.toFixed(2), p.lines.length, st.period])]));
   $('[data-print]', pane).addEventListener('click', () => window.print());
 }

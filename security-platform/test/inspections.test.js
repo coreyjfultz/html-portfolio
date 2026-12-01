@@ -40,8 +40,8 @@ test('setup', async () => {
   ids.tech = (await owner.post('/api/r/technicians', { name: 'Fred Fire' })).data.id;
   await owner.post('/api/users', { name: 'Fred', email: 'fred@example.com', password: 'password123', role: 'technician', technician_id: ids.tech });
   await tech.post('/api/auth/login', { email: 'fred@example.com', password: 'password123' });
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Rosie’s Diner', type: 'commercial', email: 'rosie@example.com' })).data.id;
-  ids.other = (await owner.post('/api/r/customers', { name: 'Other Place', type: 'commercial' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Rosie’s Diner', type: 'commercial', email: 'rosie@example.com' })).data.id;
+  ids.other = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Other Place', type: 'commercial' })).data.id;
 });
 
 test('extinguisher dates: 6-year for stored-pressure dry chemical, hydro from manufacture, 12-year life for disposables', async () => {

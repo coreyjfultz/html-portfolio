@@ -54,7 +54,7 @@ function unitRows(db, customerId, siteId) {
 }
 
 export function createReport(db, body, user) {
-  const customer = db.prepare('SELECT id, name, contact_name, email FROM customers WHERE id = ?').get(Number(body.customer_id));
+  const customer = db.prepare('SELECT id, name, contact_name, email, report_agency, report_agency_email FROM customers WHERE id = ?').get(Number(body.customer_id));
   if (!customer) throw new HttpError(400, 'Choose a customer');
   assertCustomerVisible(db, user, customer.id);
   const system = body.fire_system_id ? db.prepare('SELECT * FROM fire_systems WHERE id = ? AND customer_id = ?').get(Number(body.fire_system_id), customer.id) : null;
@@ -71,13 +71,17 @@ export function createReport(db, body, user) {
   const devices = t.devices ? json(last?.devices, []).map(d => ({ type: d.type, location: d.location, address: d.address || '', result: '', note: '' })) : [];
   const tech = user.technician_id ? db.prepare('SELECT name FROM technicians WHERE id = ?').get(user.technician_id) : null;
   const s = getSettings(db);
+  // The reporting agency: the site's, else the customer's; the AHJ on the system otherwise.
+  const site = siteId ? db.prepare('SELECT report_agency, report_agency_email FROM locations WHERE id = ?').get(siteId) : null;
+  const agency = site?.report_agency || customer.report_agency || system?.ahj || null;
+  const agencyEmail = site?.report_agency_email || customer.report_agency_email || null;
   return tx(db, () => {
     const id = Number(db.prepare(`INSERT INTO inspection_reports (number, token, customer_id, site_id, service_call_id, fire_system_id, report_type, frequency, inspection_date,
         inspector_name, inspector_license, technician_id, ahj, ahj_email, contact_name, contact_email, devices, units, created_by, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`).run(
       Number(nextNumber(db, 'inspection_next_number')), crypto.randomBytes(24).toString('base64url'), customer.id, siteId, callId, system?.id || null, type,
       t.frequencies.includes(body.frequency) ? body.frequency : t.frequencies[0], DATE.test(body.inspection_date || '') ? body.inspection_date : todayLocal(),
-      tech?.name || user.name, s.inspector_license || null, user.technician_id || null, system?.ahj || null, null, customer.contact_name || customer.name, customer.email || null,
+      tech?.name || user.name, s.inspector_license || null, user.technician_id || null, agency, agencyEmail, customer.contact_name || customer.name, customer.email || null,
       JSON.stringify(devices), JSON.stringify(t.units ? unitRows(db, customer.id, siteId) : []), user.name).lastInsertRowid);
     audit(db, user, 'start inspection report', 'customers', customer.id, `${t.label}`);
     return id;

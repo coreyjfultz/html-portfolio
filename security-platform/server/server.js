@@ -229,6 +229,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   import('./payrates.js').then(m => m.schedulePaySync(db));
   // Automatic billing: create, send and collect recurring invoices once a day (when turned on).
   import('./autobill.js').then(m => m.scheduleAutoBilling(db));
+  import('./scheduling.js').then(m => m.scheduleScheduling(db));
   // Commissions that became due; early each month, alerts for sales bases that were missed.
   import('./commissions.js').then(m => m.scheduleGoalAlerts(db));
   // Expenses from QuickBooks (purchases and bills), hourly while connected.

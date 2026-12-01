@@ -46,7 +46,7 @@ test('setup', async () => {
 });
 
 test('customers can have several locations, and records are tied to the right one', async () => {
-  const c = await owner.post('/api/r/customers', { name: 'Acme Holdings', type: 'commercial', email: 'ops@acme.example', phone: '555-0100' });
+  const c = await owner.post('/api/r/customers', { phone: '555-0100', name: 'Acme Holdings', type: 'commercial', email: 'ops@acme.example', phone: '555-0100' });
   ids.cust = c.data.id;
   assert.equal(c.data.stage, 'lead', 'new customers start as leads');
   const store = await owner.post('/api/r/locations', { customer_id: ids.cust, name: 'Main St store', address: '1 Main St', city: 'Springfield', gate_code: '4321' });
@@ -55,14 +55,14 @@ test('customers can have several locations, and records are tied to the right on
   assert.equal(store.data.gate_code, null, 'gate codes are encrypted and hidden');
   const cam = await owner.post('/api/r/camera_systems', { customer_id: ids.cust, site_id: ids.yard, location: 'Fence line' });
   assert.equal(cam.data.site_id_label.startsWith('Storage yard'), true);
-  const other = (await owner.post('/api/r/customers', { name: 'Other', type: 'residential' })).data.id;
+  const other = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Other', type: 'residential' })).data.id;
   assert.equal((await owner.post('/api/r/camera_systems', { customer_id: other, site_id: ids.yard })).status, 400, "can't use another customer's location");
   const call = await owner.post('/api/r/service_calls', { customer_id: ids.cust, site_id: ids.store, title: 'Door contact' });
   assert.match(call.data.customer_address, /1 Main St/, 'the job address is the location address');
 });
 
 test('businesses can sit under one owner account, without loops', async () => {
-  const biz = await owner.post('/api/r/customers', { name: 'Acme Diner', type: 'commercial', parent_id: ids.cust });
+  const biz = await owner.post('/api/r/customers', { phone: '555-0100', name: 'Acme Diner', type: 'commercial', parent_id: ids.cust });
   assert.equal(biz.data.parent_id_label, 'Acme Holdings');
   assert.equal((await owner.get(`/api/r/customers?parent_id=${ids.cust}`)).data.length, 1);
   assert.equal((await owner.put(`/api/r/customers/${ids.cust}`, { parent_id: biz.data.id })).status, 400, 'no loops');
@@ -160,7 +160,7 @@ test('texts and emails: booking confirmations, tech calendar invites, on-my-way'
   const { notifyIdle } = await import('../server/notify.js');
   try {
     await owner.put(`/api/r/technicians/${ids.tech}`, { email: 'tess@example.com' });
-    const cust = (await owner.post('/api/r/customers', { name: 'Pat Home', type: 'residential', email: 'pat@example.com', phone: '(555) 222-3333', notify_sms: 1, notify_email: 1 })).data;
+    const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Pat Home', type: 'residential', email: 'pat@example.com', phone: '(555) 222-3333', notify_sms: 1, notify_email: 1 })).data;
     const soon = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
     const job = (await owner.post('/api/r/service_calls', { customer_id: cust.id, title: 'Keypad', technician_id: ids.tech, scheduled_start: `${soon}T14:00` })).data;
     await notifyIdle();
@@ -211,7 +211,7 @@ test('texts and emails: booking confirmations, tech calendar invites, on-my-way'
 
 test('without email/text set up, messages are logged as not sent (nothing breaks)', async () => {
   const { notifyIdle } = await import('../server/notify.js');
-  const cust = (await owner.post('/api/r/customers', { name: 'No Setup', type: 'residential', email: 'x@example.com', phone: '5551112222' })).data;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'No Setup', type: 'residential', email: 'x@example.com', phone: '5551112222' })).data;
   const soon = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
   const job = await owner.post('/api/r/service_calls', { customer_id: cust.id, title: 'Test', technician_id: ids.tech, scheduled_start: `${soon}T10:00` });
   assert.equal(job.status, 200);
@@ -260,7 +260,7 @@ test('before/after photos and customer sign-off on completion', async () => {
 });
 
 test('proposals: build, send, view, e-sign with audit trail, then billing + install job + deposit', async () => {
-  const cust = (await owner.post('/api/r/customers', { name: 'Riverside Café', type: 'commercial', email: 'owner@riverside.example', contact_name: 'Dana Lee' })).data;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Riverside Café', type: 'commercial', email: 'owner@riverside.example', contact_name: 'Dana Lee' })).data;
   ids.cafe = cust.id;
   const item = (await owner.post('/api/r/inventory_items', { name: '4K camera', sku: 'CAM4K', unit_price: 200 })).data;
   const p = (await owner.post('/api/r/proposals', { customer_id: cust.id, kind: 'installation agreement', title: '4 cameras + monitoring', monthly_amount: 30, monthly_description: 'Video monitoring', term_months: 12, deposit_percent: 50, tax_rate: 10 })).data;
@@ -438,7 +438,7 @@ test('customer portal: sign-up → verify email → lands in portal as a new lea
     ids.portalCust = cust.id;
     ids.portalClient = p;
     // Signing up again with the same email doesn't reveal the account exists
-    assert.match((await client().post('/api/portal/signup', { name: 'Jo F', email: 'jordan@example.com', password: 'longpassword1' })).data.message, /Check your email/);
+    assert.match((await client().post('/api/portal/signup', { name: 'Jo F', email: 'jordan@example.com', password: 'longpassword1', phone: '555-777-8888' })).data.message, /Check your email/);
   } finally { delete process.env.SMTP_HOST; delete process.env.MAIL_FROM; }
 });
 
@@ -481,7 +481,7 @@ test('customer portal: staff invite, isolation between customers, requests, chil
   assert.equal(draft.customer_id, ids.cafe);
 
   // A business listed under the café's account shows up for them
-  const child = (await owner.post('/api/r/customers', { name: 'Riverside Catering', type: 'commercial', parent_id: ids.cafe, portal_invite: 0 })).data;
+  const child = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Riverside Catering', type: 'commercial', parent_id: ids.cafe, portal_invite: 0 })).data;
   const st = (await cafe.get('/api/portal/state')).data;
   assert.deepEqual(st.accounts.map(a => a.name).sort(), ['Riverside Café', 'Riverside Catering']);
   assert.equal((await cafe.get(`/api/portal/invoices?account=${child.id}`)).status, 200);
@@ -549,7 +549,7 @@ test('QuickBooks Online: connect, sync customers/invoices/payments once, update 
     assert.ok(!JSON.stringify((await owner.get('/api/settings')).data).includes('acc-1'), 'tokens never sent to the browser');
 
     // A taxed invoice with a payment
-    const cust = (await owner.post('/api/r/customers', { name: "O'Brien Hardware", type: 'commercial', email: 'ob@example.com', billing_address: '5 Elm', city: 'Dayton', state: 'OH', portal_invite: 0 })).data;
+    const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: "O'Brien Hardware", type: 'commercial', email: 'ob@example.com', billing_address: '5 Elm', city: 'Dayton', state: 'OH', portal_invite: 0 })).data;
     const inv = (await owner.post('/api/r/invoices', { customer_id: cust.id, status: 'sent', tax_rate: 7, issue_date: '2031-04-01' })).data;
     await owner.post('/api/r/invoice_items', { invoice_id: inv.id, description: 'Camera', qty: 2, unit_price: 100, taxable: 1 });
     await owner.post('/api/r/invoice_items', { invoice_id: inv.id, description: 'Labor', qty: 1, unit_price: 50, taxable: 0 });
@@ -688,7 +688,7 @@ test('alarm monitoring: stations, auto account numbers, zones, call list, test m
 });
 
 test('alarm monitoring: import existing alarm systems into monitoring accounts', async () => {
-  const cust = (await owner.post('/api/r/customers', { name: 'Legacy Alarm Co', type: 'residential', portal_invite: 0 })).data;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Legacy Alarm Co', type: 'residential', portal_invite: 0 })).data;
   await owner.post('/api/r/alarm_systems', { customer_id: cust.id, monitoring_center: 'Central Station A', monitoring_account: 'A-777', communicator: 'cellular' });
   const r = (await owner.post('/api/monitoring/import-alarm-systems')).data;
   assert.ok(r.created >= 1);

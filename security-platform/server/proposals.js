@@ -11,6 +11,7 @@ import { queue, sendEmail, sendSms, appUrl } from './notify.js';
 import { buildProposalPdf, saveDocument, readDocument, pdfFileName } from './proposalpdf.js';
 import { recordCommission } from './commissions.js';
 import { render as renderMessage } from './templates.js';
+import { assertApproved, signedAlert } from './salesflow.js';
 
 const raw = (db, id) => db.prepare('SELECT * FROM proposals WHERE id = ?').get(Number(id));
 
@@ -123,6 +124,7 @@ export function sendForSignature(db, id, user, { email = true, sms = false, mess
   const p = raw(db, id);
   if (!p) throw new HttpError(404, 'Not found');
   if (locked(p)) throw new HttpError(409, `Already ${p.status}`);
+  assertApproved(p);
   const items = db.prepare('SELECT COUNT(*) AS n FROM proposal_items WHERE proposal_id = ?').get(id).n;
   if (!items && !(p.monthly_amount > 0)) throw new HttpError(400, 'Add at least one line item or a monthly fee before sending');
   const token = ensureToken(db, p);
@@ -146,6 +148,7 @@ export function openInPerson(db, id, user) {
   const p = raw(db, id);
   if (!p) throw new HttpError(404, 'Not found');
   if (locked(p)) throw new HttpError(409, `Already ${p.status}`);
+  assertApproved(p);
   const items = db.prepare('SELECT COUNT(*) AS n FROM proposal_items WHERE proposal_id = ?').get(id).n;
   if (!items && !(p.monthly_amount > 0)) throw new HttpError(400, 'Add at least one line item or a monthly fee first');
   const token = ensureToken(db, p);
@@ -168,6 +171,7 @@ export function sign(db, token, { name, title, email, image, agree, in_person },
     const p = byToken(db, token);
     if (p.status === 'signed') throw new HttpError(409, 'This document has already been signed');
     if (p.status === 'declined') throw new HttpError(409, 'This document was declined. Please contact us for a new copy.');
+    if (p.approval_status === 'needs approval' || p.approval_status === 'changes requested') throw new HttpError(409, 'This document is being updated. Please contact us.');
     if (p.valid_until && p.valid_until < todayLocal()) throw new HttpError(410, 'This offer has expired. Please contact us for an updated version.');
     if (agree !== true) throw new HttpError(400, 'Please tick the box to agree to sign electronically');
     const signer = String(name || '').trim();
@@ -225,19 +229,21 @@ function afterSigned(db, id) {
     const call = create(db, 'service_calls', {
       customer_id: p.customer_id, site_id: p.site_id, title: p.title, call_type: 'installation', system_type: p.category || 'other', status: 'new',
       description: `From signed ${p.kind} P-${p.number}.${crewNote(db, p)}\n\n${items.map(i => `• ${i.qty} × ${i.description}`).join('\n')}`,
-      duration_hours: Number(p.est_hours) > 0 ? Number(p.est_hours) : 4,
+      duration_hours: Number(p.est_hours) > 0 ? Number(p.est_hours) : 4, po_number: p.po_number || null,
     }, sys);
+    db.prepare('UPDATE service_calls SET proposal_id = ? WHERE id = ?').run(id, call.id);
     db.prepare('UPDATE proposals SET service_call_id = ? WHERE id = ?').run(call.id, id);
     out.service_call_id = call.id;
     materialsFromProposal(db, id, call.id);
   }
   if (p.deposit_percent > 0 && p.total > 0) {
     const amount = round2(p.total * p.deposit_percent / 100);
-    const inv = create(db, 'invoices', { customer_id: p.customer_id, kind: 'installation', status: 'sent', tax_rate: 0, notes: `Deposit for ${p.kind} P-${p.number}: ${p.title}` }, sys);
+    const inv = create(db, 'invoices', { customer_id: p.customer_id, kind: 'installation', status: 'sent', tax_rate: 0, po_number: p.po_number || null, notes: `Deposit for ${p.kind} P-${p.number}: ${p.title}` }, sys);
     create(db, 'invoice_items', { invoice_id: inv.id, description: `${p.deposit_percent}% deposit — P-${p.number} ${p.title}`, qty: 1, unit_price: amount, taxable: 0 }, sys);
     db.prepare('UPDATE proposals SET invoice_id = ? WHERE id = ?').run(inv.id, id);
     out.invoice_id = inv.id;
   }
+  signedAlert(db, p, out);
   return out;
 }
 

@@ -24,6 +24,9 @@ export const DEFAULT_SETTINGS = {
   payment_terms_days: '30',
   labor_burden_pct: '20', commission_statements: '1', commission_statement_day: '1',
   bill_approval: '1', bill_auto_approve_under: '0', bill_terms_days: '30', qbo_bill_account: '',
+  proposal_approval: '1', proposal_approvers: 'owner', lead_assign: 'manual', lead_sms: '1', lead_rr_last: '',
+  tech_reminders: '1', tech_reminder_minutes: '60', tech_reminder_sms: '0', tech_day_summary: '1', tech_day_summary_email: '1', tech_day_summary_hour: '6', scheduling_last_run: '',
+  inspection_notice: '1', inspection_notice_days: '15', inspection_notice_email: '', auto_work_orders: '1', auto_wo_days: '7', auto_wo_overdue_days: '30',
   auto_billing: '0', bill_days_ahead: '10', bill_hour: '7', autopay_retry_days: '3,7', autobill_last_run: '',
   online_booking: '0', booking_mode: 'confirm', booking_slot_hours: '2', booking_notice_hours: '24', booking_days: '14', booking_types: 'service,maintenance,inspection,estimate',
   default_labor_rate: '95',
@@ -282,6 +285,10 @@ function migrate(db) {
     CREATE TABLE IF NOT EXISTS autopay_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
       attempted_at TEXT NOT NULL, result TEXT NOT NULL, detail TEXT);
     CREATE INDEX IF NOT EXISTS idx_autopay_inv ON autopay_attempts(invoice_id);
+    -- Inspections/maintenance the office was told about, and the work order made for each.
+    CREATE TABLE IF NOT EXISTS auto_work_orders (key TEXT PRIMARY KEY, maint_key TEXT NOT NULL, ids TEXT NOT NULL, customer_id INTEGER REFERENCES customers(id) ON DELETE CASCADE, due TEXT, label TEXT, what TEXT,
+      noticed_at TEXT, service_call_id INTEGER REFERENCES service_calls(id) ON DELETE SET NULL, done_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+    CREATE INDEX IF NOT EXISTS idx_auto_wo_call ON auto_work_orders(service_call_id);
     -- Moving in from WorkHorse: uploaded exports, and which record each WorkHorse ID became.
     CREATE TABLE IF NOT EXISTS import_files (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT, rows INTEGER, content TEXT NOT NULL,
       uploaded_by TEXT, uploaded_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));

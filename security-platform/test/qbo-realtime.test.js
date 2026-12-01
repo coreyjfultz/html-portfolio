@@ -71,7 +71,7 @@ test('setup: connected to QuickBooks', async () => {
 });
 
 test('a new invoice (even a draft) and its lines reach QuickBooks within seconds, as one', async () => {
-  const cust = (await owner.post('/api/r/customers', { name: 'Fast Freight', type: 'commercial', portal_invite: 0 })).data;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Fast Freight', type: 'commercial', portal_invite: 0 })).data;
   const inv = (await owner.post('/api/r/invoices', { customer_id: cust.id, tax_rate: 0 })).data;
   assert.equal(inv.status, 'draft');
   await owner.post('/api/r/invoice_items', { invoice_id: inv.id, description: 'Service call', qty: 1, unit_price: 150 });
@@ -97,7 +97,7 @@ test('a new invoice (even a draft) and its lines reach QuickBooks within seconds
 
 test('with "send drafts" off, a draft waits until it is sent', async () => {
   await owner.put('/api/qbo/settings', { qbo_sync_drafts: false });
-  const cust = (await owner.post('/api/r/customers', { name: 'Slow Lane', type: 'commercial', portal_invite: 0 })).data;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Slow Lane', type: 'commercial', portal_invite: 0 })).data;
   const inv = (await owner.post('/api/r/invoices', { customer_id: cust.id })).data;
   await owner.post('/api/r/invoice_items', { invoice_id: inv.id, description: 'Visit', qty: 1, unit_price: 80 });
   await wait(500);
@@ -110,7 +110,7 @@ test('with "send drafts" off, a draft waits until it is sent', async () => {
 
 test('if QuickBooks is down, the office is alerted and it goes through on a later try', async () => {
   failInvoices = true;
-  const cust = (await owner.post('/api/r/customers', { name: 'Retry Roofing', type: 'commercial', portal_invite: 0 })).data;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Retry Roofing', type: 'commercial', portal_invite: 0 })).data;
   const inv = (await owner.post('/api/r/invoices', { customer_id: cust.id, status: 'sent' })).data;
   await owner.post('/api/r/invoice_items', { invoice_id: inv.id, description: 'Visit', qty: 1, unit_price: 90 });
   await wait(600);

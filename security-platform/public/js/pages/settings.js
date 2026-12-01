@@ -59,7 +59,7 @@ export async function render(view, _, query) {
         state.icon = r.icon; toast('Icon updated'); location.reload();
       } catch (e) { toast(e.message, 'error'); }
     });
-    $('[data-noicon]', pane)?.addEventListener('click', async () => { await api('DELETE', '/api/settings/icon'); toast('Icon removed'); location.reload(); });
+    $('[data-noicon]', pane)?.addEventListener('click', async () => { if (!(await confirmDialog('Remove the app icon and go back to the standard one?', { okLabel: 'Remove', danger: true }))) return; await api('DELETE', '/api/settings/icon'); toast('Icon removed'); location.reload(); });
     $('[data-logo]', pane).addEventListener('click', async () => {
       const [file] = await pickPhotos({ camera: false, multiple: false });
       if (!file) return;
@@ -71,7 +71,7 @@ export async function render(view, _, query) {
         toast('Logo updated'); location.reload();
       } catch (e) { toast(e.message, 'error'); }
     });
-    $('[data-nologo]', pane)?.addEventListener('click', async () => { await api('DELETE', '/api/settings/logo'); toast('Logo removed'); location.reload(); });
+    $('[data-nologo]', pane)?.addEventListener('click', async () => { if (!(await confirmDialog('Remove your logo from the app, invoices and proposals?', { okLabel: 'Remove', danger: true }))) return; await api('DELETE', '/api/settings/logo'); toast('Logo removed'); location.reload(); });
     $('[data-save]', pane).addEventListener('click', async () => {
       const data = Object.fromEntries(new FormData($('[data-form]', pane)));
       state.settings = await PUT('/api/settings', data);
@@ -583,7 +583,7 @@ async function hrPane(pane) {
         <div class="row" style="margin-top:12px"><button class="btn sm" data-preset="${new Date().getFullYear()}">Add US holidays for ${new Date().getFullYear()}…</button><button class="btn sm" data-preset="${new Date().getFullYear() + 1}">…for ${new Date().getFullYear() + 1}</button><button class="btn sm ghost" data-addhol>+ Other holiday</button></div>` },
   ])}`);
   wireSettingsCards(pane);
-  $$('[data-delhol]', pane).forEach(b => b.addEventListener('click', async () => { await api('DELETE', `/api/holidays/${b.dataset.delhol}`); hrPane(pane); }));
+  $$('[data-delhol]', pane).forEach(b => b.addEventListener('click', async () => { if (!(await confirmDialog('Delete this holiday?', { okLabel: 'Delete', danger: true }))) return; await api('DELETE', `/api/holidays/${b.dataset.delhol}`); hrPane(pane); }));
   $('[data-addhol]', pane).addEventListener('click', () => promptForm({
     title: 'Add a holiday', fields: [{ name: 'name', label: 'Name', type: 'text', required: true }, { name: 'date', label: 'Date', type: 'date', required: true }],
     onSubmit: async d => { await POST('/api/holidays', d); hrPane(pane); },

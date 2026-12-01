@@ -46,10 +46,11 @@ test('setup', async () => {
     assert.equal(r.status, 200, JSON.stringify(r.data));
     await c.post('/api/auth/login', { email, password: 'password123' });
   }
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Becker Dental', type: 'commercial', email: 'dana@becker.example', contact_name: 'Dana Becker', billing_address: '9 Oak Ave', city: 'Springfield', state: 'OH', zip: '45501' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Becker Dental', type: 'commercial', email: 'dana@becker.example', contact_name: 'Dana Becker', billing_address: '9 Oak Ave', city: 'Springfield', state: 'OH', zip: '45501' })).data.id;
   const p = (await sales.post('/api/r/proposals', { customer_id: ids.cust, kind: 'monitoring agreement', title: 'Burglary & fire monitoring', monthly_amount: 39.95, monthly_description: '24/7 alarm monitoring', term_months: 36, intro: 'Monitoring of the existing panel.' })).data;
   ids.p = p.id;
   await sales.post('/api/r/proposal_items', { proposal_id: p.id, description: 'Cellular communicator', qty: 1, unit_price: 149, taxable: 0 });
+  assert.equal((await owner.post(`/api/proposals/${p.id}/approval`, { decision: 'approve' })).status, 200);
 });
 
 test('"Sign in person" opens the signing screen without emailing anything', async () => {
@@ -105,9 +106,10 @@ test('signed on the salesperson\'s device: recorded as in person, PDF made once 
 });
 
 test('signed through the emailed link (no employee signed in) is recorded as a link signature', async () => {
-  const p2 = (await sales.post('/api/r/proposals', { customer_id: ids.cust, kind: 'proposal', title: 'Two cameras' })).data;
-  await sales.post('/api/r/proposal_items', { proposal_id: p2.id, description: 'Camera', qty: 2, unit_price: 250 });
-  const sent = (await sales.post(`/api/proposals/${p2.id}/send`, { email: false })).data;
+  // Made by the owner: no approval needed.
+  const p2 = (await owner.post('/api/r/proposals', { customer_id: ids.cust, kind: 'proposal', title: 'Two cameras' })).data;
+  await owner.post('/api/r/proposal_items', { proposal_id: p2.id, description: 'Camera', qty: 2, unit_price: 250 });
+  const sent = (await owner.post(`/api/proposals/${p2.id}/send`, { email: false })).data;
   const token = sent.url.split('/').pop();
   // Even if the page claims "in person", without an employee's sign-in it isn't.
   const r = await stranger.post(`/api/public/proposals/${token}/sign`, { name: 'Dana Becker', image: PNG, agree: true, in_person: true });

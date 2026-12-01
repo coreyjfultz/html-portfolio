@@ -59,7 +59,7 @@ test('forwarded headers are ignored unless TRUST_PROXY=1 (no faking an IP past t
 });
 
 test('backups: one file with the database + files, no encryption key unless password-protected; restore keeps the old data aside', async () => {
-  await call('POST', '/api/r/customers', { name: 'Backup Bakery', type: 'commercial' });
+  await call('POST', '/api/r/customers', { phone: '555-0100', name: 'Backup Bakery', type: 'commercial' });
   fs.mkdirSync(path.join(tmp, 'photos'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'photos', 'p1.jpg'), 'jpeg-bytes');
   fs.writeFileSync(path.join(tmp, 'secret.key'), 'k'.repeat(32));

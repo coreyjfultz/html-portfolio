@@ -43,9 +43,9 @@ test('setup', async () => {
   await call('PUT', '/api/settings', { review_url: 'https://g.page/r/example/review' });
   ids.tess = (await call('POST', '/api/r/technicians', { name: 'Tess Tech' })).data.id;
   ids.bo = (await call('POST', '/api/r/technicians', { name: 'Bo Tech' })).data.id;
-  ids.a = (await call('POST', '/api/r/customers', { name: 'Amy Adams', email: 'amy@example.com', notify_sms: 0 })).data.id;
-  ids.b = (await call('POST', '/api/r/customers', { name: 'Ben Brown', email: 'ben@example.com', notify_sms: 0 })).data.id;
-  ids.c = (await call('POST', '/api/r/customers', { name: 'No Surveys Inc', email: 'x@example.com', no_surveys: 1 })).data.id;
+  ids.a = (await call('POST', '/api/r/customers', { phone: '555-0100', name: 'Amy Adams', email: 'amy@example.com', notify_sms: 0 })).data.id;
+  ids.b = (await call('POST', '/api/r/customers', { phone: '555-0100', name: 'Ben Brown', email: 'ben@example.com', notify_sms: 0 })).data.id;
+  ids.c = (await call('POST', '/api/r/customers', { phone: '555-0100', name: 'No Surveys Inc', email: 'x@example.com', no_surveys: 1 })).data.id;
 });
 
 test('surveys go out a while after the job — once per job, not too often per customer, never to opted-out customers', async () => {

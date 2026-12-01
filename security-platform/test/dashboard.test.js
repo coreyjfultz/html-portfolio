@@ -43,8 +43,8 @@ test('setup', async () => {
     assert.equal(r.status, 200, JSON.stringify(r.data));
     await c.post('/api/auth/login', { email, password: 'password123' });
   }
-  const cust = (await owner.post('/api/r/customers', { name: 'Becker Dental', type: 'commercial', service_address: '1 Main St', service_city: 'Springfield', service_state: 'OH', service_zip: '45501', lat: 39.92, lng: -83.81 })).data.id;
-  const cust2 = (await owner.post('/api/r/customers', { name: 'No Address LLC', type: 'commercial' })).data.id;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Becker Dental', type: 'commercial', service_address: '1 Main St', service_city: 'Springfield', service_state: 'OH', service_zip: '45501', lat: 39.92, lng: -83.81 })).data.id;
+  const cust2 = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'No Address LLC', type: 'commercial' })).data.id;
   const mk = async (data) => { const r = await owner.post('/api/r/service_calls', { allow_conflict: true, ...data }); assert.equal(r.status, 200, JSON.stringify(r.data)); return r.data.id; };
   ids.c1 = await mk({ customer_id: cust, title: 'Camera down', technician_id: ids.t1, scheduled_start: `${today}T09:00`, duration_hours: 1 });
   ids.c2 = await mk({ customer_id: cust, title: 'Keypad', technician_id: ids.t2, scheduled_start: `${today}T13:00`, duration_hours: 1 });

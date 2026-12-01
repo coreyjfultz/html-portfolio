@@ -110,7 +110,7 @@ function attachCustomer(db, u) {
   let id = match?.id;
   if (!id) {
     const c = create(db, 'customers', {
-      name: u.name, type: u.signup_type === 'commercial' ? 'commercial' : 'residential', email: u.email, phone: u.signup_phone || null,
+      name: u.name, type: u.signup_type === 'commercial' ? 'commercial' : 'residential', email: u.email, phone: u.signup_phone || 'not given',
       billing_address: u.signup_address || null, stage: 'lead', status: 'prospect', lead_source: 'portal sign-up', portal_invite: 0,
       notes: 'Signed up through the customer portal.',
     }, { id: null, name: 'customer portal', role: 'owner' });
@@ -142,6 +142,7 @@ export function registerPortalRoutes(r) {
     const email = String(body.email || '').trim().toLowerCase();
     if (name.length < 2) throw new HttpError(400, 'Enter your name');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address');
+    if (String(body.phone || '').replace(/\D/g, '').length < 7) throw new HttpError(400, 'Enter your phone number');
     const err = validatePassword(body.password);
     if (err) throw new HttpError(400, err);
     if (!loginAllowed(`signup|${ip}`)) throw new HttpError(429, 'Too many attempts. Try again later.');
@@ -264,7 +265,7 @@ export function registerPortalRoutes(r) {
     const s = getSettings(db);
     const job = inv.service_call_id ? db.prepare('SELECT id, number, signed_by, signed_at FROM service_calls WHERE id = ?').get(inv.service_call_id) : null;
     return {
-      number: full.number, issue_date: full.issue_date, due_date: full.due_date, period: full.period, status: full.display_status, notes: full.notes,
+      number: full.number, issue_date: full.issue_date, due_date: full.due_date, period: full.period, po_number: full.po_number, status: full.display_status, notes: full.notes,
       subtotal: full.subtotal, tax: full.tax, tax_rate: full.tax_rate, total: full.total, paid: full.paid, balance: full.balance, items, payments, customer: cust,
       company: { name: s.company_name, address: s.company_address, phone: s.company_phone, email: s.company_email, footer: s.invoice_footer },
       signed: job?.signed_by ? { by: job.signed_by, at: job.signed_at, call_id: job.id, number: job.number } : null,

@@ -62,15 +62,15 @@ test('rejects bad logins and unauthenticated access', async () => {
 });
 
 test('state-changing requests require the CSRF header', async () => {
-  const r = await admin.call('POST', '/api/r/customers', { name: 'Evil', type: 'residential' }, { csrf: false });
+  const r = await admin.call('POST', '/api/r/customers', { phone: '555-0100', name: 'Evil', type: 'residential' }, { csrf: false });
   assert.equal(r.status, 403);
 });
 
 test('customers: validation and residential/commercial types', async () => {
-  assert.equal((await admin.post('/api/r/customers', { type: 'residential' })).status, 400);
-  assert.equal((await admin.post('/api/r/customers', { name: 'Bad', type: 'industrial' })).status, 400);
-  const res = await admin.post('/api/r/customers', { name: 'Jane Home', type: 'residential', email: 'jane@example.com' });
-  const com = await admin.post('/api/r/customers', { name: 'Acme Plant', type: 'commercial', tax_exempt: 0 });
+  assert.equal((await admin.post('/api/r/customers', { phone: '555-0100', type: 'residential' })).status, 400);
+  assert.equal((await admin.post('/api/r/customers', { phone: '555-0100', name: 'Bad', type: 'industrial' })).status, 400);
+  const res = await admin.post('/api/r/customers', { phone: '555-0100', name: 'Jane Home', type: 'residential', email: 'jane@example.com' });
+  const com = await admin.post('/api/r/customers', { phone: '555-0100', name: 'Acme Plant', type: 'commercial', tax_exempt: 0 });
   assert.equal(res.status, 200);
   ids.res = res.data.id; ids.com = com.data.id;
   const list = await admin.get('/api/r/customers?type=commercial');
@@ -207,7 +207,7 @@ test('technician role: field access only, no billing or reports', async () => {
   assert.equal((await tech.get('/api/r/expenses')).status, 403);
   assert.equal((await tech.get('/api/reports/pnl')).status, 403);
   assert.equal((await tech.get('/api/users')).status, 403);
-  assert.equal((await tech.post('/api/r/customers', { name: 'X', type: 'residential' })).status, 403);
+  assert.equal((await tech.post('/api/r/customers', { phone: '555-0100', name: 'X', type: 'residential' })).status, 403);
   assert.equal((await tech.del(`/api/r/service_calls/${ids.call}`)).status, 403);
   const dash = (await tech.get('/api/dashboard')).data;
   assert.equal(dash.mrr, undefined, 'no money figures for technicians');
@@ -245,7 +245,7 @@ test('roles: sales, accounting and administrator each see the right things', asy
   const acct = await mk('accounting');
   const adm = await mk('admin');
   // Sales: customers yes, money no
-  assert.equal((await sales.post('/api/r/customers', { name: 'Lead Co', type: 'commercial' })).status, 200);
+  assert.equal((await sales.post('/api/r/customers', { phone: '555-0100', name: 'Lead Co', type: 'commercial' })).status, 200);
   assert.equal((await sales.get('/api/r/invoices')).status, 403);
   assert.equal((await sales.get('/api/reports/pnl')).status, 403);
   assert.equal((await sales.get('/api/r/recurring_charges')).status, 200, 'sales can see monitoring rates');

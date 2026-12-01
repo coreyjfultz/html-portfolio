@@ -82,6 +82,8 @@ import { billingPlan, lineFor, monthsOf, createMonthlyInvoice, registerAutoBilli
 import { registerBookingAdminRoutes } from './booking.js';
 import { registerPayRateRoutes } from './payrates.js';
 import { registerBillRoutes } from './vendorbills.js';
+import { registerSalesFlowRoutes, approvers } from './salesflow.js';
+import { registerSchedulingRoutes, upcomingInspections } from './scheduling.js';
 const ALL = G.all;
 const MANAGE = G.manage;
 const BILLING = G.billing;
@@ -341,11 +343,19 @@ export function buildRoutes() {
       todayCalls,
       openCalls: db.prepare(`SELECT COUNT(*) AS n FROM service_calls t WHERE status NOT IN ('completed','cancelled') ${callWhere}`).get().n,
       unassignedCalls: db.prepare(`SELECT COUNT(*) AS n FROM service_calls WHERE status NOT IN ('completed','cancelled') AND technician_id IS NULL`).get().n,
+      // Jobs waiting for a technician or a time: signed installs, automatic inspections, customer requests.
+      toSchedule: isTech ? [] : scoped(db, user, db.prepare(`SELECT sc.id, sc.number, sc.title, sc.call_type, sc.priority, sc.status, sc.created_at, sc.po_number, sc.technician_id, sc.scheduled_start, sc.description,
+          sc.customer_id, c.name AS customer, c.type AS customer_type, p.id AS proposal_id, p.number AS proposal_number, p.signed_at, t.name AS technician
+        FROM service_calls sc JOIN customers c ON c.id = sc.customer_id LEFT JOIN proposals p ON p.id = sc.proposal_id LEFT JOIN technicians t ON t.id = sc.technician_id
+        WHERE sc.status NOT IN ('completed','cancelled') AND (sc.technician_id IS NULL OR sc.scheduled_start IS NULL)
+        ORDER BY CASE sc.priority WHEN 'emergency' THEN 0 WHEN 'high' THEN 1 ELSE 2 END, (p.id IS NULL), sc.created_at LIMIT 40`).all()),
+      estimatesToApprove: approvers(db).includes(user.role) ? db.prepare(`SELECT id, number, title, sales_user, total, monthly_amount FROM proposals WHERE approval_status = 'needs approval' AND status = 'draft' ORDER BY id`).all() : [],
       // Emergencies are for the people who dispatch and work jobs, not for accounting.
       emergencies: templateFor(user.role) === 'accounting' ? 0
         : db.prepare(`SELECT COUNT(*) AS n FROM service_calls t WHERE status NOT IN ('completed','cancelled') AND priority = 'emergency' ${callWhere}`).get().n,
       customers: db.prepare(`SELECT type, COUNT(*) AS n FROM customers WHERE status = 'active' GROUP BY type`).all(),
       maintenance: scoped(db, user, maintenanceDue(db, 30)),
+      inspections: isTech ? [] : scoped(db, user, upcomingInspections(db, 30)),
       lowStock: db.prepare(`SELECT i.id, i.name, i.sku, i.reorder_level, COALESCE(SUM(s.qty),0) AS total_qty
         FROM inventory_items i LEFT JOIN stock s ON s.item_id = i.id WHERE i.active = 1
         GROUP BY i.id HAVING total_qty < i.reorder_level ORDER BY total_qty - i.reorder_level LIMIT 10`).all(),
@@ -517,6 +527,8 @@ export function buildRoutes() {
   registerPayRateRoutes(r);
   registerStatementRoutes(r);
   registerBillRoutes(r);
+  registerSalesFlowRoutes(r);
+  registerSchedulingRoutes(r);
   registerBookingAdminRoutes(r);
   registerRmrRoutes(r);
 
@@ -903,33 +915,7 @@ export function buildRoutes() {
     return scoped(db, user, maintenanceDue(db, Number(query.days) || 60, query.customer_id));
   });
 
-  r('POST', '/api/maintenance/complete', ALL, ({ db, body, user }) => {
-    const m = MAINTENANCE[body.key];
-    if (!m) throw new HttpError(400, 'Unknown maintenance type');
-    const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(Number).filter(Boolean);
-    const date = body.date || todayLocal();
-    tx(db, () => {
-      for (const id of ids) {
-        const row = db.prepare(`SELECT * FROM "${m.table}" WHERE id = ?`).get(id);
-        if (!row) continue;
-        if (row.customer_id) assertCustomerVisible(db, user, row.customer_id);
-        let next = body.next_date;
-        if (!next) {
-          if (m.intervalYearsField) next = addMonths(date, (Number(row[m.intervalYearsField]) || 12) * 12);
-          else if (m.intervalMonths) next = addMonths(date, m.intervalMonths);
-          else if (m.intervalField) next = addMonths(date, Number(row[m.intervalField]) || 12);
-          else next = addMonths(date, body.key === 'vehicle_service' ? 3 : 12);
-        }
-        const sets = [`"${m.due}" = ?`];
-        const vals = [next];
-        if (m.last) { sets.push(`"${m.last}" = ?`); vals.push(date); }
-        if (m.table === 'extinguishers' && body.key === 'ext_annual') sets.push(`status = CASE WHEN status = 'needs service' THEN status ELSE 'in service' END`);
-        db.prepare(`UPDATE "${m.table}" SET ${sets.join(', ')}, updated_at = datetime('now','localtime') WHERE id = ?`).run(...vals, id);
-        audit(db, user, 'maintenance complete', m.table, id, body.key);
-      }
-    });
-    return { ok: true, count: ids.length };
-  });
+  r('POST', '/api/maintenance/complete', ALL, ({ db, body, user }) => completeMaintenanceItems(db, user, body));
 
   // ------------------------------------------------------------ billing
   r('POST', '/api/invoices/generate-monthly', BILLING, ({ db, body, user }) => {
@@ -949,14 +935,14 @@ export function buildRoutes() {
     const call = get(db, 'service_calls', params.id);
     if (call.invoice_id) return { id: call.invoice_id, existing: true };
     return tx(db, () => {
-      const inv = create(db, 'invoices', { customer_id: call.customer_id, kind: call.call_type === 'installation' ? 'installation' : 'service', status: 'draft', notes: `Service call SC-${call.number}: ${call.title}` }, user);
+      const inv = create(db, 'invoices', { customer_id: call.customer_id, kind: call.call_type === 'installation' ? 'installation' : 'service', status: 'draft', po_number: call.po_number || null, notes: `Service call SC-${call.number}: ${call.title}` }, user);
       db.prepare('UPDATE invoices SET service_call_id = ? WHERE id = ?').run(call.id, inv.id);
       if (call.labor_hours > 0) {
         create(db, 'invoice_items', { invoice_id: inv.id, description: `Labor — ${call.title}${call.technician_id_label ? ` (${call.technician_id_label})` : ''}`, qty: call.labor_hours, unit_price: call.labor_rate || 0, taxable: 0 }, user);
       }
       const parts = db.prepare(`SELECT p.*, i.name, i.sku FROM service_call_parts p JOIN inventory_items i ON i.id = p.item_id WHERE p.service_call_id = ?`).all(call.id);
       for (const p of parts) {
-        create(db, 'invoice_items', { invoice_id: inv.id, description: p.sku ? `${p.name} (${p.sku})` : p.name, qty: p.qty, unit_price: p.unit_price || 0, taxable: 1 }, user);
+        create(db, 'invoice_items', { invoice_id: inv.id, item_id: p.item_id, description: p.sku ? `${p.name} (${p.sku})` : p.name, qty: p.qty, unit_price: p.unit_price || 0, taxable: 1 }, user);
       }
       db.prepare('UPDATE service_calls SET invoice_id = ? WHERE id = ?').run(inv.id, call.id);
       return { id: inv.id };
@@ -1391,6 +1377,35 @@ export function queueProcessing(db, ids) {
   return processingChain;
 }
 export const processingIdle = () => processingChain;
+
+/** Mark inspections / services done and set their next due date (also used by automatic work orders). */
+export function completeMaintenanceItems(db, user, body) {
+  const m = MAINTENANCE[body.key];
+  if (!m) throw new HttpError(400, 'Unknown maintenance type');
+  const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(Number).filter(Boolean);
+  const date = body.date || todayLocal();
+  tx(db, () => {
+    for (const id of ids) {
+      const row = db.prepare(`SELECT * FROM "${m.table}" WHERE id = ?`).get(id);
+      if (!row) continue;
+      if (row.customer_id) assertCustomerVisible(db, user, row.customer_id);
+      let next = body.next_date;
+      if (!next) {
+        if (m.intervalYearsField) next = addMonths(date, (Number(row[m.intervalYearsField]) || 12) * 12);
+        else if (m.intervalMonths) next = addMonths(date, m.intervalMonths);
+        else if (m.intervalField) next = addMonths(date, Number(row[m.intervalField]) || 12);
+        else next = addMonths(date, body.key === 'vehicle_service' ? 3 : 12);
+      }
+      const sets = [`"${m.due}" = ?`];
+      const vals = [next];
+      if (m.last) { sets.push(`"${m.last}" = ?`); vals.push(date); }
+      if (m.table === 'extinguishers' && body.key === 'ext_annual') sets.push(`status = CASE WHEN status = 'needs service' THEN status ELSE 'in service' END`);
+      db.prepare(`UPDATE "${m.table}" SET ${sets.join(', ')}, updated_at = datetime('now','localtime') WHERE id = ?`).run(...vals, id);
+      audit(db, user, 'maintenance complete', m.table, id, body.key);
+    }
+  });
+  return { ok: true, count: ids.length };
+}
 
 export function maintenanceDue(db, days = 60, customerId) {
   const today = todayLocal();

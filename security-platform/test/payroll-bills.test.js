@@ -107,7 +107,7 @@ test('match with QuickBooks: links employees by email or name, takes the cost ra
 });
 
 test('commission statement: made for last month, owner approves, accounting is told, paid in payroll', async () => {
-  const cust = (await owner.post('/api/r/customers', { name: 'Deal Diner', type: 'commercial', portal_invite: 0 })).data.id;
+  const cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Deal Diner', type: 'commercial', portal_invite: 0 })).data.id;
   for (const [amt, when] of [[300, '2026-11-10'], [150, '2026-11-20'], [99, '2026-12-01']]) {
     const p = (await owner.post('/api/r/proposals', { customer_id: cust, kind: 'installation agreement', title: `Deal ${amt}` })).data;
     const id = Number(db.prepare('INSERT INTO commissions (proposal_id, user_id, amount, status, earned_at, earn_on) VALUES (?,?,?,?,?,?)').run(p.id, ids.sally, amt, 'earned', `${when}T10:00`, 'signed').lastInsertRowid);

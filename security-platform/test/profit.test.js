@@ -75,7 +75,7 @@ test('setup', async () => {
     await c.post('/api/auth/login', { email, password: 'password123' });
   }
   // ~6.2 miles straight-line east of the office
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Becker Dental', type: 'commercial', lat: 39.9242, lng: -83.6918 })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Becker Dental', type: 'commercial', lat: 39.9242, lng: -83.6918 })).data.id;
 });
 
 test('a job can have a crew: helpers see it, are checked for conflicts, and only the office changes the crew', async () => {

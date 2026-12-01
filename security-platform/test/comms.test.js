@@ -53,7 +53,7 @@ test('setup', async () => {
   const t = (await owner.post('/api/r/technicians', { name: 'Ted' })).data.id;
   await owner.post('/api/users', { name: 'Ted', email: 'ted@example.com', password: 'password123', role: 'technician', technician_id: t });
   await tech.post('/api/auth/login', { email: 'ted@example.com', password: 'password123' });
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Tony Farley', type: 'residential', phone: '(765) 200-8008', email: 'tony@example.com' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Tony Farley', type: 'residential', phone: '(765) 200-8008', email: 'tony@example.com' })).data.id;
   token = db.prepare("SELECT value FROM settings WHERE key = 'sms_token'").get().value;
   assert.ok(token && token.length > 16);
   const s = (await owner.get('/api/settings')).data;

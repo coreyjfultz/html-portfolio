@@ -45,8 +45,8 @@ test('setup', async () => {
     await owner.post('/api/users', { name, email, password: 'password123', role });
     await c.post('/api/auth/login', { email, password: 'password123' });
   }
-  ids.cust = (await owner.post('/api/r/customers', { name: 'Harbor Dental', type: 'commercial', status: 'active' })).data.id;
-  ids.cust2 = (await owner.post('/api/r/customers', { name: 'Elm St Home', type: 'residential', status: 'active' })).data.id;
+  ids.cust = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Harbor Dental', type: 'commercial', status: 'active' })).data.id;
+  ids.cust2 = (await owner.post('/api/r/customers', { phone: '555-0100', name: 'Elm St Home', type: 'residential', status: 'active' })).data.id;
 });
 
 test('billing frequency: quarterly and yearly charges are billed only in their months, for the whole period', async () => {
@@ -121,6 +121,8 @@ test('proposals: product photos and chosen survey photos appear on the customer�
   assert.deepEqual(doc.survey.map(x => x.title), ['Front entry — camera 1']);
   assert.equal(doc.billing_frequency, 'quarterly');
   // The customer's public link serves exactly those photos, nothing else
+  assert.equal((await sales.post(`/api/proposals/${ids.p}/send`, { email: false, sms: false })).status, 409, 'waits for the owner’s approval');
+  assert.equal((await owner.post(`/api/proposals/${ids.p}/approval`, { decision: 'approve' })).status, 200);
   const send = await sales.post(`/api/proposals/${ids.p}/send`, { email: false, sms: false });
   const token = send.data.url.split('/').pop();
   assert.equal((await pub.get(`/api/public/proposals/${token}/item-photo/${ids.item}`)).status, 200);
