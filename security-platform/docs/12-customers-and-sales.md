@@ -18,6 +18,7 @@ This guide covers customer records (with their sites, contacts and parent accoun
 | **Parent account / owner** | For businesses with one owner (e.g. three restaurants owned by one person): pick the parent customer. The parent sees all of them in the customer portal. |
 | **Phone** (required), email (optional), primary contact, alt. phone | Every customer needs a phone number; email is optional (no email = invoices go by mail). Add more people under **Contacts**. |
 | **Salesperson** | Who works this lead or account. They get an **email, text and phone notification** when it's assigned to them. |
+| **Office** (more than one office) | Which office serves them: their jobs and quotes are run from it and its phone number goes on their messages. Blank = your own home office, else the main office. See [15 — Splitting customers and quotes by office](15-inventory-trucks-and-fleet.md#splitting-customers-and-quotes-by-office). |
 | **Monitoring account #** | Quick reference; full monitoring details live under the **Monitoring** tab. |
 | **Status** | Active, Inactive (no longer a customer; kept for history) or Prospect. |
 | Billing address, city, state, ZIP | Printed on invoices. Used for the map unless there's a service address. |
@@ -116,7 +117,7 @@ The **amount** on a subscription is always the **monthly rate**; a quarterly bil
 
 ### New leads
 
-A new lead (stage *Lead* or status *Prospect*: typed in, from the portal sign-up, or the website) is announced to **everyone in sales** by email, text and phone notification, or, with *Assign new leads to each salesperson in turn* (Settings → Automatic billing & booking → Sales), assigned to the next salesperson, who alone is told. Setting or changing **Salesperson** on a customer tells that person too.
+A new lead (stage *Lead* or status *Prospect*: typed in, from the portal sign-up, or the website) is announced to **everyone in sales** by email, text and phone notification, or, with *Assign new leads to each salesperson in turn* (Settings → Automatic billing & booking → Sales), assigned to the next salesperson (at the lead's office, when salespeople have a home office), who alone is told. Setting or changing **Salesperson** on a customer tells that person too.
 
 
 **Menu → Pipeline.** Every customer has a **stage**:
@@ -162,7 +163,7 @@ Stages only ever move **forward** automatically:
 
 ### Building one
 
-1. **+ Proposal**: customer, site, type, title, valid until (default: today + *Proposals valid for* days from Settings).
+1. **+ Proposal**: customer, site, type, title, valid until (default: today + *Proposals valid for* days from Settings). With more than one office, **Quote from office** (default: the customer's office) puts that office's name, address and phone on the document and runs the install from it.
 2. **Scope of work / summary:** plain-language description of what you'll do.
 3. **Line items:** add **inventory items** (description and price fill in from Inventory) and **labor** (hours × rate), each with quantity, price and taxable yes/no.
 4. **Monthly service fee** and its description (e.g. "24/7 monitoring, cellular"), **agreement term** (months), **deposit due at signing (%)**, **tax rate**.

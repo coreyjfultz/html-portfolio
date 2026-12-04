@@ -83,7 +83,7 @@ export async function buildProposalPdf(db, doc, p) {
   let hx = M;
   if (logo) { const sc = Math.min(48 / logo.height, 140 / logo.width); page.drawImage(logo, { x: M, y: y - logo.height * sc, width: logo.width * sc, height: logo.height * sc }); hx = M + logo.width * sc + 12; }
   text(doc.company.name || '', hx, y - 14, { size: 14, f: bold });
-  const coLines = [doc.company.address, [doc.company.phone, doc.company.email].filter(Boolean).join('  ·  '), doc.company.license ? `License ${doc.company.license}` : ''].filter(Boolean);
+  const coLines = [doc.company.office, doc.company.address, [doc.company.phone, doc.company.email].filter(Boolean).join('  ·  '), doc.company.license ? `License ${doc.company.license}` : ''].filter(Boolean);
   coLines.forEach((l, i) => text(String(l).replace(/\n/g, ', '), hx, y - 28 - i * 12, { size: 8.5, color: MUTED }));
   const kind = doc.kind.toUpperCase();
   text(kind, W - M - width(kind, 11, bold), y - 14, { size: 11, f: bold, color: ACCENT });

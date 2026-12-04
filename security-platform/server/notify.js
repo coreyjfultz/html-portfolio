@@ -147,7 +147,7 @@ function callVars(db, call, extra = {}) {
   const d = call.scheduled_start ? new Date(call.scheduled_start) : null;
   return {
     customer: call.customer_contact || call.customer_id_label,
-    company: s.company_name, company_phone: s.company_phone,
+    company: s.company_name, company_phone: (call.office_id && db.prepare('SELECT phone FROM offices WHERE id = ?').get(call.office_id)?.phone) || s.company_phone,
     tech: call.technician_id_label ? call.technician_id_label.split(' ')[0] : 'our technician',
     date: d ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : '',
     time: d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '',

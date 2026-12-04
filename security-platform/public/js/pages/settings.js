@@ -291,7 +291,10 @@ export async function render(view, _, query) {
   }
 
   if (tab === 'users') {
-    const [users, techs] = await Promise.all([GET('/api/users'), R.list('technicians')]);
+    const [users, techs, offices] = await Promise.all([GET('/api/users'), R.list('technicians'), R.list('offices', { active: 1 }).catch(() => [])]);
+    // Home office: lists open on it, and the customers and quotes they add belong to it.
+    const offs = offices.filter(o => o.kind !== 'warehouse');
+    const officeField = value => offs.length > 1 ? [{ name: 'office_id', label: 'Home office (their lists open on it; customers and quotes they add belong to it)', type: 'select', options: [{ value: '', label: '— all offices —' }, ...offs.map(o => ({ value: o.id, label: o.name }))], value: value ?? '' }] : [];
     const techOpts = [{ value: '', label: '— not a technician —' }, ...techs.map(t => ({ value: t.id, label: t.name }))];
     const mgr = G.manage.includes(state.user.role);
     const roleOpts = ROLES.filter(r => (r !== 'owner' || state.user.role === 'owner') && (mgr || !isPrivilegedRole(r))).map(r => ({ value: r, label: `${ROLE_INFO[r].label} — ${ROLE_INFO[r].desc}` }));
@@ -304,6 +307,7 @@ export async function render(view, _, query) {
           { label: 'Name', render: u => html`<b>${u.name}</b><div class="small muted">${u.job_title ? `${u.job_title} · ` : ''}${u.email}</div>` },
           { label: 'Role', render: u => badge(ROLE_INFO[u.role]?.label || u.role, u.role === 'owner' ? 'primary' : u.role === 'admin' ? 'info' : '') },
           { label: 'Reports to', render: u => u.supervisor_name || html`<span class="muted">—</span>` },
+          ...(offs.length > 1 ? [{ label: 'Office', render: u => u.office_name || html`<span class="muted">all</span>` }] : []),
           { label: 'Technician profile', render: u => u.technician_name || '—' },
           { label: 'Last sign-in', render: u => u.last_login || 'never' },
           { label: 'Status', render: u => u.active ? badge('active') : badge('inactive') },
@@ -317,6 +321,7 @@ export async function render(view, _, query) {
         { name: 'role', label: 'Role', type: 'select', options: roleOpts, value: 'technician' },
         { name: 'job_title', label: 'Job title (optional)', placeholder: 'e.g. Lead Technician' },
         { name: 'supervisor_id', label: 'Reports to (approves their time off)', type: 'select', options: supOpts(null), value: '' },
+        ...officeField(null),
         { name: 'technician_id', label: 'Technician profile', type: 'select', options: techOpts, value: '' },
       ],
       submitLabel: 'Create user',
@@ -331,6 +336,7 @@ export async function render(view, _, query) {
           { name: 'role', label: 'Role', type: 'select', options: roleOpts, value: u.role },
           { name: 'job_title', label: 'Job title', value: u.job_title || '' },
           { name: 'supervisor_id', label: 'Reports to (approves their time off)', type: 'select', options: supOpts(u.id), value: u.supervisor_id ?? '' },
+          ...officeField(u.office_id),
           { name: 'technician_id', label: 'Technician profile', type: 'select', options: techOpts, value: u.technician_id ?? '' },
           { name: 'password', label: 'Reset password (leave blank to keep)', type: 'password', autocomplete: 'new-password' },
           { name: 'active', label: 'Active (uncheck to block sign-in)', type: 'checkbox', value: !!u.active },

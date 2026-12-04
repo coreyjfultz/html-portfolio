@@ -273,6 +273,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .doc-brand { display: flex; gap: 14px; align-items: center; }
 .doc-logo { max-height: 56px; max-width: 180px; object-fit: contain; }
 .doc-company { font-size: 20px; font-weight: 750; color: #0f1b2d; letter-spacing: -.01em; }
+.doc-office { font-size: 13px; font-weight: 600; color: #334155; margin-top: 1px; }
 .doc-muted { color: #6b7280; font-size: 12.5px; }
 .doc-meta { text-align: right; font-size: 13px; color: #374151; }
 .doc-kind { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #1d4ed8; margin-bottom: 4px; }
@@ -1061,3 +1062,4 @@ tr.sel td { background: var(--primary-soft); }
 .slot-day.on small { color: #e0e7ff; }
 .slot-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
 .slot-time { white-space: nowrap; font-size: 14px; padding: 10px 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; font-weight: 600; color: var(--text); }
+.actions select[data-office] { width: auto; max-width: 220px; }

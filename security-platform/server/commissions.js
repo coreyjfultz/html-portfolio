@@ -103,7 +103,8 @@ export function registerCommissionRoutes(r) {
   r('GET', '/api/commissions/plans', G.manage, ({ db }) => db.prepare(`SELECT u.id AS user_id, u.name, u.role, p.* FROM users u LEFT JOIN commission_plans p ON p.user_id = u.id
       WHERE u.active = 1 AND (u.role = 'sales' OR p.user_id IS NOT NULL OR u.id IN (SELECT DISTINCT salesperson_id FROM proposals WHERE salesperson_id IS NOT NULL)) ORDER BY u.name`).all()
     .map(x => ({ ...x, user_id: x.user_id, active: x.active ?? 0, earn_on: x.earn_on || 'signed' })));
-  r('GET', '/api/people/pick', G.manage, ({ db }) => db.prepare("SELECT id, name, role FROM users WHERE active = 1 ORDER BY name").all());
+  // Names for “Salesperson” pickers (customers and proposals), so anyone who can open those forms can choose.
+  r('GET', '/api/people/pick', G.all, ({ db }) => db.prepare("SELECT id, name, role FROM users WHERE active = 1 ORDER BY name").all());
   r('GET', '/api/commissions/people', G.manage, ({ db }) => db.prepare("SELECT id, name, role FROM users WHERE active = 1 AND role NOT IN ('technician') ORDER BY name").all());
   r('PUT', '/api/commissions/plans/:userId', G.manage, ({ db, params, body, user }) => {
     const uid = Number(params.userId);

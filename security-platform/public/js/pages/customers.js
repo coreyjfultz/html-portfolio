@@ -6,12 +6,13 @@ import {
 import { R, GET, POST, api } from '../api.js';
 import { can, refresh, state } from '../app.js';
 import { completeMaintenance, scheduleFromMaintenance, maintenanceTable } from './maintenance.js';
+import { officeChoices, startingOffice, officeSelect, bindOffice } from '../officefilter.js';
 
 export async function list(view, _, query) {
   const office = can.billing();
   const editor = can.customers();
-  let filter = { type: query.type || '', status: query.status ?? (query.stage ? '' : 'active'), stage: query.stage || '', q: query.q || '', office_id: query.office_id || '' };
-  const offices = (await R.list('offices', { active: 1 }).catch(() => [])).filter(o => o.kind !== 'warehouse');
+  const offices = await officeChoices();
+  let filter = { type: query.type || '', status: query.status ?? (query.stage ? '' : 'active'), stage: query.stage || '', q: query.q || '', office_id: startingOffice('customers', query, offices) };
   mount(view, html`
     <div class="page-head"><div><h1>Customers</h1><div class="sub">Residential and commercial accounts</div></div>
       <div class="actions">${can.manage() ? html`<a class="btn" href="#/duplicates">Duplicates</a>` : ''}${editor ? html`<a class="btn" href="/api/export/customers">Export CSV</a><button class="btn primary" data-new>+ New customer</button>` : ''}</div></div>
@@ -20,7 +21,7 @@ export async function list(view, _, query) {
         <button data-v="">All</button><button data-v="residential">Residential</button><button data-v="commercial">Commercial</button></div>
       <select data-status aria-label="Status"><option value="">Any status</option><option value="active">Active</option><option value="prospect">Prospects</option><option value="inactive">Inactive</option></select>
       <select data-stage aria-label="Stage"><option value="">Any stage</option>${STAGES.map(st => html`<option value="${st}">${STAGE_INFO[st].label}</option>`)}</select>
-      ${offices.length > 1 ? html`<select data-office aria-label="Office"><option value="">All offices</option>${offices.map(o => html`<option value="${o.id}">${o.name}</option>`)}</select>` : ''}
+      ${officeSelect(offices)}
       <input type="search" placeholder="Name, phone, email, address, account #" data-q aria-label="Search customers">
       <span class="muted small" data-count></span>
     </div>
@@ -29,7 +30,7 @@ export async function list(view, _, query) {
   statusSel.value = filter.status;
   $('[data-stage]', view).value = filter.stage;
   $('[data-stage]', view).addEventListener('change', e => { filter.stage = e.target.value; load(); });
-  if ($('[data-office]', view)) { $('[data-office]', view).value = filter.office_id; $('[data-office]', view).addEventListener('change', e => { filter.office_id = e.target.value; load(); }); }
+  bindOffice(view, 'customers', filter.office_id, v => { filter.office_id = v; load(); });
   $('[data-q]', view).value = filter.q;
   const load = async () => {
     $$('[data-type] button', view).forEach(b => b.classList.toggle('on', b.dataset.v === filter.type));
@@ -43,6 +44,7 @@ export async function list(view, _, query) {
         { label: 'Phone', render: c => c.phone ? html`<a href="tel:${c.phone}" data-dial data-customer="${c.id}">${c.phone}</a>` : '—' },
         { label: 'Email', render: c => c.email ? html`<a href="mailto:${c.email}">${c.email}</a>` : '—' },
         { label: 'City', render: c => c.service_city || c.city || '—' },
+        ...(offices.length > 1 && !filter.office_id ? [{ label: 'Office', render: c => c.office_id_label || html`<span class="muted">—</span>` }] : []),
         ...(office ? [
           { label: 'Monthly', render: c => c.mrr ? money(c.mrr) : '—', cls: 'num' },
           { label: 'Balance', render: c => c.balance > 0 ? html`<b>${money(c.balance)}</b>` : '—', cls: 'num' },
@@ -72,6 +74,7 @@ const SYSTEM_TYPES = [
 
 export async function detail(view, [id], query) {
   loading(view);
+  const multiOffice = (await officeChoices()).length > 1;
   const office = can.billing();
   const editor = can.customers();
   const [c, contacts, cams, alarms, fires, exts, calls, maint] = await Promise.all([
@@ -148,6 +151,7 @@ export async function detail(view, [id], query) {
       <div class="card span2"><div class="card-head"><h2>Account details</h2></div><div class="card-body">
         <dl class="dl">
           <dt>Type</dt><dd>${typeBadge(c.type)}</dd>
+          ${c.office_id_label && multiOffice ? html`<dt>Office</dt><dd>🏢 ${c.office_id_label}</dd>` : ''}
           ${c.contact_name ? html`<dt>Primary contact</dt><dd>${c.contact_name}</dd>` : ''}
           <dt>Phone</dt><dd>${renderValue({ type: 'tel', name: 'phone' }, c)}${c.alt_phone ? html` · ${renderValue({ type: 'tel', name: 'alt_phone' }, c)}` : ''}</dd>
           <dt>Email</dt><dd>${renderValue({ type: 'email', name: 'email' }, c)}</dd>

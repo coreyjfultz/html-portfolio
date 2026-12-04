@@ -74,7 +74,7 @@ export function createSession(db, userId) {
 
 export function sessionUser(db, token) {
   if (!token) return null;
-  const row = db.prepare(`SELECT u.id, u.name, u.email, u.role, u.technician_id, u.active, s.expires_at
+  const row = db.prepare(`SELECT u.id, u.name, u.email, u.role, u.technician_id, u.office_id, u.active, s.expires_at
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`).get(sha(token));
   if (!row || !row.active || row.expires_at < Date.now()) return null;
   // Sliding expiry: extend if more than a day has passed.

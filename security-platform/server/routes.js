@@ -109,8 +109,15 @@ function requireStr(v, label) {
   return v.trim();
 }
 
+/** A home office id from a form (blank = none). */
+function checkOffice(db, v) {
+  if (v === '' || v == null) return null;
+  if (!db.prepare('SELECT 1 FROM offices WHERE id = ?').get(Number(v))) throw new HttpError(400, 'Unknown office');
+  return Number(v);
+}
+
 function publicUser(u) {
-  return u && { id: u.id, name: u.name, email: u.email, role: u.role, technician_id: u.technician_id };
+  return u && { id: u.id, name: u.name, email: u.email, role: u.role, technician_id: u.technician_id, office_id: u.office_id ?? null };
 }
 
 // Settings someone with only the HR permission may change.
@@ -178,8 +185,8 @@ export function buildRoutes() {
   });
 
   // ------------------------------------------------------------ users
-  r('GET', '/api/users', G.people, ({ db }) => db.prepare(`SELECT u.id, u.name, u.email, u.role, u.technician_id, u.active, u.last_login, u.job_title, u.supervisor_id,
-      t.name AS technician_name, s.name AS supervisor_name FROM users u LEFT JOIN technicians t ON t.id = u.technician_id LEFT JOIN users s ON s.id = u.supervisor_id
+  r('GET', '/api/users', G.people, ({ db }) => db.prepare(`SELECT u.id, u.name, u.email, u.role, u.technician_id, u.active, u.last_login, u.job_title, u.supervisor_id, u.office_id,
+      t.name AS technician_name, s.name AS supervisor_name, o.name AS office_name FROM users u LEFT JOIN technicians t ON t.id = u.technician_id LEFT JOIN users s ON s.id = u.supervisor_id LEFT JOIN offices o ON o.id = u.office_id
       ORDER BY u.active DESC, u.name`).all());
 
   r('POST', '/api/users', G.people, ({ db, body, user }) => {
@@ -192,8 +199,10 @@ export function buildRoutes() {
     if (err) throw new HttpError(400, err);
     try {
       const sup = checkSupervisor(db, null, body.supervisor_id);
+      const officeId = checkOffice(db, body.office_id);
       const info = db.prepare('INSERT INTO users(name, email, password_hash, role, technician_id, supervisor_id, job_title) VALUES (?,?,?,?,?,?,?)')
         .run(name, email, hashPassword(body.password), body.role, body.technician_id ? Number(body.technician_id) : null, sup, String(body.job_title || '').trim().slice(0, 60) || null);
+      db.prepare('UPDATE users SET office_id = ? WHERE id = ?').run(officeId, Number(info.lastInsertRowid));
       audit(db, user, 'create', 'users', Number(info.lastInsertRowid), body.role);
       return { id: Number(info.lastInsertRowid) };
     } catch (e) {
@@ -222,6 +231,7 @@ export function buildRoutes() {
       if (sup !== target.supervisor_id) audit(db, user, 'change supervisor', 'users', target.id, sup ? db.prepare('SELECT name FROM users WHERE id = ?').get(sup).name : 'none');
       db.prepare('UPDATE users SET supervisor_id = ? WHERE id = ?').run(sup, target.id);
     }
+    if ('office_id' in body) db.prepare('UPDATE users SET office_id = ? WHERE id = ?').run(checkOffice(db, body.office_id), target.id);
     if ('job_title' in body) db.prepare('UPDATE users SET job_title = ? WHERE id = ?').run(String(body.job_title || '').trim().slice(0, 60) || null, target.id);
     // People who leave: their reports move up to the leaver's own supervisor.
     if (!active && target.active) db.prepare('UPDATE users SET supervisor_id = ? WHERE supervisor_id = ?').run(target.supervisor_id, target.id);

@@ -665,6 +665,8 @@ function migrate(db) {
     const newSql = uSql.replace(/\s*CHECK\s*\(role IN \([^)]*\)\)/i, '').replace(/^CREATE TABLE\s+"?users"?/i, 'CREATE TABLE users_new');
     db.exec(`PRAGMA foreign_keys = OFF; BEGIN; ${newSql}; INSERT INTO users_new SELECT * FROM users; DROP TABLE users; ALTER TABLE users_new RENAME TO users; COMMIT; PRAGMA foreign_keys = ON;`);
   }
+  // Each person's home office: lists open on it, and the customers and quotes they create belong to it.
+  if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'office_id')) db.exec('ALTER TABLE users ADD COLUMN office_id INTEGER REFERENCES offices(id) ON DELETE SET NULL');
   for (const t of ['tasks', 'task_series']) {
     const cols = db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
     if (!cols.includes('start_time')) db.exec(`ALTER TABLE ${t} ADD COLUMN start_time TEXT; ALTER TABLE ${t} ADD COLUMN end_time TEXT; ALTER TABLE ${t} ADD COLUMN block_time INTEGER NOT NULL DEFAULT 0;`);

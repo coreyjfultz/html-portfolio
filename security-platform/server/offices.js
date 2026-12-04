@@ -105,6 +105,45 @@ registerHooks('offices', {
   },
 });
 
+// ------------------------------------------------------------------ customers and quotes by office
+// Customers belong to an office (Indianapolis, Cambridge…): their jobs and quotes are run from it,
+// and lists open on each person's home office.
+const activeOffice = (db, id) => (id ? db.prepare("SELECT * FROM offices WHERE id = ? AND active = 1").get(Number(id)) || null : null);
+
+/** The signed-in person's home office id, if they have one. */
+export const homeOfficeId = (db, user) => activeOffice(db, user?.office_id)?.id ?? null;
+
+/** The office a proposal is quoted from when it isn't the main office (its address and phone go on the document). */
+export function quotingOffice(db, p) {
+  const o = activeOffice(db, p?.office_id) || (p?.office_id ? db.prepare('SELECT * FROM offices WHERE id = ?').get(p.office_id) : null);
+  return o && !o.is_main ? o : null;
+}
+
+const OPEN_UNSTARTED = "('new','scheduled','on hold')";
+registerHooks('customers', {
+  beforeSave(db, data, { isCreate, user }) {
+    // New customers belong to the office of whoever adds them, else the main office.
+    if (isCreate && !data.office_id) data.office_id = homeOfficeId(db, user) ?? mainOffice(db)?.id ?? null;
+  },
+  afterSave(db, row, { isCreate, existing }) {
+    // Moving a customer to another office moves their work that hasn't started, and draft quotes, with them.
+    if (isCreate || !existing || (existing.office_id ?? null) === (row.office_id ?? null) || !row.office_id) return;
+    db.prepare(`UPDATE service_calls SET office_id = ? WHERE customer_id = ? AND status IN ${OPEN_UNSTARTED} AND (office_id IS NULL OR office_id IS ?)`).run(row.office_id, row.id, existing.office_id ?? null);
+    db.prepare("UPDATE proposals SET office_id = ? WHERE customer_id = ? AND status = 'draft' AND (office_id IS NULL OR office_id IS ?)").run(row.office_id, row.id, existing.office_id ?? null);
+  },
+});
+
+registerHooks('proposals', {
+  beforeSave(db, data, { isCreate, user }) {
+    // Quoted from the customer's office unless one is picked; else the writer's office, else the main one.
+    if (isCreate && !data.office_id) {
+      data.office_id = activeOffice(db, data.customer_id && db.prepare('SELECT office_id FROM customers WHERE id = ?').get(data.customer_id)?.office_id)?.id
+        ?? homeOfficeId(db, user) ?? mainOffice(db)?.id ?? null;
+    }
+    if (data.office_id && !db.prepare('SELECT 1 FROM offices WHERE id = ?').get(Number(data.office_id))) throw new HttpError(400, 'Unknown office');
+  },
+});
+
 // A new job is run from the customer's office unless one is picked.
 registerHooks('service_calls', {
   beforeSave(db, data, { isCreate }) {

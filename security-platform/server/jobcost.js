@@ -258,7 +258,7 @@ export async function estimateProposal(db, id, o = {}, user = null) {
   const hours = Number(o.hours ?? p.est_hours) || 0;
   // Round trip from the office, by road when routing is on (the address is looked up if needed).
   let autoMiles = null, autoMinutes = null, milesHow = null, milesProblem = null;
-  const base = officePointForJob(db, { customer_id: p.customer_id }) || c.office; // the customer's office, else the main one
+  const base = officePointForJob(db, { office_id: p.office_id, customer_id: p.customer_id }) || c.office; // the quoting office, else the customer's, else the main one
   if (!base) milesProblem = 'Set the office address (Settings → Offices & warehouses) so the miles can be worked out.';
   else {
     const site = await pointFor(db, p);

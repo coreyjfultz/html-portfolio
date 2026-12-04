@@ -25,6 +25,18 @@ The list shows each place's technicians, trucks, customers, open jobs and what's
 - **Technicians** have a **Home office**, **vehicles** are **Based at** an office. A truck **restocks from, and returns extras to, its own office's stockroom** when that office keeps inventory; otherwise the main stockroom. Job materials are picked from the same place.
 - **Clocking in at any office or warehouse** counts as "at the office".
 - **Customers** and **Service calls** lists get an **office filter**, and most **reports** can be run for one office ([16](16-billing-and-accounting.md#reports)).
+
+### Splitting customers and quotes by office
+
+Once there's more than one office (say Indianapolis and Cambridge), each customer, job and quote belongs to one of them:
+
+- **Home office for each person** (*Settings → Users & logins → Edit → Home office*). Their **Customers, Service calls, Proposals** lists and the **Dispatch board** open on that office. **All offices** is one click away in the office filter, and the app remembers the last office they picked. Leave it blank for people who work across offices (they see everything).
+- **New customers** belong to the office of whoever adds them (or the main office); pick another in the **Office** field. The customer page shows their office, and the customer list shows an **Office** column when you look at all offices.
+- **Quote from office.** A new proposal is quoted from the **customer's office**; pick another under **Edit details → Quote from office** (e.g. a Cambridge crew quoting a job near Indianapolis). That office's **name, address and phone** go at the top of the proposal, the PDF and the signing page; drive miles in *Will this job make money?* are worked out from it; and when it's signed the **install job is run from that office**. Quotes from the main office look exactly as before.
+- **Their phone number on messages.** Appointment confirmations, *on my way* texts and proposal emails give the **job's or quote's office phone** (set **Phone** on the office), else the company phone.
+- **Moving a customer** to another office (edit their **Office**) moves their **jobs that haven't started** and **draft quotes** with them. Finished work and signed agreements stay where they were done.
+- **Dispatch board by office:** pick the office to see its technicians and jobs (plus anyone from another office booked on its jobs) and its *Needs scheduling* list.
+- **New leads** take turns among the **salespeople at that office** (and those with no home office) when *Assign new leads to each salesperson in turn* is on.
 - The **Jobs map** and **Live map** show every office 🏢 and warehouse 🏭.
 
 Moving stock between places: **Inventory → Transfer** (pick from/to: any stockroom or truck).

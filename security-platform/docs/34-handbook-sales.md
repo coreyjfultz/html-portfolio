@@ -98,6 +98,7 @@ Who sees them: sales, owners, administrators; accounting can view. They're inter
 ### Fill it in
 
 1. **Customer, site, title, valid until** (default from Settings, usually 30 days).
+   With more than one office, check **Quote from office**: it starts as the customer's office. Pick the office that will do the work; its name, address and phone go on the proposal and it runs the install.
 2. **Scope of work:** plain language. "Install 4 outdoor 4MP cameras covering the driveway, front entry, back yard and side gate, with an 8-channel recorder in the office closet, and phone viewing."
 3. **Line items:**
    - **Inventory items:** pick the item; description and sell price fill in. Change the price if needed.

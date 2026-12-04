@@ -3,16 +3,18 @@ import { R, GET, POST } from '../api.js';
 import { can, refresh } from '../app.js';
 import { BILLING_FREQ } from '../schema.js';
 import { renderDocument } from '../doc.js';
+import { officeChoices, startingOffice, officeSelect, bindOffice } from '../officefilter.js';
 
 const STATUS_CLS = { draft: '', sent: 'info', viewed: 'primary', signed: 'good', declined: 'bad', expired: 'warn' };
 export const pBadge = s => badge(s, STATUS_CLS[s] ?? '');
 
-export function proposalsTable(rows, empty = 'No proposals yet.') {
+export function proposalsTable(rows, empty = 'No proposals yet.', { showOffice = false } = {}) {
   return dataTable({
     rows, href: p => `#/proposals/${p.id}`, empty,
     columns: [
       { label: 'No.', render: p => html`<b>P-${p.number}</b>` },
       { label: 'Customer', render: p => p.customer_id_label },
+      ...(showOffice ? [{ label: 'Office', render: p => p.office_id_label || '—' }] : []),
       { label: 'Title', render: p => html`${p.title}<div class="small muted">${p.kind}</div>` },
       { label: 'Status', render: p => html`${pBadge(p.status)}${p.approval_status === 'needs approval' && p.status === 'draft' ? html` ${badge('needs approval', 'warn')}` : p.approval_status === 'changes requested' && p.status === 'draft' ? html` ${badge('changes requested', 'warn')}` : ''}${p.status === 'signed' ? html`<div class="small muted">${fmtDate(p.signed_at?.slice(0, 10))}</div>` : p.sent_at ? html`<div class="small muted">sent ${fmtDate(p.sent_at.slice(0, 10))}</div>` : ''}` },
       { label: 'One-time', render: p => money(p.total), cls: 'num' },
@@ -27,15 +29,17 @@ export function newProposal(defaults = {}) {
 
 export async function list(view, _, query) {
   let status = query.status || 'open';
+  const offices = await officeChoices();
+  let officeId = startingOffice('proposals', query, offices);
   mount(view, html`
     <div class="page-head"><div><h1>Proposals & agreements</h1><div class="sub">Quotes, installation, monitoring and service agreements, signed online</div></div>
       <div class="actions">${can.sales() ? html`<button class="btn primary" data-new>+ New proposal</button>` : ''}</div></div>
     <div class="kpis" data-kpis></div>
-    <div class="filters"><div class="seg" data-status>${[['open', 'Open'], ['signed', 'Signed'], ['closed', 'Declined / expired'], ['all', 'All']].map(([v, l]) => html`<button data-v="${v}">${l}</button>`)}</div></div>
+    <div class="filters"><div class="seg" data-status>${[['open', 'Open'], ['signed', 'Signed'], ['closed', 'Declined / expired'], ['all', 'All']].map(([v, l]) => html`<button data-v="${v}">${l}</button>`)}</div>${officeSelect(offices)}</div>
     <div class="card"><div class="card-body flush" data-table></div></div>`);
   const load = async () => {
     $$('[data-status] button', view).forEach(b => b.classList.toggle('on', b.dataset.v === status));
-    const all = await R.list('proposals');
+    const all = await R.list('proposals', officeId ? { office_id: officeId } : {});
     const pick = { open: p => ['draft', 'sent', 'viewed'].includes(p.status), signed: p => p.status === 'signed', closed: p => ['declined', 'expired'].includes(p.status), all: () => true }[status];
     const open = all.filter(p => ['sent', 'viewed'].includes(p.status));
     const month = new Date().toISOString().slice(0, 7);
@@ -45,9 +49,10 @@ export async function list(view, _, query) {
       <div class="kpi"><div class="label">Out for signature</div><div class="value">${open.length}</div><div class="hint">${money(open.reduce((t, p) => t + (p.total || 0), 0))} one-time</div></div>
       <div class="kpi"><div class="label">Signed this month</div><div class="value">${signedMonth.length}</div><div class="hint">${money(signedMonth.reduce((t, p) => t + (p.total || 0), 0))} + ${money(signedMonth.reduce((t, p) => t + (p.monthly_amount || 0), 0))}/mo</div></div>
       <div class="kpi"><div class="label">Close rate</div><div class="value">${decided.length ? Math.round(decided.filter(p => p.status === 'signed').length / decided.length * 100) : 0}%</div><div class="hint">signed vs declined</div></div>`);
-    mount($('[data-table]', view), proposalsTable(all.filter(pick)));
+    mount($('[data-table]', view), proposalsTable(all.filter(pick), undefined, { showOffice: offices.length > 1 && !officeId }));
   };
   $('[data-status]', view).addEventListener('click', e => { if (e.target.dataset.v) { status = e.target.dataset.v; load(); } });
+  bindOffice(view, 'proposals', officeId, v => { officeId = v; load(); });
   $('[data-new]', view)?.addEventListener('click', () => newProposal());
   await load();
   if (query.new && can.sales()) newProposal(query.customer ? { customer_id: Number(query.customer) } : {});
@@ -63,7 +68,7 @@ export async function detail(view, [id]) {
   mount(view, html`
     <div class="crumbs no-print"><a href="#/proposals">Proposals</a> / <a href="#/customers/${p.customer_id}">${p.customer_id_label}</a></div>
     <div class="page-head no-print"><div><h1>P-${p.number} · ${p.title} ${pBadge(doc.status)}</h1>
-        <div class="sub">${p.kind} · prepared by ${p.sales_user || '—'}${p.sent_at ? ` · sent ${fmtDateTime(p.sent_at)}` : ''}${p.viewed_at ? ` · first viewed ${fmtDateTime(p.viewed_at)}` : ''}</div></div>
+        <div class="sub">${p.kind} · prepared by ${p.sales_user || '—'}${p.office_id_label && doc.company?.office ? ` · from ${p.office_id_label}` : ''}${p.sent_at ? ` · sent ${fmtDateTime(p.sent_at)}` : ''}${p.viewed_at ? ` · first viewed ${fmtDateTime(p.viewed_at)}` : ''}</div></div>
       <div class="actions">
         ${editable ? html`<button class="btn" data-edit>Edit details</button>` : ''}
         ${can.sales() ? html`<button class="btn" data-dup>Duplicate</button>` : ''}

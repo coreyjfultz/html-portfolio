@@ -56,8 +56,11 @@ export function assertApproved(p) {
 
 // ------------------------------------------------------------------ leads
 const isLead = c => c && (c.stage === 'lead' || c.status === 'prospect');
-function nextSalesperson(db) {
-  const team = db.prepare("SELECT id FROM users WHERE active = 1 AND role = 'sales' ORDER BY id").all().map(u => u.id);
+function nextSalesperson(db, officeId) {
+  // Salespeople at the lead's office (or with no home office) take turns; anyone if that office has none.
+  const all = db.prepare("SELECT id, office_id FROM users WHERE active = 1 AND role = 'sales' ORDER BY id").all();
+  const local = officeId ? all.filter(u => u.office_id == null || u.office_id === Number(officeId)) : all;
+  const team = (local.length ? local : all).map(u => u.id);
   if (!team.length) return null;
   const last = Number(getSettings(db).lead_rr_last) || 0;
   const next = team.find(id => id > last) || team[0];
@@ -75,10 +78,10 @@ function tellAbout(db, c, userIds, why) {
   notifyPush(db, people.map(p => p.id), { title: why, body: `${c.name}${c.phone ? ` · ${c.phone}` : ''}`, url: `/#/customers/${c.id}`, tag: `lead-${c.id}` });
 }
 registerHooks('customers', {
-  beforeSave(db, data, { isCreate }) {
+  beforeSave(db, data, { isCreate, user }) {
     // A new lead gets a salesperson: in turn, if the company works that way.
     if (isCreate && isLead({ stage: data.stage || 'lead', status: data.status }) && !data.salesperson_id && getSettings(db).lead_assign === 'round_robin') {
-      data.salesperson_id = nextSalesperson(db);
+      data.salesperson_id = nextSalesperson(db, data.office_id || user?.office_id);
     }
   },
   afterSave(db, row, { isCreate, existing }) {

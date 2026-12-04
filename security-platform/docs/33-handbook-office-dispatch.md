@@ -33,7 +33,7 @@ For the people who run the day: answering calls, booking and dispatching jobs, k
 
 **Service requests from the portal** arrive as new calls with the customer's preferred day and time of day and an alert: call or text them to set the time, then schedule it. **If online booking is turned on** (optional), customers can pick a time slot themselves. With *hold & confirm*, an alert says *Booked online — please assign*: open the job, assign the technician (that sends the confirmation). With *instant*, it's already assigned.
 
-**More than one office?** Set the customer's **Office**; new jobs follow it, and the Customers and Service calls lists can be filtered by office.
+**More than one office?** Set the customer's **Office**; new jobs follow it. Your lists and the Dispatch board open on **your home office**; switch to another office or **All offices** in the office filter. Moving a customer to another office moves their unstarted jobs too ([15](15-inventory-trucks-and-fleet.md#splitting-customers-and-quotes-by-office)).
 
 Customers can also **request service** in the portal; those arrive as new service calls (status *New*) for you to schedule.
 

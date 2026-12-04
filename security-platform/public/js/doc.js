@@ -12,7 +12,7 @@ export function renderDocument(d, { signatureUrl, logoUrl, photoUrl } = {}) {
   return html`<article class="doc">
     <header class="doc-head">
       <div class="doc-brand">${logoUrl ? html`<img class="doc-logo" src="${logoUrl}" alt="">` : ''}
-        <div><div class="doc-company">${d.company.name}</div>
+        <div><div class="doc-company">${d.company.name}</div>${d.company.office ? html`<div class="doc-office">${d.company.office}</div>` : ''}
           <div class="doc-muted">${[d.company.phone, d.company.email].filter(Boolean).join(' · ')}</div>
           ${d.company.license ? html`<div class="doc-muted">License ${d.company.license}</div>` : ''}</div></div>
       <div class="doc-meta"><div class="doc-kind">${KIND[d.kind] || 'Proposal'}</div>

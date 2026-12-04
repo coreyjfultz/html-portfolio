@@ -132,7 +132,9 @@ export function templateFor(db, key) {
 /** Fill in a message: { subject, text (email body), sms }. Company name/phone are always available. */
 export function render(db, key, vars = {}) {
   const s = getSettings(db);
-  const v = { company: s.company_name, company_phone: s.company_phone || '', ...vars };
+  // Customers of another office get that office's phone number (pass office_id).
+  const officePhone = vars.office_id ? db.prepare('SELECT phone FROM offices WHERE id = ?').get(Number(vars.office_id))?.phone : null;
+  const v = { company: s.company_name, company_phone: officePhone || s.company_phone || '', ...vars };
   const t = templateFor(db, key);
   return { subject: fill(t.subject, v).replace(/\s+/g, ' ').trim(), text: fill(t.email, v).replace(/\n{3,}/g, '\n\n'), sms: t.sms == null ? null : fill(t.sms, v).replace(/\s+/g, ' ').trim() };
 }

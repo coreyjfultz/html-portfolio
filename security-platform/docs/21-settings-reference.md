@@ -301,7 +301,7 @@ Owners and administrators. The **starting dashboard for each role**: which cards
 
 ## Users & logins
 
-The list of everyone who can sign in: name, title, email, role, **reports to**, technician profile, last sign-in, status. **+ Add user** / **Edit**: name, email, temporary password, role, job title, reports to, technician profile, **Active** (untick to block sign-in), reset password. Guide: [11](11-roles-and-permissions.md).
+The list of everyone who can sign in: name, title, email, role, **reports to**, technician profile, last sign-in, status. **+ Add user** / **Edit**: name, email, temporary password, role, job title, reports to, **home office** (with more than one office: their lists open on it, and the customers and quotes they add belong to it; blank = all offices), technician profile, **Active** (untick to block sign-in), reset password. Guide: [11](11-roles-and-permissions.md).
 
 ## Roles & permissions
 

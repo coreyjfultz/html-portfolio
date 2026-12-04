@@ -718,6 +718,9 @@ await processInvoice(db, r2);
   const daytonCust = db.prepare("SELECT id FROM customers ORDER BY id DESC LIMIT 4").all().map(r => r.id);
   for (const id of daytonCust) db.prepare('UPDATE customers SET office_id = ? WHERE id = ?').run(dayton.id, id);
   db.prepare('UPDATE service_calls SET office_id = (SELECT office_id FROM customers c WHERE c.id = service_calls.customer_id)').run();
+  // Quotes not yet signed are from the customer's office (signed ones keep the letterhead they were signed with).
+  db.prepare("UPDATE proposals SET office_id = (SELECT office_id FROM customers c WHERE c.id = proposals.customer_id) WHERE status <> 'signed'").run();
+  db.prepare("UPDATE users SET office_id = ? WHERE email = 'sam@demo.local'").run(dayton.id);
   // Stock the Dayton stockroom from the warehouse.
   for (const r of db.prepare('SELECT item_id, qty FROM stock WHERE location_id = 0 AND qty >= 4 ORDER BY item_id LIMIT 6').all()) {
     const q = Math.floor(r.qty / 4);

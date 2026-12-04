@@ -154,7 +154,7 @@ export function invalidateOptions(resource) { optionCache.delete(resource); }
 async function refOptions(ref) {
   if (!optionCache.has(ref)) {
     const q = ['technicians', 'inventory_items', 'locations', 'offices'].includes(ref) ? { active: 1 } : ref === 'customers' ? { status__not: 'inactive' } : {};
-    optionCache.set(ref, (ref === 'users' ? api('/api/people/pick') : R.list(ref, q)).catch(e => { optionCache.delete(ref); throw e; }));
+    optionCache.set(ref, (ref === 'users' ? api('GET', '/api/people/pick') : R.list(ref, q)).catch(e => { optionCache.delete(ref); throw e; }));
   }
   return optionCache.get(ref);
 }
@@ -184,7 +184,8 @@ async function fieldHtml(f, value, record) {
         ${f.options.map(o => html`<option value="${o}" ${o === value ? raw('selected') : ''}>${f.name === 'stage' ? STAGE_INFO[o]?.label : optLabel(f, o)}</option>`)}</select>`;
       break;
     case 'ref': {
-      const opts = await refOptions(f.ref);
+      let opts = await refOptions(f.ref);
+      if (f.multiOffice) opts = opts.filter(o => o.kind !== 'warehouse' || o.id === value);
       const labelKey = { customers: 'name', technicians: 'name', vehicles: 'unit_name', inventory_items: 'name', invoices: 'number', service_calls: 'title', locations: 'name', expenses: 'description', users: 'name', offices: 'name' }[f.ref];
       const fmt = o => f.ref === 'invoices' ? `#${o.number} — ${o.customer_id_label} (${money(o.total)})` : f.ref === 'service_calls' ? `SC-${o.number} ${o.title}` : f.ref === 'inventory_items' ? `${o.name}${o.sku ? ` (${o.sku})` : ''}` : o[labelKey];
       const has = opts.some(o => o.id === value);
@@ -262,7 +263,9 @@ export async function openForm(resource, opts = {}) {
   const record = opts.record || null;
   const isEdit = !!record?.id;
   const hide = new Set(opts.hide || []);
-  const fields = def.fields.filter(f => !f.hidden && !hide.has(f.name) && !(f.readonly && !isEdit) && (!f.roles || f.roles.includes(currentRole)));
+  // Office pickers only matter once there is more than one office.
+  const oneOffice = def.fields.some(f => f.multiOffice) && (await refOptions('offices').catch(() => [])).filter(o => o.kind !== 'warehouse').length < 2;
+  const fields = def.fields.filter(f => !f.hidden && !hide.has(f.name) && !(f.readonly && !isEdit) && (!f.roles || f.roles.includes(currentRole)) && !(f.multiOffice && oneOffice));
   const values = {};
   for (const f of def.fields) {
     values[f.name] = isEdit ? record[f.name] : (opts.defaults?.[f.name] ?? fieldDefault(f) ?? null);

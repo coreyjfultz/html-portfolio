@@ -3,6 +3,7 @@
 import { html, mount, $, $$, fmtTime, todayStr, addDays, openForm, toast, loading, saveWithConflictCheck } from '../ui.js';
 import { R, GET } from '../api.js';
 import { can } from '../app.js';
+import { officeChoices, startingOffice, officeSelect, bindOffice } from '../officefilter.js';
 
 const helpersOf = c => { try { return JSON.parse(c.helper_ids || '[]'); } catch { return []; } };
 
@@ -16,9 +17,12 @@ const remembered = () => { try { return localStorage.getItem('dispatch-view'); }
 export async function render(view, _, query) {
   let mode = ['day', 'week', 'month'].includes(query.view) ? query.view : remembered() || 'week';
   let anchor = query.date || query.week || todayStr();
+  const offices = await officeChoices();
+  let officeId = startingOffice('schedule', query, offices);
   mount(view, html`
     <div class="page-head"><div><h1>Dispatch board</h1><div class="sub" data-range></div></div>
       <div class="actions">
+        ${officeSelect(offices)}
         <div class="seg" data-mode>${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([v, l]) => html`<button data-v="${v}">${l}</button>`)}</div>
         <button class="btn" data-prev aria-label="Previous">‹</button><button class="btn" data-today>Today</button><button class="btn" data-next aria-label="Next">›</button>
         ${can.createCalls() ? html`<button class="btn primary" data-new>+ Service call</button>` : ''}</div></div>
@@ -36,13 +40,17 @@ export async function render(view, _, query) {
     $$('[data-mode] button', view).forEach(b => b.classList.toggle('on', b.dataset.v === mode));
     loading(body);
     const [from, to] = range();
-    const [techs, calls, unscheduled, out, holidays] = await Promise.all([
+    const byOffice = officeId ? { office_id: officeId } : {};
+    const [allTechs, calls, unscheduled, out, holidays] = await Promise.all([
       R.list('technicians', { active: 1 }),
-      R.list('service_calls', { from, to, status__not: 'cancelled', limit: 2000 }),
-      R.list('service_calls', { scheduled_start__null: '1', status__in: OPEN }),
+      R.list('service_calls', { from, to, status__not: 'cancelled', limit: 2000, ...byOffice }),
+      R.list('service_calls', { scheduled_start__null: '1', status__in: OPEN, ...byOffice }),
       GET(`/api/time-off/out?from=${from}&to=${to}`).catch(() => []),
       GET(`/api/holidays?from=${from}&to=${to}`).catch(() => []),
     ]);
+    // One office's board: its technicians, plus anyone from elsewhere booked on its jobs.
+    const lent = new Set(calls.flatMap(c => [c.technician_id, ...helpersOf(c)]).filter(Boolean));
+    const techs = officeId ? allTechs.filter(t => String(t.office_id) === String(officeId) || !t.office_id || lent.has(t.id)) : allTechs;
     const today = todayStr();
     $('[data-range]', view).textContent = mode === 'day' ? `${fmtD(anchor, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · drag a job to another technician or time`
       : mode === 'week' ? `Week of ${fmtD(from, { month: 'long', day: 'numeric', year: 'numeric' })} · drag jobs between technicians and days to reschedule`
@@ -171,6 +179,7 @@ export async function render(view, _, query) {
   $('[data-prev]', view).addEventListener('click', () => step(-1));
   $('[data-next]', view).addEventListener('click', () => step(1));
   $('[data-today]', view).addEventListener('click', () => { anchor = todayStr(); load(); });
+  bindOffice(view, 'schedule', officeId, v => { officeId = v; load(); });
   $('[data-new]', view)?.addEventListener('click', () => openForm('service_calls', { defaults: { scheduled_start: `${mode === 'day' ? anchor : todayStr()}T08:00` }, onSaved: load }));
   await load();
 }
