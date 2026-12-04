@@ -1063,3 +1063,4 @@ tr.sel td { background: var(--primary-soft); }
 .slot-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
 .slot-time { white-space: nowrap; font-size: 14px; padding: 10px 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; font-weight: 600; color: var(--text); }
 .actions select[data-office] { width: auto; max-width: 220px; }
+.chips.areas .chip { font-family: inherit; }

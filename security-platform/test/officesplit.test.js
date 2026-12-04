@@ -141,3 +141,44 @@ test('leads take turns among the salespeople at that office', async () => {
   for (let i = 0; i < 2; i++) assert.equal((await lead(ids.main)).data.salesperson_id, ids.nora);
   await owner.put('/api/settings', { lead_assign: 'manual' });
 });
+
+test('bulk move by city or ZIP: areas, preview, then move with their open work', async () => {
+  const mk = async (name, extra) => (await owner.post('/api/r/customers', { name, type: 'residential', phone: '555-0110', status: 'active', stage: 'active', office_id: ids.main, ...extra })).data.id;
+  const a = await mk('Ames Home', { city: 'Cambridge City', zip: '47327' });                                      // billing address only
+  const b = await mk('Bell Shop', { city: 'Indianapolis', zip: '46201', service_address: '5 Main', service_city: 'cambridge city.', service_zip: '47327-1234' }); // service address wins
+  const c = await mk('Cole Farm', { city: 'Cambridge City', zip: '47327', service_address: '9 Pike', service_city: 'Indianapolis', service_zip: '46202' }); // billing ignored
+  const d = await mk('Dunn Rentals', { city: 'Indianapolis', zip: '46203' });
+  await owner.post('/api/r/locations', { customer_id: d, name: 'Richmond duplex', city: 'Richmond', zip: '47374' });            // a site matches
+  const e = await mk('Eck Old', { city: 'Richmond', zip: '47374' });
+  db.prepare("UPDATE customers SET status = 'inactive' WHERE id = ?").run(e);
+  const job = (await owner.post('/api/r/service_calls', { customer_id: a, title: 'Keypad', call_type: 'service' })).data;
+  const quote = (await owner.post('/api/r/proposals', { customer_id: a, title: 'Doorbell' })).data;
+
+  const areas = (await owner.get(`/api/customers/office-areas?from_office_id=${ids.main}`)).data;
+  assert.ok(areas.cities.find(x => x.city.toLowerCase().startsWith('cambridge city')).n >= 2);
+  assert.ok(areas.zips.some(z => z.zip === '47374'));
+  assert.equal((await west.get('/api/customers/office-areas')).status, 403, 'owners and admins only');
+
+  assert.equal((await owner.post('/api/customers/office-move/preview', { office_id: ids.south })).status, 400, 'needs a city or ZIP');
+  const byCity = (await owner.post('/api/customers/office-move/preview', { office_id: ids.south, cities: 'Cambridge City' })).data;
+  assert.deepEqual(byCity.rows.map(r => r.name).sort(), ['Ames Home', 'Bell Shop']);
+  const byZip = (await owner.post('/api/customers/office-move/preview', { office_id: ids.south, zips: '473' })).data;
+  assert.deepEqual(byZip.rows.map(r => r.name).sort(), ['Ames Home', 'Bell Shop', 'Dunn Rentals'], 'a 3-digit prefix; inactive left out; a site counts');
+  const dunn = byZip.rows.find(r => r.name === 'Dunn Rentals');
+  assert.ok(dunn.partly && /Site: Richmond duplex/.test(dunn.matched), 'flagged: other places are elsewhere');
+  const withInactive = (await owner.post('/api/customers/office-move/preview', { office_id: ids.south, zips: '47374', include_inactive: true })).data;
+  assert.ok(withInactive.rows.some(r => r.name === 'Eck Old'));
+
+  assert.equal((await owner.post('/api/customers/office-move', { office_id: ids.south, ids: [] })).status, 400);
+  const moved = (await owner.post('/api/customers/office-move', { office_id: ids.south, ids: byCity.rows.map(r => r.id) })).data;
+  assert.deepEqual([moved.moved, moved.jobs, moved.quotes, moved.office], [2, 1, 1, 'South office']);
+  const off = (t, id) => db.prepare(`SELECT office_id FROM ${t} WHERE id = ?`).get(id).office_id;
+  assert.equal(off('customers', a), ids.south);
+  assert.equal(off('customers', b), ids.south);
+  assert.equal(off('customers', c), ids.main);
+  assert.equal(off('service_calls', job.id), ids.south);
+  assert.equal(off('proposals', quote.id), ids.south);
+  assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'move to office' AND detail LIKE '2 customers to South office%'").get());
+  // Already there: not offered again.
+  assert.equal((await owner.post('/api/customers/office-move/preview', { office_id: ids.south, cities: 'Cambridge City' })).data.count, 0);
+});

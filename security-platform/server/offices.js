@@ -120,6 +120,13 @@ export function quotingOffice(db, p) {
 }
 
 const OPEN_UNSTARTED = "('new','scheduled','on hold')";
+/** A customer moved office: their jobs that haven't started and their draft quotes go with them. */
+export function moveOpenWork(db, customerId, fromOffice, toOffice) {
+  if (!toOffice) return { jobs: 0, quotes: 0 };
+  const jobs = db.prepare(`UPDATE service_calls SET office_id = ? WHERE customer_id = ? AND status IN ${OPEN_UNSTARTED} AND (office_id IS NULL OR office_id IS ?)`).run(toOffice, customerId, fromOffice ?? null).changes;
+  const quotes = db.prepare("UPDATE proposals SET office_id = ? WHERE customer_id = ? AND status = 'draft' AND (office_id IS NULL OR office_id IS ?)").run(toOffice, customerId, fromOffice ?? null).changes;
+  return { jobs: Number(jobs), quotes: Number(quotes) };
+}
 registerHooks('customers', {
   beforeSave(db, data, { isCreate, user }) {
     // New customers belong to the office of whoever adds them, else the main office.
@@ -128,8 +135,7 @@ registerHooks('customers', {
   afterSave(db, row, { isCreate, existing }) {
     // Moving a customer to another office moves their work that hasn't started, and draft quotes, with them.
     if (isCreate || !existing || (existing.office_id ?? null) === (row.office_id ?? null) || !row.office_id) return;
-    db.prepare(`UPDATE service_calls SET office_id = ? WHERE customer_id = ? AND status IN ${OPEN_UNSTARTED} AND (office_id IS NULL OR office_id IS ?)`).run(row.office_id, row.id, existing.office_id ?? null);
-    db.prepare("UPDATE proposals SET office_id = ? WHERE customer_id = ? AND status = 'draft' AND (office_id IS NULL OR office_id IS ?)").run(row.office_id, row.id, existing.office_id ?? null);
+    moveOpenWork(db, row.id, existing.office_id, row.office_id);
   },
 });
 

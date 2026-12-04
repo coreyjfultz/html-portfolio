@@ -7,6 +7,7 @@ import { R, GET, POST, api } from '../api.js';
 import { can, refresh, state } from '../app.js';
 import { completeMaintenance, scheduleFromMaintenance, maintenanceTable } from './maintenance.js';
 import { officeChoices, startingOffice, officeSelect, bindOffice } from '../officefilter.js';
+import { openOfficeMove } from './officemove.js';
 
 export async function list(view, _, query) {
   const office = can.billing();
@@ -15,7 +16,7 @@ export async function list(view, _, query) {
   let filter = { type: query.type || '', status: query.status ?? (query.stage ? '' : 'active'), stage: query.stage || '', q: query.q || '', office_id: startingOffice('customers', query, offices) };
   mount(view, html`
     <div class="page-head"><div><h1>Customers</h1><div class="sub">Residential and commercial accounts</div></div>
-      <div class="actions">${can.manage() ? html`<a class="btn" href="#/duplicates">Duplicates</a>` : ''}${editor ? html`<a class="btn" href="/api/export/customers">Export CSV</a><button class="btn primary" data-new>+ New customer</button>` : ''}</div></div>
+      <div class="actions">${can.manage() && offices.length > 1 ? html`<button class="btn" data-officemove>Move to office…</button>` : ''}${can.manage() ? html`<a class="btn" href="#/duplicates">Duplicates</a>` : ''}${editor ? html`<a class="btn" href="/api/export/customers">Export CSV</a><button class="btn primary" data-new>+ New customer</button>` : ''}</div></div>
     <div class="filters">
       <div class="seg" data-type>
         <button data-v="">All</button><button data-v="residential">Residential</button><button data-v="commercial">Commercial</button></div>
@@ -58,6 +59,7 @@ export async function list(view, _, query) {
   let t;
   $('[data-q]', view).addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { filter.q = e.target.value; load(); }, 250); });
   $('[data-new]', view)?.addEventListener('click', () => newCustomer());
+  $('[data-officemove]', view)?.addEventListener('click', () => openOfficeMove(load));
   await load();
   if (query.new && editor) newCustomer();
 }

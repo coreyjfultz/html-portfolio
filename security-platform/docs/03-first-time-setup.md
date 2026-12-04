@@ -150,4 +150,6 @@ Then delete the test customer (or mark it inactive) and you're ready.
 
 **Until you switch over:** don't run monthly billing here for real customers while WorkHorse is still billing them.
 
+**More than one office?** Everyone imports into the main office. Then add the other offices (Offices & warehouses) and use **Customers → Move to office…** to move each office's cities or ZIP codes there in one go; their open jobs move too. → [15](15-inventory-trucks-and-fleet.md#splitting-customers-and-quotes-by-office)
+
 What WorkHorse exports don't include yet (ask WorkHorse support for them if you can): saved cards and bank accounts (these move processor-to-processor, not by CSV), invoice line items, central-station account details (zones, call lists, passcodes), and photos/documents.

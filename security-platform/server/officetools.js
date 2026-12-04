@@ -6,12 +6,14 @@
 //  * Duplicate customers: same name, phone, email or address — merge them or mark "not duplicates".
 //  * Agreement audit: monitored customers with no signed agreement on file.
 //  * Email opens: a tiny image in each email tells us when it was opened.
+//  * Move customers to an office in bulk, by city or ZIP.
 import { getSettings, tx } from './db.js';
 import { HttpError, round2, todayLocal, addDays, nowLocal, assertCustomerVisible } from './resources.js';
 import { audit } from './security.js';
 import { chargeDue } from './autobill.js';
 import { normName, normPhone, normEmail } from './qbodupes.js';
 import { G, RESOURCES, BILLING_FREQ } from '../public/js/schema.js';
+import { moveOpenWork } from './offices.js';
 
 const monthsOf = ch => BILLING_FREQ[ch.frequency]?.months || 1;
 const addMonthsP = (p, n) => { const d = new Date(Date.UTC(+p.slice(0, 4), +p.slice(5, 7) - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
@@ -256,4 +258,96 @@ export function registerOfficeToolRoutes(r) {
   });
 
   r('GET', '/api/agreement-audit', G.salesOrBilling, ({ db }) => agreementAudit(db));
+
+  r('GET', '/api/customers/office-areas', G.manage, ({ db, query }) => officeAreas(db, query));
+  r('POST', '/api/customers/office-move/preview', G.manage, ({ db, body }) => officeMovePreview(db, body));
+  r('POST', '/api/customers/office-move', G.manage, ({ db, body, user }) => moveCustomersToOffice(db, body.ids, body.office_id, user));
+}
+
+// ------------------------------------------------------------------ move customers to an office, by city or ZIP
+const normCity = s => String(s || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
+const zipOf = z => String(z || '').replace(/\D/g, '').slice(0, 5);
+const listOf = v => (Array.isArray(v) ? v : String(v ?? '').split(/[,;\n]/)).map(x => String(x).trim()).filter(Boolean);
+
+/** Each customer's places: their service address (else billing address) and every active site. */
+function customerPlaces(db, { fromOffice, excludeOffice, includeInactive }) {
+  const where = [includeInactive ? '1=1' : "c.status <> 'inactive'"];
+  const args = [];
+  if (fromOffice === 'none') where.push('c.office_id IS NULL');
+  else if (fromOffice) { where.push('c.office_id = ?'); args.push(Number(fromOffice)); }
+  if (Number(excludeOffice)) { where.push('c.office_id IS NOT ?'); args.push(Number(excludeOffice)); }
+  const custs = db.prepare(`SELECT c.id, c.name, c.status, c.type, c.office_id, o.name AS office,
+      CASE WHEN NULLIF(TRIM(c.service_address),'') IS NOT NULL OR NULLIF(TRIM(c.service_city),'') IS NOT NULL THEN 1 ELSE 0 END AS svc,
+      c.service_city, c.service_zip, c.city, c.zip
+    FROM customers c LEFT JOIN offices o ON o.id = c.office_id WHERE ${where.join(' AND ')} ORDER BY c.name COLLATE NOCASE`).all(...args);
+  const sites = new Map();
+  for (const l of db.prepare('SELECT customer_id, name, city, zip FROM locations WHERE COALESCE(active, 1) = 1').all()) {
+    if (!sites.has(l.customer_id)) sites.set(l.customer_id, []);
+    sites.get(l.customer_id).push({ where: `Site: ${l.name || 'unnamed'}`, city: l.city, zip: l.zip });
+  }
+  return custs.map(c => ({
+    ...c,
+    places: [c.svc ? { where: 'Service address', city: c.service_city, zip: c.service_zip } : { where: 'Billing address', city: c.city, zip: c.zip }, ...(sites.get(c.id) || [])]
+      .filter(p => p.city || p.zip),
+  }));
+}
+
+/** Cities and ZIPs customers are in (to pick from), with how many customers each. */
+export function officeAreas(db, q = {}) {
+  const cities = new Map(), zips = new Map();
+  for (const c of customerPlaces(db, { fromOffice: q.from_office_id, excludeOffice: q.exclude_office_id, includeInactive: q.include_inactive === '1' })) {
+    const seenC = new Set(), seenZ = new Set();
+    for (const p of c.places) {
+      const k = normCity(p.city);
+      if (k && !seenC.has(k)) { seenC.add(k); const e = cities.get(k) || { city: String(p.city).trim(), n: 0 }; e.n++; cities.set(k, e); }
+      const z = zipOf(p.zip);
+      if (z.length === 5 && !seenZ.has(z)) { seenZ.add(z); zips.set(z, (zips.get(z) || 0) + 1); }
+    }
+  }
+  return {
+    cities: [...cities.values()].sort((a, b) => b.n - a.n || a.city.localeCompare(b.city)),
+    zips: [...zips].map(([zip, n]) => ({ zip, n })).sort((a, b) => b.n - a.n || a.zip.localeCompare(b.zip)),
+  };
+}
+
+/** Customers whose service address, billing address (when there's no service address) or a site is in those cities / ZIPs.
+ *  A ZIP shorter than 5 digits matches every ZIP starting with it (473 → 47301–47399). */
+export function officeMovePreview(db, b = {}) {
+  const to = Number(b.office_id);
+  if (!to || !db.prepare("SELECT 1 FROM offices WHERE id = ? AND active = 1 AND kind <> 'warehouse'").get(to)) throw new HttpError(400, 'Pick the office to move them to');
+  const cities = new Set(listOf(b.cities).map(normCity));
+  const zips = listOf(b.zips).map(z => z.replace(/\D/g, '')).filter(z => z.length >= 3 && z.length <= 5);
+  if (!cities.size && !zips.length) throw new HttpError(400, 'Enter at least one city or ZIP (3 to 5 digits)');
+  const rows = [];
+  for (const c of customerPlaces(db, { fromOffice: b.from_office_id, includeInactive: !!b.include_inactive })) {
+    if (c.office_id === to) continue;
+    const hits = c.places.filter(p => cities.has(normCity(p.city)) || (zips.length && zips.some(z => zipOf(p.zip).startsWith(z))));
+    if (!hits.length) continue;
+    rows.push({ id: c.id, name: c.name, status: c.status, type: c.type, office: c.office || null, places: c.places.length,
+      matched: hits.map(p => `${p.where} (${[p.city, zipOf(p.zip)].filter(Boolean).join(' ')})`).join('; '),
+      partly: hits.length < c.places.length });
+  }
+  return { count: rows.length, rows };
+}
+
+/** Move these customers (and their unstarted jobs and draft quotes) to an office. */
+export function moveCustomersToOffice(db, ids, officeId, user) {
+  const to = Number(officeId);
+  const office = to ? db.prepare("SELECT * FROM offices WHERE id = ? AND active = 1 AND kind <> 'warehouse'").get(to) : null;
+  if (!office) throw new HttpError(400, 'Pick the office to move them to');
+  const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter(Boolean))];
+  if (!list.length) throw new HttpError(400, 'No customers chosen');
+  if (list.length > 20000) throw new HttpError(400, 'Too many at once');
+  const out = { moved: 0, jobs: 0, quotes: 0 };
+  tx(db, () => {
+    for (const id of list) {
+      const c = db.prepare('SELECT id, office_id FROM customers WHERE id = ?').get(id);
+      if (!c || c.office_id === to) continue;
+      db.prepare('UPDATE customers SET office_id = ? WHERE id = ?').run(to, id);
+      const w = moveOpenWork(db, id, c.office_id, to);
+      out.moved++; out.jobs += w.jobs; out.quotes += w.quotes;
+    }
+  });
+  if (out.moved) audit(db, user, 'move to office', 'customers', null, `${out.moved} customers to ${office.name} (${out.jobs} open jobs, ${out.quotes} draft quotes)`);
+  return { ...out, office: office.name };
 }

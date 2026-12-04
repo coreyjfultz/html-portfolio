@@ -3,6 +3,7 @@
 import { html, mount, $, $$, money, num, dataTable, openForm, openModal } from '../ui.js';
 import { R, GET } from '../api.js';
 import { can, refresh } from '../app.js';
+import { openOfficeMove } from './officemove.js';
 
 const KIND_ICON = { office: '🏢', warehouse: '🏭', 'office + warehouse': '🏢🏭' };
 
@@ -11,7 +12,7 @@ export async function render(view) {
   const rows = await R.list('offices');
   mount(view, html`
     <div class="page-head"><div><h1>Offices & warehouses</h1><div class="sub">Each office serves its own customers with its own technicians and trucks. Warehouses hold stock (extinguishers, panels, cable…).</div></div>
-      <div class="actions">${manage ? html`<button class="btn primary" data-new>+ Add office or warehouse</button>` : ''}</div></div>
+      <div class="actions">${manage && rows.filter(o => o.active && o.kind !== 'warehouse').length > 1 ? html`<button class="btn" data-officemove>Move customers to an office…</button>` : ''}${manage ? html`<button class="btn primary" data-new>+ Add office or warehouse</button>` : ''}</div></div>
     <div class="card"><div class="card-body flush">${dataTable({
       rows, empty: 'No offices yet.',
       columns: [
@@ -31,6 +32,7 @@ export async function render(view) {
       Clocking in at any office or warehouse counts as "at the office". Move stock between places with <a href="#/inventory">Inventory → Transfer</a>.</div>`);
   const open = rec => openForm('offices', { record: rec, onSaved: refresh, onDeleted: refresh, allowDelete: manage });
   $('[data-new]', view)?.addEventListener('click', () => open(undefined));
+  $('[data-officemove]', view)?.addEventListener('click', () => openOfficeMove(refresh));
   $$('[data-edit]', view).forEach(b => b.addEventListener('click', () => open(rows.find(o => o.id === Number(b.dataset.edit)))));
   $$('[data-stock]', view).forEach(b => b.addEventListener('click', async () => {
     const o = rows.find(x => x.id === Number(b.dataset.stock));
