@@ -1,0 +1,12 @@
+{
+  "appId": "com.covenantsys.demo",
+  "appName": "Covenant Demo",
+  "webDir": "../dist",
+  "backgroundColor": "#0f1b2d",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

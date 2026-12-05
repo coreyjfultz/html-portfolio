@@ -181,6 +181,19 @@ The iPhone version needs Apple's developer account first; on iPhones, use Step 6
 
 ---
 
+## No computer at all: the offline demo app (Android)
+
+For a demo away from your desk, there's a separate app, **Covenant Demo**, with everything inside it: the server, the database and the demo company. It needs no VM, no Wi-Fi and no signal.
+
+1. Get **`Covenant-Demo-offline.apk`**: the copy you were sent, or GitHub **Actions** → **Covenant Systems offline demo (Android)** → latest run → **Artifacts → Covenant-Demo-offline**.
+2. Install it the same way as the app in Step 7. It installs **next to** the Covenant app and doesn't affect it.
+3. Open **Covenant Demo**. The first launch takes 10–20 seconds while it builds the demo company.
+4. The sign-in screen lists the demo people: **tap Owner, Office admin, Sales, Accounting, HR or Technician** to sign in as them. **Customer portal** (under the list) opens the customer's side.
+
+Changes you make are kept on the phone. **Reset demo data** (on the sign-in screen) puts the demo company back the way it started, with dates moved up to today. Emails and texts show as *sent* on the customer's Communications tab but never leave the phone. Map backgrounds and the outside services (QuickBooks, card payments, real texts and calls, the AI assistant) need the internet. Details: [`offline-demo/README.md`](../offline-demo/README.md).
+
+---
+
 ## A 15-minute demo script
 
 | Minutes | Show | Sign in as |

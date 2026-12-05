@@ -1,0 +1,19 @@
+{
+  "name": "covenant-offline-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Covenant Systems offline demo: the whole app, server included, running on the phone with no internet",
+  "scripts": {
+    "build": "node build.mjs",
+    "android": "node build.mjs && cd app && npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "devDependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+    "buffer": "6.0.3",
+    "esbuild": "0.28.2",
+    "path-browserify": "1.0.1"
+  }
+}

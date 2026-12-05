@@ -71,6 +71,8 @@ Upgrading an existing database is automatic: old *admin* users become **Owners**
 
 Run the tests with `npm test`.
 
+**Demoing with no server or internet:** the [offline demo app](offline-demo/README.md) is an Android app with the whole system (server included) and the demo company inside.
+
 ## Going live
 
 **Step-by-step checklist: [`deploy/GO-LIVE.md`](deploy/GO-LIVE.md).** In short: a small Linux VPS (~$6–12/mo), point `app.yourcompany.com` at it, then
