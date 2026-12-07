@@ -123,6 +123,29 @@ test('inspections: heads-up 15 days ahead, a work order a week ahead (once), don
   assert.equal(sysA.last_inspection, today, 'the joined system is done too');
 });
 
+test('inspections: overdue ones are listed apart from what is coming due, with the year when it is not this year', async () => {
+  const today = todayLocal();
+  const lastYear = `${Number(today.slice(0, 4)) - 1}-05-01`;
+  const old = (await owner.post('/api/r/fire_systems', { customer_id: ids.cust, system_type: 'fire alarm', location: 'Warehouse D', next_inspection: lastYear })).data;
+  const soon = (await owner.post('/api/r/fire_systems', { customer_id: ids.cust, system_type: 'fire alarm', location: 'Annex E', next_inspection: addDays(today, 3) })).data;
+  assert.ok(old.id && soon.id);
+  const r = runInspectionPlanner(db, { today });
+  assert.equal(r.noticed.length, 2);
+  const alert = db.prepare("SELECT title, body FROM alerts WHERE kind = 'inspections_overdue' ORDER BY id DESC").get();
+  assert.equal(alert.title, '1 inspection / service overdue');
+  assert.match(alert.body, /Warehouse D/);
+  assert.match(alert.body, new RegExp(`May 1, ${lastYear.slice(0, 4)}`), 'shows the year');
+  assert.match(alert.body, /(months|years?) overdue/);
+  assert.doesNotMatch(alert.body, /Annex E/, 'the upcoming one is not in the overdue alert');
+  await notifyIdle();
+  const mail = db.prepare("SELECT subject, body FROM notifications WHERE to_addr = 'office@example.com' AND subject LIKE 'Coming due in the next 15 days: 1 inspection & service (and 1 overdue)' ORDER BY id DESC").get();
+  assert.ok(mail, 'one email with both');
+  const [due, late] = mail.body.split('Already overdue');
+  assert.match(due, /Annex E/);
+  assert.doesNotMatch(due, /Warehouse D/);
+  assert.match(late, /Warehouse D/);
+});
+
 test('dispatch board data: who is out shows for the dates asked', async () => {
   const userId = db.prepare("SELECT id FROM users WHERE email = 'ted@example.com'").get().id;
   const d = addDays(todayLocal(), 3);

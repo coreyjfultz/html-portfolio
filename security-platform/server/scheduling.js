@@ -16,7 +16,13 @@ import { G } from '../public/js/schema.js';
 const pad = n => String(n).padStart(2, '0');
 const localStamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const timeOf = s => new Date(s).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+// "Sat, May 1", with the year when it isn't this year ("Sat, May 1, 2027").
+const fmtDay = (d, today = todayLocal()) => new Date(d + 'T12:00:00').toLocaleDateString('en-US',
+  { weekday: 'short', month: 'short', day: 'numeric', ...(String(d).slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) });
+const daysLate = (due, today) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${due}T12:00:00Z`)) / 864e5);
+const lateText = n => (n < 60 ? `${n} day${n === 1 ? '' : 's'} overdue` : n < 730 ? `${Math.round(n / 30.44)} months overdue` : `over ${Math.floor(n / 365.25)} years overdue`);
+const things = n => `${n} inspection${n > 1 ? 's' : ''} / service${n > 1 ? 's' : ''}`;
+const thingsAnd = n => `${n} inspection${n > 1 ? 's' : ''} & service${n > 1 ? 's' : ''}`;
 
 // A rescheduled job gets a fresh reminder.
 registerHooks('service_calls', {
@@ -123,25 +129,41 @@ export function runInspectionPlanner(db, { today = todayLocal() } = {}) {
         const call = open || create(db, 'service_calls', {
           customer_id: m.customer_id, call_type: /inspection|test/i.test(m.label) ? 'inspection' : 'maintenance', system_type: m.system || 'other',
           title: `${m.label} — ${m.what}`, priority: m.overdue ? 'high' : 'normal', status: 'new', duration_hours: m.count > 10 ? 3 : m.count > 3 ? 2 : 1,
-          description: `Automatic work order: ${m.label.toLowerCase()} ${m.overdue ? 'was' : 'is'} due ${fmtDay(m.due)} (${m.what}).\nSchedule it with the customer. Completing this job sets the next due date.`,
+          description: `Automatic work order: ${m.label.toLowerCase()} ${m.overdue ? 'was' : 'is'} due ${fmtDay(m.due, today)} (${m.what}).\nSchedule it with the customer. Completing this job sets the next due date.`,
         }, sys, { system: true });
         db.prepare('UPDATE auto_work_orders SET service_call_id = ? WHERE key = ?').run(call.id, key);
         if (!open) out.created.push({ ...m, service_call_id: call.id });
         else {
           // Same kind of visit already open for this customer: one trip covers both.
-          db.prepare("UPDATE service_calls SET description = COALESCE(description,'') || ? WHERE id = ?").run(`\nAlso due ${fmtDay(m.due)}: ${m.label.toLowerCase()} — ${m.what}.`, call.id);
+          db.prepare("UPDATE service_calls SET description = COALESCE(description,'') || ? WHERE id = ?").run(`\nAlso due ${fmtDay(m.due, today)}: ${m.label.toLowerCase()} — ${m.what}.`, call.id);
           out.joined = (out.joined || 0) + 1;
         }
       }
     }
   });
+  // The heads-up: what's coming due, and (separately) anything already overdue, so overdue items
+  // aren't presented as "due in the next 15 days".
   if (out.noticed.length) {
-    const list = out.noticed.map(m => `• ${fmtDay(m.due)} — ${m.customer}: ${m.label} (${m.what})`).join('\n');
-    raiseAlert(db, { kind: 'inspections_coming', severity: 'info', roles: 'owner,admin', link: '#/maintenance', dedupeHours: 20,
-      title: `${out.noticed.length} inspection${out.noticed.length > 1 ? 's' : ''} / service${out.noticed.length > 1 ? 's' : ''} due in the next ${noticeDays} days`, body: list.slice(0, 900) });
+    const byDue = (a, b) => a.due.localeCompare(b.due);
+    const soon = out.noticed.filter(m => m.due >= today).sort(byDue);
+    const late = out.noticed.filter(m => m.due < today).sort(byDue);
+    const line = m => `• ${fmtDay(m.due, today)} — ${m.customer}: ${m.label} (${m.what})`;
+    const soonList = soon.map(line).join('\n');
+    const lateList = late.map(m => `${line(m)} — ${lateText(daysLate(m.due, today))}`).join('\n');
+    if (soon.length) raiseAlert(db, { kind: 'inspections_coming', severity: 'info', roles: 'owner,admin', link: '#/maintenance', dedupeHours: 20,
+      title: `${things(soon.length)} due in the next ${noticeDays} days`, body: soonList.slice(0, 900) });
+    if (late.length) raiseAlert(db, { kind: 'inspections_overdue', severity: 'warn', roles: 'owner,admin', link: '#/maintenance', dedupeHours: 20,
+      title: `${things(late.length)} overdue`, body: lateList.slice(0, 900) });
     const to = s.inspection_notice_email || s.company_email;
-    if (to) queue(() => sendEmail(db, { to, subject: `Coming due in the next ${noticeDays} days: ${out.noticed.length} inspection${out.noticed.length > 1 ? 's' : ''} & service${out.noticed.length > 1 ? 's' : ''}`,
-      text: `These are due soon. ${s.auto_work_orders !== '0' ? `A work order is made automatically ${woDays} days before each is due and shows under Needs scheduling.` : 'Schedule them from the Maintenance page.'}\n\n${list}\n\n${appUrl(db)}/#/maintenance` }));
+    const subject = soon.length
+      ? `Coming due in the next ${noticeDays} days: ${thingsAnd(soon.length)}${late.length ? ` (and ${late.length} overdue)` : ''}`
+      : `Overdue: ${thingsAnd(late.length)}`;
+    const how = s.auto_work_orders !== '0' ? `A work order is made automatically ${woDays} days before each is due and shows under Needs scheduling.` : 'Schedule them from the Maintenance page.';
+    const text = [
+      soon.length && `Due in the next ${noticeDays} days. ${how}\n\n${soonList}`,
+      late.length && `Already overdue${s.auto_work_orders !== '0' ? ` (a work order is made for anything up to ${overdueBack} days overdue)` : ''}:\n\n${lateList}`,
+    ].filter(Boolean).join('\n\n');
+    if (to) queue(() => sendEmail(db, { to, subject, text: `${text}\n\n${appUrl(db)}/#/maintenance` }));
   }
   if (out.created.length) audit(db, sys, 'automatic work orders', 'service_calls', null, `${out.created.length} created`);
   return out;

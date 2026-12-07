@@ -94,6 +94,7 @@ A developer can add a connector for your station's dealer integration (most whol
 Every morning the app checks inspections and services coming due (fire alarm and sprinkler inspections, alarm tests, camera service, extinguishers):
 
 - **15 days ahead** the office manager gets **one email and alert** listing what's newly coming up (Settings → Automatic billing & booking → *Inspections & maintenance coming due*: days ahead and who gets it).
+- Anything **already overdue** that hasn't been flagged before is listed **separately**, in its own *overdue* alert and its own section of the email, with how late each one is (dates in another year show the year).
 - **7 days ahead** a **work order is made automatically**: an unassigned *New* job (“Fire system inspection — Building A”, with a note saying it's automatic and when it's due) that shows under **Needs scheduling**. Two systems due at the same customer share one visit. Already-overdue items (up to 30 days) get one too.
 - **Completing that job sets the next due date** (from the system's interval), the same as *Mark done*.
 
