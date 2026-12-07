@@ -1,0 +1,15 @@
+{
+  "name": "covenant-desktop-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Covenant Systems demo for Windows: one .exe with the server, the app and the demo company",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "postject": "1.0.0-alpha.6",
+    "resedit": "3.1.1"
+  }
+}

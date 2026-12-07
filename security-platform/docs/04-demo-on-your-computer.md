@@ -194,6 +194,19 @@ Changes you make are kept on the phone. **Reset demo data** (on the sign-in scre
 
 ---
 
+## Handing someone the demo: one .exe for Windows
+
+To let someone try Covenant Systems on their own Windows PC (no VM, no internet, nothing to install), give them **`Covenant-Demo.exe`**: the copy you were sent, or GitHub **Actions** → **Covenant Systems demo for Windows (.exe)** → latest run → **Artifacts → Covenant-Demo-Windows**.
+
+1. They double-click it. If Windows says **"Windows protected your PC"**, they click **More info → Run anyway** (the file isn't code-signed yet).
+2. A black window says **Running at http://localhost:3210/** and the demo opens in their browser.
+3. They click a person on the sign-in screen to sign in as them. **Customer portal** and **Reset demo data** are under the list.
+4. They keep the black window open while using it; closing it stops the demo, and the next double-click carries on where they left off.
+
+It runs the same server and demo company as this guide's VM, but only on that one computer. Details: [`desktop-demo/README.md`](../desktop-demo/README.md).
+
+---
+
 ## A 15-minute demo script
 
 | Minutes | Show | Sign in as |

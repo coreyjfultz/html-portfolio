@@ -9,7 +9,7 @@ Covenant Systems is one system for the whole company: customers, sales, jobs, sc
 | Put Covenant Systems on a server for the first time | [01 — Installing the server](01-install-server.md) |
 | Install it on iPhones, Android phones, Windows PCs and Macs | [02 — Installing on phones and computers](02-install-devices.md) |
 | Set everything up after installing, in the right order | [03 — First-time setup checklist](03-first-time-setup.md) |
-| Run a demo on your own computer (virtual machine) to show someone how it works, or install the offline demo app on an Android phone | [04 — Demo server on your own computer](04-demo-on-your-computer.md) |
+| Run a demo on your own computer (virtual machine) to show someone how it works, install the offline demo app on an Android phone, or hand someone the Windows demo .exe | [04 — Demo server on your own computer](04-demo-on-your-computer.md) |
 | Learn the screens, the menu, the dashboard, My Day and search | [10 — Getting around](10-getting-around.md) |
 | Understand who can see and do what, and make custom roles | [11 — Roles and permissions](11-roles-and-permissions.md) |
 | Work with customers, sites, contacts, the sales pipeline, proposals, e-signatures and the customer portal | [12 — Customers and sales](12-customers-and-sales.md) |

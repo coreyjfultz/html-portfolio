@@ -1,0 +1,54 @@
+# Builds the Covenant Systems demo for Windows (security-platform/desktop-demo): one .exe with the
+# server, the app and the demo company. It's built on Linux, then started and checked on Windows.
+# Run it from the Actions tab (Run workflow) after changing the app; download the .exe from the
+# run's Artifacts.
+name: Covenant Systems demo for Windows (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'security-platform/desktop-demo/**'
+      - '.github/workflows/covenant-desktop-demo.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: security-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install packages
+        run: |
+          npm ci
+          cd desktop-demo && npm ci
+      - name: Build the .exe
+        run: cd desktop-demo && node build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Covenant-Demo-Windows
+          path: security-platform/desktop-demo/dist/Covenant-Demo.exe
+
+  test-on-windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: security-platform/desktop-demo/tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Covenant-Demo-Windows
+          path: exe
+      - name: Start the demo and check it works
+        run: node security-platform/desktop-demo/tools/smoke-test.mjs exe/Covenant-Demo.exe

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { seedAsFunction } from './tools/seed-plugin.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PLATFORM = path.resolve(HERE, '..');
@@ -48,14 +49,6 @@ const plugin = {
     b.onResolve({ filter: /^@sqlite\.org\/sqlite-wasm\/sqlite3\.wasm$/ }, () => ({ path: path.join(HERE, 'node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm') }));
     b.onResolve({ filter: /^demo:assets$/ }, () => ({ path: 'assets', namespace: 'demo' }));
     b.onLoad({ filter: /.*/, namespace: 'demo' }, () => ({ contents: `export const ASSETS = ${JSON.stringify(ASSETS)}; export const VERSION = ${JSON.stringify(VERSION)};`, loader: 'js' }));
-    // The seed script runs top to bottom when started from the command line; here it's a function.
-    b.onLoad({ filter: /server[\\/]seed\.js$/ }, a => {
-      const src = fs.readFileSync(a.path, 'utf8');
-      const lines = src.split('\n');
-      const last = lines.reduce((n, l, i) => (/^import .* from '.*';$/.test(l) ? i : n), -1);
-      const body = lines.slice(last + 1).join('\n').replace(/process\.exit\(1\);/, 'return;');
-      return { contents: `${lines.slice(0, last + 1).join('\n')}\nexport async function runSeed() {\n${body}\n}\n`, loader: 'js' };
-    });
   },
 };
 
@@ -67,7 +60,7 @@ const r = await esbuild.build({
   inject: [shim('globals.js')],
   define: { 'import.meta.url': '"file:///app/server/server.js"', global: 'globalThis' },
   loader: { '.wasm': 'binary' },
-  plugins: [plugin],
+  plugins: [plugin, seedAsFunction],
   logLevel: 'warning',
 });
 const kb = f => Math.round(fs.statSync(f).size / 1024);

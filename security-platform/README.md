@@ -71,7 +71,7 @@ Upgrading an existing database is automatic: old *admin* users become **Owners**
 
 Run the tests with `npm test`.
 
-**Demoing with no server or internet:** the [offline demo app](offline-demo/README.md) is an Android app with the whole system (server included) and the demo company inside.
+**Demoing with no server or internet:** the [offline demo app](offline-demo/README.md) is an Android app with the whole system (server included) and the demo company inside. For Windows PCs, [`Covenant-Demo.exe`](desktop-demo/README.md) does the same: double-click it and the demo opens in the browser.
 
 ## Going live
 

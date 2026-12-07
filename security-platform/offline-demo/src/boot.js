@@ -1,7 +1,9 @@
-// Offline demo: starts the built-in server (service worker) before the app's own script, and adds
-// one-tap demo sign-ins and "Reset demo data" to the sign-in screens.
+// Demo apps: starts the built-in server (service worker, phone app) before the app's own script,
+// and adds one-tap demo sign-ins and "Reset demo data" to the sign-in screens.
+// data-mode="server": the Windows demo, where a real local server answers; nothing to start.
 (function () {
   const entry = document.currentScript?.dataset.entry;
+  const serverMode = document.currentScript?.dataset.mode === 'server';
   const H = { 'X-Requested-With': 'SecureOps' };
 
   // The web app treats "inside the Covenant phone app" as "connected to a company server" (Change
@@ -25,6 +27,11 @@
   const hide = () => { splash?.remove(); splash = null; };
 
   async function start() {
+    if (serverMode) {
+      if (entry) await import(entry);
+      watchSignIn();
+      return;
+    }
     if (!('serviceWorker' in navigator)) { show('This phone’s web view is too old for the offline demo.', 'Update “Android System WebView” or Chrome from the Play Store.'); return; }
     if (!navigator.serviceWorker.controller) {
       show('Starting the demo…');
@@ -67,7 +74,7 @@
     form.dataset.demo = '1';
     const box = document.createElement('div');
     box.className = 'demo-accounts';
-    box.innerHTML = `<div class="demo-title">Offline demo · tap to sign in</div><div class="demo-list"></div>
+    box.innerHTML = `<div class="demo-title">Demo · tap to sign in</div><div class="demo-list"></div>
       <div class="demo-foot">${portal ? '<a href="/">Staff app</a>' : '<a href="/portal">Customer portal</a>'} · <a href="#" data-demo-reset>Reset demo data</a></div>`;
     for (const [label, email, what] of accounts) {
       const b = document.createElement('button');
