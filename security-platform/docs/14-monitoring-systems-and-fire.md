@@ -161,6 +161,10 @@ The dashboard shows the overdue count; the list can be filtered by customer, typ
 
 **Send report** emails a private link to the customer, the **AHJ / fire marshal** (the *AHJ email* on the report, pre-filled from the system) and any other address you add. The link opens a clean, printable report (with your logo, the signature and deficiencies) without a login. Customers also see completed reports in the portal.
 
+### Inspections done in BuildingReports
+
+If your technicians use **BuildingReports**, their finished reports come in on their own: they're filed on the customer, the system dates move on, deficiencies become a follow-up job, and the BuildingReports PDF is attached. They show in the list with a **BuildingReports** tag. Anything that can't be matched to a customer waits under **Fire inspections → From BuildingReports**. Setup: [20 — BuildingReports](20-integrations.md#buildingreports).
+
 ---
 
 ## Fire extinguishers

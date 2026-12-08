@@ -49,6 +49,7 @@ const GROUPS = [
     ['Work orders & job rules', 'Required photos, parts, signatures; what technicians can do', S('field'), 'manage'],
     ['Calendars', 'Outlook / Gmail calendar feeds and invites', S('calendars'), 'manage'],
     ['Tracking & maps', 'GPS, phone location while on the clock, address lookup', S('tracking'), 'manage'],
+    ['BuildingReports', 'Inspection reports from BuildingReports filed automatically; two-way building sync', S('buildingreports'), 'manage'],
     ['Receiving & purchasing', 'Supplier invoices by email, receiving into stock', S('receiving'), 'manage'],
     ['Purchase orders', 'Ordering from suppliers before the invoice arrives', null],
     ['Site vendors', 'Vendor and manufacturer support contacts', '#/support', 'all'],

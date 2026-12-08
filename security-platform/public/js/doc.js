@@ -95,7 +95,7 @@ export function renderInvoice(d, { logoUrl, signatureUrl, editable = false } = {
 const RCLS = { pass: 'pass', fail: 'fail', na: 'na' };
 const RTXT = { pass: 'Pass', fail: 'Fail', na: 'N/A', replaced: 'Replaced', removed: 'Removed', missing: 'Missing' };
 /** Printable inspection report, shared by the staff app and the customer / fire-marshal link. */
-export function renderInspectionReport(d, { signatureUrl, logoUrl } = {}) {
+export function renderInspectionReport(d, { signatureUrl, logoUrl, pdfUrl } = {}) {
   const addr = x => x ? [x.address || x.service_address || x.billing_address, [x.city, x.state].filter(Boolean).join(', ') + (x.zip ? ' ' + x.zip : '')].filter(v => v && v.trim()) : [];
   const sections = [...new Set(d.items.map(i => i.section))];
   const resultCls = { pass: 'pass', deficiencies: 'warn', fail: 'fail' }[d.result] || '';
@@ -116,6 +116,8 @@ export function renderInspectionReport(d, { signatureUrl, logoUrl } = {}) {
         ${d.ahj ? html`<div class="doc-muted" style="margin-top:6px">AHJ: ${d.ahj}</div>` : ''}</div>
     </section>
     ${d.result ? html`<div class="ir-result ${resultCls}"><span>Result</span><b>${d.result_label}</b>${d.deficiency_list.length ? html`<span>${d.deficiency_list.length} deficienc${d.deficiency_list.length === 1 ? 'y' : 'ies'}</span>` : ''}</div>` : html`<div class="ir-result"><span>Status</span><b>Draft — not completed</b></div>`}
+    ${d.source === 'buildingreports' ? html`<section class="ir-sec"><div class="doc-label">Inspected with BuildingReports</div>
+      <div>${d.external_id ? html`BuildingReports report <b>${d.external_id}</b>. ` : ''}The complete report, with every device tested, is the BuildingReports PDF${pdfUrl ? html`: <a href="${pdfUrl}" target="_blank" rel="noopener">open the full report</a>` : ' (not attached)'}.</div></section>` : ''}
     ${d.deficiency_list.length ? html`<section class="ir-sec"><div class="doc-label">Deficiencies</div>
       <ol class="ir-defs">${d.deficiency_list.map(x => html`<li><b>${x.what}</b>${x.where ? html` <span class="doc-muted">(${x.where})</span>` : ''}${x.note ? html`<div>${x.note}</div>` : ''}</li>`)}</ol></section>` : ''}
     ${sections.map(sec => html`<section class="ir-sec"><div class="doc-label">${sec}</div>

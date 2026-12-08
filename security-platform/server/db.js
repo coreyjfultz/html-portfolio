@@ -68,6 +68,9 @@ export const DEFAULT_SETTINGS = {
   voice_greeting: 'Thank you for calling {company}.', voice_after_hours: 'Our office is closed. Please hold while we connect you to the technician on call.',
   voice_voicemail: 'Sorry, we could not reach anyone right now. Please leave your name, number and address after the tone and we will call you right back.',
   voice_whisper: '1', voice_grant_hours: '24', oncall_notify: '1',
+  // BuildingReports (fire inspection reporting): report pickup by email, and the two-way API sync
+  br_enabled: '0', br_connector: 'email', br_api_base: '', br_api_key: '', br_account: '', br_poll_minutes: '15', br_followup: '1', br_inbound_token: '',
+  br_last_pull: '', br_last_sync: '',
   tracking_provider: 'none', samsara_token: '', tracking_feed_url: '', tracking_feed_token: '', tracking_token: '', tracking_poll_minutes: '2',
   // Phone location while on the clock (off unless the owner turns it on)
   // Job costing: truck cost per mile (gas price ÷ MPG + wear), profit target
@@ -106,11 +109,11 @@ Object.assign(DEFAULT_TEMPLATES, {
 });
 Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
-export const SECRET_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
+export const SECRET_SETTINGS = new Set(['br_api_key', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
-export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run']);
+export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run', 'br_last_pull', 'br_last_sync']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
-export const PRIVATE_SETTINGS = new Set(['backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
+export const PRIVATE_SETTINGS = new Set(['br_api_key', 'br_inbound_token', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
 function columnSql(f) {
   let sql = `"${f.name}" ${SQL_TYPES[f.type] || 'TEXT'}`;
@@ -389,6 +392,21 @@ function migrate(db) {
       updated_at TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_inspections_customer ON inspection_reports(customer_id, inspection_date);
+    -- BuildingReports: buildings waiting to be sent, what happened, and reports picked up by email / upload.
+    CREATE TABLE IF NOT EXISTS br_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, local_id INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), UNIQUE(entity, local_id)
+    );
+    CREATE TABLE IF NOT EXISTS br_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      direction TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 1, summary TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS br_inbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, received_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      source TEXT NOT NULL, from_email TEXT, subject TEXT, file_name TEXT, file_type TEXT, file_key TEXT,
+      status TEXT NOT NULL DEFAULT 'processing', extracted TEXT, report_id INTEGER, note TEXT, handled_by TEXT
+    );
     -- Technician's vehicle checklist (oil, tires, lights, damage, clean).
     CREATE TABLE IF NOT EXISTS vehicle_checks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -645,6 +663,10 @@ function migrate(db) {
         AND lower(to_addr) <> lower(COALESCE((SELECT value FROM settings WHERE key = 'company_email'), ''))`);
   }
   if (!ncols.has('direction')) db.exec("ALTER TABLE notifications ADD COLUMN direction TEXT NOT NULL DEFAULT 'out'");
+  // Inspection reports that came from BuildingReports keep its report number, PDF and deficiency list.
+  const icols = new Set(db.prepare('PRAGMA table_info(inspection_reports)').all().map(c => c.name));
+  if (!icols.has('source')) db.exec(`ALTER TABLE inspection_reports ADD COLUMN source TEXT NOT NULL DEFAULT 'covenant'; ALTER TABLE inspection_reports ADD COLUMN external_id TEXT;
+    ALTER TABLE inspection_reports ADD COLUMN external_url TEXT; ALTER TABLE inspection_reports ADD COLUMN pdf_key TEXT; ALTER TABLE inspection_reports ADD COLUMN external_deficiencies TEXT;`);
   if (!ncols.has('sent_by')) db.exec('ALTER TABLE notifications ADD COLUMN sent_by TEXT');
   if (!ncols.has('provider_id')) db.exec('ALTER TABLE notifications ADD COLUMN provider_id TEXT');
   if (!ncols.has('updated_at')) db.exec('ALTER TABLE notifications ADD COLUMN updated_at TEXT');
@@ -684,6 +706,7 @@ function migrate(db) {
   db.prepare("UPDATE settings SET value = ? WHERE key = 'voice_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
   db.prepare("UPDATE settings SET value = ? WHERE key = 'tracking_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
   db.prepare("UPDATE settings SET value = ? WHERE key = 'sms_token' AND (value IS NULL OR value = '')").run(randomBytes(18).toString('base64url'));
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'br_inbound_token' AND (value IS NULL OR value = '')").run(randomBytes(24).toString('base64url'));
   // One office address in Settings becomes the main office (with the stockroom) the first time.
   if (!db.prepare('SELECT 1 FROM offices LIMIT 1').get()) {
     const s = getSettings(db);

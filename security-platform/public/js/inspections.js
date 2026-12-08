@@ -187,6 +187,7 @@ export function deficiencies(r) {
     if (i.kind !== 'value' && a?.r === 'fail') out.push({ what: i.text, where: i.section, note: a.note || '' });
   }
   for (const d of r.devices || []) if (d.result === 'fail') out.push({ what: `${d.type}${d.address ? ` (${d.address})` : ''} failed`, where: d.location || '', note: d.note || '' });
+  for (const x of r.external_deficiencies || []) out.push({ what: x.what, where: x.where || '', note: x.note || '' }); // from BuildingReports
   for (const u of r.units || []) if (['fail', 'missing'].includes(u.result)) out.push({ what: `Extinguisher ${u.label || ''} — ${u.result === 'missing' ? 'missing' : 'failed'}`, where: u.location || '', note: u.note || '' });
   return out;
 }

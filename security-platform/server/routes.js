@@ -29,6 +29,7 @@ import { validStockLocation } from './offices.js';
 import { isOnCrew } from './crew.js';
 import { profitability, jobCost, setLabor, refreshGasPrices, vehicleRates, GAS_REGIONS, estimateProposal } from './jobcost.js';
 import { registerInspectionRoutes } from './inspections.js';
+import { registerBuildingReportsRoutes } from './buildingreports.js';
 import { registerVehicleCheckRoutes } from './vehiclechecks.js';
 import { registerSurveyRoutes } from './surveys.js';
 import { registerChatRoutes } from './chat.js';
@@ -550,6 +551,7 @@ export function buildRoutes() {
 
   // ------------------------------------------------------------ fire inspection reports
   registerInspectionRoutes(r);
+  registerBuildingReportsRoutes(r, { baseUrl });
 
   // ------------------------------------------------------------ vehicle checklist
   registerVehicleCheckRoutes(r);

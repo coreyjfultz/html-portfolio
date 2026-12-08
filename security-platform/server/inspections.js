@@ -23,7 +23,7 @@ function rowOr404(db, id, user) {
   assertCustomerVisible(db, user, r.customer_id);
   return r;
 }
-const parse = r => ({ ...r, checklist: json(r.checklist, {}), devices: json(r.devices, []), units: json(r.units, []), custom_items: json(r.custom_items, []) });
+const parse = r => ({ ...r, checklist: json(r.checklist, {}), devices: json(r.devices, []), units: json(r.units, []), custom_items: json(r.custom_items, []), external_deficiencies: json(r.external_deficiencies, []) });
 
 /** Everything needed to show or print a report. */
 export function fullReport(db, r) {
@@ -34,7 +34,9 @@ export function fullReport(db, r) {
   const site = x.site_id ? db.prepare('SELECT id, name, address, city, state, zip FROM locations WHERE id = ?').get(x.site_id) : null;
   const system = x.fire_system_id ? db.prepare('SELECT id, system_type, location, panel_brand, panel_model, device_count, ahj FROM fire_systems WHERE id = ?').get(x.fire_system_id) : null;
   return {
-    ...x, type_label: t.label, standard: t.standard, template: t, items: allItems(x.report_type, x.custom_items),
+    ...x, type_label: t.label, standard: t.standard, template: t,
+    // A BuildingReports inspection has no checklist here: the full report is its PDF.
+    items: x.source === 'buildingreports' ? [] : allItems(x.report_type, x.custom_items), has_pdf: !!x.pdf_key, pdf_key: undefined,
     deficiency_list: deficiencies(x), result_label: RESULTS[x.result] || null,
     customer, site, system,
     company: { name: s.company_name, phone: s.company_phone, email: s.company_email, address: s.company_address, license: s.company_license, logo: !!s.logo_key },
@@ -218,7 +220,8 @@ export function registerInspectionRoutes(r) {
     if (query.service_call_id) { where.push('i.service_call_id = ?'); params.push(Number(query.service_call_id)); }
     const ids = techCustomerIds(db, user);
     if (ids) { where.push(`i.customer_id IN (${[...ids].map(() => '?').join(',') || 'NULL'})`); params.push(...ids); }
-    return db.prepare(`SELECT i.id, i.number, i.customer_id, i.site_id, i.fire_system_id, i.service_call_id, i.report_type, i.frequency, i.status, i.result, i.inspection_date, i.inspector_name, i.sent_at, i.ahj,
+    if (query.source) { where.push('i.source = ?'); params.push(String(query.source)); }
+    return db.prepare(`SELECT i.id, i.number, i.source, i.external_id, i.customer_id, i.site_id, i.fire_system_id, i.service_call_id, i.report_type, i.frequency, i.status, i.result, i.inspection_date, i.inspector_name, i.sent_at, i.ahj,
         c.name AS customer, l.name AS site FROM inspection_reports i JOIN customers c ON c.id = i.customer_id LEFT JOIN locations l ON l.id = i.site_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY i.inspection_date DESC, i.id DESC LIMIT 500`).all(...params)
       .map(i => ({ ...i, type_label: REPORT_TYPES[i.report_type]?.label || i.report_type, result_label: RESULTS[i.result] || null }));
@@ -242,6 +245,7 @@ export function registerInspectionRoutes(r) {
   r('POST', '/api/inspections/:id/complete', STAFF_WRITE, ({ db, params, body, user, ip }) => completeReport(db, rowOr404(db, params.id, user), body, user, ip));
   r('POST', '/api/inspections/:id/reopen', MANAGE, ({ db, params, body, user }) => {
     const row = rowOr404(db, params.id, user);
+    if (row.source === 'buildingreports') throw new HttpError(409, 'This report came from BuildingReports. Correct it there; the corrected report comes back here.');
     const reason = String(body.reason || '').trim();
     if (!reason) throw new HttpError(400, 'Give a reason for reopening');
     db.prepare("UPDATE inspection_reports SET status = 'draft', reopened_reason = ?, updated_at = datetime('now','localtime') WHERE id = ?").run(`${user.name}: ${reason}`.slice(0, 300), row.id);

@@ -244,6 +244,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Customer satisfaction surveys a couple of hours after each job.
   import('./tasks.js').then(m => { const tick = () => { try { m.runRecurring(db); m.taskReminders(db); } catch (e) { console.error('tasks', e); } }; tick(); setInterval(tick, 15 * 60e3).unref(); });
   import('./surveys.js').then(m => setInterval(() => { try { m.sendDueSurveys(db); } catch (e) { console.error('surveys', e); } }, 5 * 60e3).unref());
+  // BuildingReports: two-way sync every few minutes when the API is connected.
+  import('./buildingreports.js').then(m => m.scheduleBrSync(db));
   // Nightly backups (database + uploaded files), kept for BACKUP_KEEP days.
   import('./backup.js').then(m => m.scheduleBackups(db));
   const port = Number(process.env.PORT) || 3000;

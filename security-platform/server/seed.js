@@ -10,6 +10,7 @@ import { ingest, processInvoice } from './receiving.js';
 import { sendForSignature, sign } from './proposals.js';
 import { submitCount, countSheet } from './truckstock.js';
 import { createReport, completeReport } from './inspections.js';
+import { importInspection, FILES_DIR as BR_FILES } from './buildingreports.js';
 import * as chatApi from './chat.js';
 import * as hrApi from './hr.js';
 import { allItems } from '../public/js/inspections.js';
@@ -326,6 +327,46 @@ db.prepare("UPDATE service_calls SET signature_waived = 1, signature_waived_by =
     const job = C('service_calls', { customer_id: rosie.id, title: 'Annual extinguisher inspection', call_type: 'inspection', system_type: 'extinguisher', technician_id: mike.id, scheduled_start: `${today}T07:00`, duration_hours: 1, allow_conflict: true, notify: false });
     createReport(db, { customer_id: rosie.id, report_type: 'extinguishers', service_call_id: job.id }, mikeUser);
   }
+}
+
+// BuildingReports: report pickup on, one report filed automatically (with its PDF), one waiting to be matched.
+{
+  const miller = custs.find(c => c.name === 'Miller Manufacturing');
+  const agent = miller && db.prepare("SELECT * FROM fire_systems WHERE customer_id = ? AND system_type = 'clean agent suppression'").get(miller.id);
+  if (agent) {
+    for (const [k, v] of [['br_enabled', '1'], ['br_connector', 'email']]) db.prepare('UPDATE settings SET value = ? WHERE key = ?').run(v, k);
+    db.prepare('UPDATE customers SET br_building_id = ? WHERE id = ?').run('BLD-20417', miller.id);
+    const date = addDays(today, -9);
+    const lines = ['BuildingReports - Special Hazards Inspection', `Report BR-884120 - Building BLD-20417`, `${miller.name}`, `Inspected ${date} by Mike Alvarez`, 'Result: Deficiencies noted',
+      '1. Cylinder pressure gauge reads low (Server room) - recharge', '2. Abort switch label missing (Server room door)', 'Demo document - sample data only'];
+    const pdf = demoPdf(lines);
+    fs.mkdirSync(BR_FILES, { recursive: true });
+    const key = `${crypto.randomBytes(12).toString('hex')}.pdf`;
+    fs.writeFileSync(path.join(BR_FILES, key), pdf);
+    const facts = { id: 'BR-884120', building_id: 'BLD-20417', building_name: miller.name, inspection_date: date, report_type: 'suppression', inspector_name: 'Mike Alvarez', result: 'deficiencies',
+      devices_tested: 6, devices_failed: 1, summary: 'Semi-annual clean agent inspection. System in service; two items to correct.',
+      deficiencies: [{ what: 'Cylinder pressure gauge reads low', where: 'Server room', note: 'Recharge / weigh cylinder' }, { what: 'Abort switch label missing', where: 'Server room door', note: '' }] };
+    const r = importInspection(db, facts, { pdfKey: key, user: { name: 'BuildingReports pickup' } });
+    if (r.id) db.prepare("INSERT INTO br_inbox (received_at, source, from_email, subject, file_name, file_type, file_key, status, extracted, report_id, note) VALUES (?, 'email', 'reports@buildingreports.example', 'Inspection report BR-884120', 'BR-884120.pdf', 'application/pdf', ?, 'imported', ?, ?, 'Filed automatically (matched by building ID)')")
+      .run(`${date} 16:12:00`, key, JSON.stringify({ ...facts, report_number: facts.id }), r.id);
+    db.prepare("INSERT INTO br_inbox (received_at, source, from_email, subject, file_name, status, extracted, note) VALUES (?, 'email', 'reports@buildingreports.example', 'Inspection report BR-884377', 'BR-884377.pdf', 'needs review', ?, 'No single customer or site at 410 Industrial Pkwy')")
+      .run(`${addDays(today, -1)} 09:30:00`, JSON.stringify({ report_number: 'BR-884377', building_id: 'BLD-20488', building_name: 'Industrial Park Bldg C', address: '410 Industrial Pkwy', city: 'Springfield', state: 'OH', zip: '45503',
+        inspection_date: addDays(today, -2), report_type: 'sprinkler', inspector_name: 'Mike Alvarez', result: 'pass', deficiencies: [] }));
+  }
+}
+
+/** A one-page PDF with a few lines of text (demo BuildingReports report). */
+function demoPdf(lines) {
+  const esc = t => t.replace(/[\\()]/g, m => `\\${m}`);
+  const stream = `BT /F1 12 Tf 60 740 Td 16 TL ${lines.map((l, i) => `${i ? 'T* ' : ''}(${esc(l)}) Tj`).join(' ')} ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let out = '%PDF-1.4\n';
+  const offs = objs.map((o, i) => { const at = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
 }
 
 // Vehicle checks: tire targets, Jen's truck checked this morning, Mike's yesterday with a problem.

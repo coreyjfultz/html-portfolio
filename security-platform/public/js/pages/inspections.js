@@ -12,10 +12,13 @@ const showErr = (el, e) => { const b = $('[data-err]', el); b.textContent = e.me
 // ---------------------------------------------------------------- list (#/inspections)
 export async function list(view, _, query) {
   loading(view);
-  const rows = await GET('/api/inspections', query.customer_id ? { customer_id: query.customer_id } : {});
+  const office = can.manage() || can.customers();
+  const [rows, brReview] = await Promise.all([GET('/api/inspections', query.customer_id ? { customer_id: query.customer_id } : {}),
+    office ? GET('/api/buildingreports/inbox', { status: 'review' }).then(r => r.length).catch(() => 0) : 0]);
   const f = { status: query.status || '', type: '' };
   mount(view, html`<div class="page-head"><div><h1>Fire inspections</h1><div class="sub">Fire alarm, sprinkler, kitchen and special-hazard suppression, extinguishers and emergency lighting reports</div></div>
-      <div class="actions"><button class="btn primary" data-new>+ New inspection</button></div></div>
+      <div class="actions">${office ? html`<a class="btn" href="#/inspections/buildingreports">From BuildingReports${brReview ? html` ${badge(String(brReview), 'warn')}` : ''}</a>` : ''}<button class="btn primary" data-new>+ New inspection</button></div></div>
+    ${brReview ? html`<div class="note" style="margin-bottom:12px">📥 ${brReview} BuildingReports report${brReview > 1 ? 's' : ''} couldn’t be matched to a customer automatically. <a href="#/inspections/buildingreports">File ${brReview > 1 ? 'them' : 'it'}</a>.</div>` : ''}
     <div class="kpis">
       <div class="kpi ${rows.some(r => r.status === 'draft') ? 'alert' : ''}"><div class="label">In progress</div><div class="value">${rows.filter(r => r.status === 'draft').length}</div></div>
       <div class="kpi"><div class="label">Completed, not sent</div><div class="value">${rows.filter(r => r.status === 'completed').length}</div></div>
@@ -29,7 +32,7 @@ export async function list(view, _, query) {
     rows: rows.filter(r => (!f.status || r.status === f.status) && (!f.type || r.report_type === f.type)), href: r => `#/inspections/${r.id}`,
     empty: 'No inspection reports yet. Start one from a fire system on the customer’s Systems tab, from an inspection job, or with “New inspection”.',
     columns: [
-      { label: 'Report', render: r => html`<b>FIR-${r.number}</b><div class="small muted">${fmtDate(r.inspection_date)}</div>` },
+      { label: 'Report', render: r => html`<b>FIR-${r.number}</b>${r.source === 'buildingreports' ? html` ${badge('BuildingReports', 'info')}` : ''}<div class="small muted">${fmtDate(r.inspection_date)}</div>` },
       { label: 'Customer', render: r => html`${r.customer}${r.site ? html`<div class="small muted">${r.site}</div>` : ''}` },
       { label: 'Type', render: r => html`${r.type_label}<div class="small muted">${r.frequency}</div>` },
       { label: 'Inspector', render: r => r.inspector_name || '—' },
@@ -87,13 +90,13 @@ function showReport(view, d) {
   const manage = can.manage();
   mount(view, html`<div class="crumbs no-print"><a href="#/inspections">Fire inspections</a> / <a href="#/customers/${d.customer_id}?tab=systems">${d.customer.name}</a> /</div>
     <div class="page-head no-print"><div><h1>FIR-${d.number} ${badge(d.result_label, RESULT_BADGE[d.result])}</h1>
-      <div class="sub">${d.type_label} · ${fmtDate(d.inspection_date)}${d.sent_at ? ` · sent to ${d.sent_to}` : ' · not sent yet'}</div></div>
-      <div class="actions"><button class="btn" data-print>Print / PDF</button>
-        ${manage ? html`<button class="btn" data-reopen>Reopen</button>` : ''}
+      <div class="sub">${d.source === 'buildingreports' ? html`${badge('BuildingReports', 'info')} ` : ''}${d.type_label} · ${fmtDate(d.inspection_date)}${d.sent_at ? ` · sent to ${d.sent_to}` : ' · not sent yet'}</div></div>
+      <div class="actions">${d.has_pdf ? html`<a class="btn" href="/api/inspections/${d.id}/pdf" target="_blank" rel="noopener">BuildingReports PDF</a>` : ''}<button class="btn" data-print>Print / PDF</button>
+        ${manage && d.source !== 'buildingreports' ? html`<button class="btn" data-reopen>Reopen</button>` : ''}
         ${d.followup_call_id ? html`<a class="btn" href="#/calls/${d.followup_call_id}">Follow-up job</a>` : ''}
         <button class="btn primary" data-send>${d.sent_at ? 'Send again' : 'Send report'}</button></div></div>
     ${d.reopened_reason ? html`<div class="note no-print" style="margin-bottom:12px">Reopened earlier — ${d.reopened_reason}</div>` : ''}
-    <div class="doc-frame">${renderInspectionReport(d, { signatureUrl: d.signed_by ? `/api/inspections/${d.id}/signature` : null, logoUrl: d.company.logo ? '/api/public/logo' : null })}</div>`);
+    <div class="doc-frame">${renderInspectionReport(d, { signatureUrl: d.signed_by ? `/api/inspections/${d.id}/signature` : null, logoUrl: d.company.logo ? '/api/public/logo' : null, pdfUrl: d.has_pdf ? `/api/inspections/${d.id}/pdf` : null })}</div>`);
   $('[data-print]', view).addEventListener('click', () => window.print());
   $('[data-send]', view).addEventListener('click', () => promptForm({
     title: `Send FIR-${d.number}`,
@@ -312,7 +315,7 @@ export async function reportsCard(card, { customer_id, service_call_id, site_id,
     <div class="card-body flush">${dataTable({
       rows: rows.slice(0, 10), href: r => `#/inspections/${r.id}`, empty: 'No reports yet.',
       columns: [
-        { label: 'Report', render: r => html`<b>FIR-${r.number}</b><div class="small muted">${fmtDate(r.inspection_date)}</div>` },
+        { label: 'Report', render: r => html`<b>FIR-${r.number}</b>${r.source === 'buildingreports' ? html` ${badge('BuildingReports', 'info')}` : ''}<div class="small muted">${fmtDate(r.inspection_date)}</div>` },
         { label: 'Type', render: r => r.type_label },
         { label: 'Result', render: r => r.result ? badge(r.result_label, RESULT_BADGE[r.result]) : badge('in progress', 'warn') },
       ] })}</div>`);

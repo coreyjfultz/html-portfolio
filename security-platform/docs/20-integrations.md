@@ -13,6 +13,7 @@ Every outside service is **optional**: Covenant Systems runs without any of them
 | Maps & routing (OpenStreetMap, OSRM, Google) | Addresses on the map, drive times | [Maps](#maps-and-drive-times) |
 | Claude API (Anthropic) | Reading supplier invoices, the help assistant | [Claude](#claude-api) |
 | Inbound email (Postmark, Power Automate…) | Supplier invoices by email | [Supplier invoices](#supplier-invoices-by-email) |
+| BuildingReports | Inspection reports done in BuildingReports filed automatically; two-way building sync | [BuildingReports](#buildingreports) |
 | Off-site storage (Backblaze B2, S3…) | Off-site backups | [19](19-backups-and-security.md#step-3--off-site-copy) |
 | Push notifications | Phone/computer notifications | [Nothing to set up](#push-notifications) |
 
@@ -149,6 +150,46 @@ Used for two optional features: **reading supplier invoices** (PDFs, photos, ema
 ```
 
 Each PDF, image or CSV attachment becomes its own Receiving entry. Then add your distributors' email domains under **Trusted distributor email domains** (e.g. `adiglobal.com, anixter.com, wesco.com`) so their fully-matched invoices are received automatically; mail from anyone else always waits for review. If the address ever leaks, **Make a new address**.
+
+---
+
+## BuildingReports
+
+For companies whose technicians do fire inspections in **BuildingReports** (barcode scanning, NFPA reports). Each finished BuildingReports inspection comes into Covenant Systems and is handled like one done here:
+
+- it's filed on the right **customer and site**, matched by BuildingReports **building ID**, else by **address** (the ZIP must agree), else by name;
+- the **fire system's** last/next inspection dates move on (never backwards). For an extinguisher report, every extinguisher at that building gets its annual date and a history entry;
+- the **inspection job** on the schedule for that visit is linked to it;
+- **deficiencies** open an unassigned **follow-up job** for the office to schedule (you can turn this off);
+- the **BuildingReports PDF** is kept with the report. Staff open it with **BuildingReports PDF**; the customer and fire-marshal link has **Full BuildingReports report (PDF)**.
+
+A report that can't be matched waits under **Fire inspections → From BuildingReports**. Choose the customer (and site), check what was read, and click **File report**. The building ID is saved, so the next report for that building files itself. A corrected report from BuildingReports (same report number) updates the one on file. BuildingReports reports can't be reopened here: correct them in BuildingReports.
+
+Set it up in *Settings → BuildingReports*. There are two ways to connect.
+
+### Report pickup (works today, nothing needed from BuildingReports)
+
+1. Make an inbound email address that forwards to the **Report pickup address** shown in Settings. Use the same steps as [supplier invoices](#supplier-invoices-by-email): Postmark Inbound, or a Power Automate / Zapier flow.
+2. In BuildingReports, add that email address as a **report recipient** for your buildings (or have reports cc'd to it).
+3. Each PDF is read automatically by the [Claude API](#claude-api). Without a Claude key every report waits on the review list for the office to fill in.
+
+Office staff can also **Upload BuildingReports PDFs** on the *From BuildingReports* page.
+
+### API (two-way)
+
+BuildingReports has an API. Its specification and keys come from BuildingReports on request: use the integration form on buildingreports.com or call 770-495-1993. Ask for:
+
+- the API specification and how keys / logins work;
+- which records can be read and written (buildings, devices, inspections, deficiencies, PDFs);
+- whether they can notify another system when an inspection is finished;
+- the cost.
+
+Once the requests are filled in for their API, choose **API** in Settings and paste the address, account ID and key. Then:
+
+- **Out:** every building with fire systems or extinguishers is sent to BuildingReports, and its building ID is saved here. Changes to a customer, site, fire system or extinguisher send that building again.
+- **In:** finished inspections come back every 15 minutes (adjustable) through the same filing steps as above. **Sync now** runs it straight away.
+
+Until the API is filled in, the page says *waiting on BuildingReports* and report pickup keeps working. **Download buildings (CSV)** lists every building with fire work and its Covenant ID, for loading into BuildingReports by hand.
 
 ---
 

@@ -153,6 +153,7 @@ Everything works without these; each one switches on a feature. Owners/admins se
 | **Claude API** | Reading supplier-invoice PDFs/photos; the optional help assistant | `ANTHROPIC_API_KEY` | See Receiving below; turn the assistant on in Settings → Help assistant |
 | **Twilio Voice** (same account as texting) | Company phone line: office hours / on-call routing, voicemail, click-to-call | Settings → Phone & on-call | Buy a local number (or port your existing one) in Twilio, then paste the webhook address shown there into the number's *Voice configuration*. Needs the public web address set (Settings → Calendars). Every webhook is verified with your Twilio auth token |
 | **GPS tracking** (Samsara or other) | Live map, team ETAs, links to dash cams | Settings → Tracking & maps | Samsara: create an API token with read access to vehicles. Others: a JSON feed URL, or have the provider POST to the push address shown. Put each vehicle's tracker ID and its tracking / dash-cam links on the vehicle |
+| **BuildingReports** | Fire inspection reports done in BuildingReports filed automatically (customer, system dates, deficiency jobs, the PDF); two-way building sync once BuildingReports provides its API details | Settings → BuildingReports | Report pickup: forward BuildingReports' report emails to the pickup address shown (Claude API key reads the PDFs). API: request the specification and key from BuildingReports |
 | **Maps & routing** | Addresses on the map; real drive times for scheduling | Settings → Tracking & maps | Free: OpenStreetMap (address lookup, 1/second) + public OSRM routing (fine for light use; run your own OSRM or use Google for heavy use). Google Maps (Geocoding + Distance Matrix API key) adds live traffic |
 
 Things to have a professional review before relying on them:
@@ -180,6 +181,7 @@ Set up under **Monitoring → Stations**: add the station you use (e.g. CMS) wit
 - `server/monitoring.js` — monitoring accounts, zones, test mode, signal feed and the station connector slot.
 - `server/truckstock.js` — standard truck stock, weekly counts, tools, job materials and the start-of-day check. `server/alerts.js` — owner alerts.
 - `server/timeclock.js` — clock in/out, geofence, timesheets. `server/phone.js` — on-call shifts and the Twilio voice line. `server/tracking.js` — GPS providers, geocoding, drive times, travel-time checks, team status.
+- `server/buildingreports.js` — BuildingReports: report pickup (email/upload, read by Claude), matching to customers/sites, filing effects, the two-way API sync slot (`setApiConnector`), buildings CSV.
 - Maps: [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2), served from `public/vendor/leaflet`; map tiles from OpenStreetMap (configurable).
 - `server/notify.js` (email/text), `server/calendar.js` (Outlook/Google feeds and invites), `server/payments.js` (Stripe), `server/quickbooks.js` (QuickBooks sync and exports), `server/media.js` (photos, signatures, logo).
 - `public/js/doc.js` — the shared invoice and agreement document layout.

@@ -113,6 +113,7 @@ const ROUTES = [
   [/^calendar$/, 'calendar'],
   [/^maintenance$/, 'maintenance'],
   [/^inspections$/, 'inspections', 'list'],
+  [/^inspections\/buildingreports$/, 'buildingreports', 'inbox'],
   [/^inspections\/(\d+)$/, 'inspections', 'detail'],
   [/^invoices$/, 'invoices', 'list'],
   [/^invoices\/(\d+)$/, 'invoices', 'detail'],

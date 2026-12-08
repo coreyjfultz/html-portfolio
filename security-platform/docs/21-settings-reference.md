@@ -116,6 +116,19 @@ The first Settings tab lists every setting in groups (Company, Billing & payment
 
 Guide: [15 — Receiving](15-inventory-trucks-and-fleet.md#receiving-supplier-invoices), [20 — Supplier invoices by email](20-integrations.md#supplier-invoices-by-email).
 
+## BuildingReports
+
+| Setting | Default | What it does |
+|---|---|---|
+| Connect to BuildingReports | off | Turns on filing of BuildingReports inspections. |
+| How | Report pickup | **Report pickup:** reports emailed to the pickup address or uploaded. **API:** two-way sync (needs BuildingReports' API details). |
+| API address / account / key | — | From BuildingReports. The key is stored encrypted and never shown again. |
+| Check for new inspections every | 15 min | API only (5–240). |
+| Open a follow-up job for deficiencies | on | Unassigned, status New, for the office to schedule. |
+| Report pickup address | — | Private webhook for forwarded report emails; **New address** if it leaks. |
+
+Guide: [20 — BuildingReports](20-integrations.md#buildingreports).
+
 ## Field rules
 
 *Installations need a tick that the customer was trained* (default on; owners/admins can waive it per job) and the optional survey question *Did the technician show you how to use your new system?* are here too.
