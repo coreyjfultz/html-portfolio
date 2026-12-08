@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS = {
   // BuildingReports (fire inspection reporting): report pickup by email, and the two-way API sync
   br_enabled: '0', br_connector: 'email', br_api_base: '', br_api_key: '', br_account: '', br_poll_minutes: '15', br_followup: '1', br_inbound_token: '',
   br_last_pull: '', br_last_sync: '',
-  tracking_provider: 'none', samsara_token: '', tracking_feed_url: '', tracking_feed_token: '', tracking_token: '', tracking_poll_minutes: '2',
+  tracking_provider: 'none', samsara_token: '', fts_api_base: '', fts_username: '', fts_password: '', fts_api_key: '', tracking_feed_url: '', tracking_feed_token: '', tracking_token: '', tracking_poll_minutes: '2',
   // Phone location while on the clock (off unless the owner turns it on)
   // Job costing: truck cost per mile (gas price ÷ MPG + wear), profit target
   vehicle_mpg: '15', vehicle_wear_per_mile: '0.25', gas_price: '3.25', gas_price_source: 'manual', eia_api_key: '', gas_region: 'US', road_factor: '1.3', target_margin: '30',
@@ -109,11 +109,11 @@ Object.assign(DEFAULT_TEMPLATES, {
 });
 Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
-export const SECRET_SETTINGS = new Set(['br_api_key', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
+export const SECRET_SETTINGS = new Set(['br_api_key', 'fts_password', 'fts_api_key', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
 export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run', 'br_last_pull', 'br_last_sync']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
-export const PRIVATE_SETTINGS = new Set(['br_api_key', 'br_inbound_token', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
+export const PRIVATE_SETTINGS = new Set(['br_api_key', 'fts_password', 'fts_api_key', 'br_inbound_token', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
 function columnSql(f) {
   let sql = `"${f.name}" ${SQL_TYPES[f.type] || 'TEXT'}`;

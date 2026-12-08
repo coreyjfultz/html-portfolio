@@ -205,15 +205,19 @@ export async function settingsPane(pane, { settingsCards, wireSettingsCards }) {
   const roles = rolesList(rolesRes);
   const ptRoles = String(s.phone_tracking_roles || 'technician').split(',').filter(Boolean);
   mount(pane, settingsCards(s, [
-    { title: 'GPS tracking', intro: html`<p class="muted" style="margin-top:0">${setup.provider !== 'none' ? html`${setup.last_poll?.error ? badge('error', 'bad') : badge('connected', 'good')} ${setup.last_poll?.at ? `Last update ${fmtTime(setup.last_poll.at)} (${setup.last_poll.count} trucks)${setup.last_poll.error ? ` — ${setup.last_poll.error}` : ''}` : 'Waiting for the first update'}` : 'Shows where every truck is on the live map, and live arrival times.'}</p>`,
+    { title: 'GPS tracking', intro: html`<p class="muted" style="margin-top:0">${setup.provider !== 'none' ? html`${setup.last_poll?.error ? (/^Waiting on FTS/.test(setup.last_poll.error) ? badge('waiting on FTS', 'warn') : badge('error', 'bad')) : badge('connected', 'good')} ${setup.last_poll?.at ? `Last update ${fmtTime(setup.last_poll.at)} (${setup.last_poll.count} trucks)${setup.last_poll.error ? ` — ${setup.last_poll.error}` : ''}` : 'Waiting for the first update'}` : 'Shows where every truck is on the live map, and live arrival times.'}</p>`,
       fields: [
         ['tracking_provider', 'Tracking provider', 'select', Object.entries(setup.providers).map(([k, p]) => [k, p.label])],
         ['samsara_token', 'Samsara API token (read-only “Vehicles” scope is enough)', 'secret'],
+        ['fts_username', 'FTS GPS: API username (from FTS)', 'text'],
+        ['fts_password', 'FTS GPS: API password', 'secret'],
+        ['fts_api_key', 'FTS GPS: API key (if FTS gives you a key instead)', 'secret'],
+        ['fts_api_base', 'FTS GPS: API address (from FTS)', 'text'],
         ['tracking_feed_url', 'Other provider: JSON feed URL', 'text'],
         ['tracking_feed_token', 'Other provider: feed token (optional)', 'secret'],
         ['tracking_poll_minutes', 'Check every (minutes)', 'number'],
       ],
-      note: html`Trucks are matched by the tracker ID on each vehicle, or by unit name. Providers that push updates can POST to <span class="mono">${location.origin}${setup.push_url}</span> with <span class="mono">[{"id","lat","lng","speed","time"}]</span>. Dash-cam and tracking links are set per vehicle.` },
+      note: html`${setup.provider === 'fts' && !setup.fts_ready ? html`<b>FTS GPS:</b> FTS gives API access on request. Ask FTS support (support@ftsgps.com, 1-866-221-1864) for API access and its documentation; once it’s connected, trucks show up on the map matched by VIN. ` : ''}Trucks are matched by the tracker ID on each vehicle, else by VIN, else by unit name. Providers that push updates can POST to <span class="mono">${location.origin}${setup.push_url}</span> with <span class="mono">[{"id","lat","lng","speed","time"}]</span>. Dash-cam and tracking links are set per vehicle.` },
     { title: 'Maps & drive times', fields: [
       ['geocoder', 'Find addresses on the map with', 'select', [['off', 'Off'], ['nominatim', 'OpenStreetMap (free, 1 lookup/sec)'], ['google', 'Google Maps (API key)']]],
       ['routing', 'Drive times from', 'select', [['estimate', 'Straight-line estimate'], ['osrm', 'OSRM road routing (free public server or your own)'], ['google', 'Google Maps with live traffic (API key)']]],

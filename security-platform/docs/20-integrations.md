@@ -9,7 +9,7 @@ Every outside service is **optional**: Covenant Systems runs without any of them
 | Stripe | Card and bank (ACH) payments, saved payment methods | [Stripe](#stripe-card-and-bank-payments) |
 | QuickBooks Online | Automatic accounting sync | [QuickBooks](#quickbooks-online) |
 | Outlook / Google / iPhone calendars | Jobs in everyone's normal calendar | [Calendars](#calendars) |
-| GPS tracking (Samsara or other) | Live map, ETAs, dash-cam links | [GPS](#gps-tracking) |
+| GPS tracking (Samsara, FTS GPS or other) | Live map, ETAs, dash-cam links | [GPS](#gps-tracking) |
 | Maps & routing (OpenStreetMap, OSRM, Google) | Addresses on the map, drive times | [Maps](#maps-and-drive-times) |
 | Claude API (Anthropic) | Reading supplier invoices, the help assistant | [Claude](#claude-api) |
 | Inbound email (Postmark, Power Automate…) | Supplier invoices by email | [Supplier invoices](#supplier-invoices-by-email) |
@@ -94,12 +94,24 @@ Nothing to sign up for:
 2. Paste it as **Samsara API token**; save.
 3. On each Covenant Systems vehicle, set **GPS tracker / vehicle ID** to the vehicle's name or ID in Samsara. Optionally paste the vehicle's Samsara page as **Tracking page link** and the dash-cam view as **Dash cam link**.
 
+**FTS GPS (Forward Thinking Systems / IntelliHub):**
+
+1. FTS gives API access on request and doesn't publish its documentation. Contact FTS support (support@ftsgps.com, 1-866-221-1864) and ask for:
+   - API access for your account;
+   - the API documentation;
+   - the login or key to use;
+   - whether there's a cost.
+2. Once the FTS request is connected, choose **FTS GPS**, paste the API username and password (or key) and the API address they give you, and save. Until then the settings page says *Waiting on FTS*.
+3. Trucks are matched by **VIN**, so make sure each Covenant Systems vehicle has its VIN, and that it matches FTS. A **GPS tracker / vehicle ID** on the vehicle, if filled in, wins over the VIN.
+
+If FTS can send positions to another system or offers a data feed, you can use it straight away with **Other provider** below.
+
 **Any other provider** (Verizon Connect, Motive/KeepTruckin, GPS Insight, Linxup, Bouncie…):
 
 - **JSON feed:** if they offer a URL that returns current positions, paste it (and a token if needed). Each vehicle record needs an ID and `lat`/`lng` (or `latitude`/`longitude`), optionally speed, heading, time and address.
 - **Push (webhook):** have them POST positions to the private **push address** shown on the settings page, in the same JSON shape.
 
-Then set each vehicle's tracker ID to match.
+Then set each vehicle's tracker ID to match, or rely on the **VIN** if the provider sends one (`vin`).
 
 ---
 

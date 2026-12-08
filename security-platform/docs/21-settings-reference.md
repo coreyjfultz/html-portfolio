@@ -244,8 +244,9 @@ Guide: [18](18-phone-texting-and-twilio.md).
 
 | Setting | Default |
 |---|---|
-| Tracking provider | Not connected (or Samsara / Other provider) |
+| Tracking provider | Not connected (or Samsara / FTS GPS / Other provider) |
 | Samsara API token 🔒 | — |
+| FTS GPS: API username, password 🔒 or key 🔒, API address (all from FTS) | — |
 | Other provider: JSON feed URL, feed token 🔒; push address shown | — |
 | Check every (minutes) | 2 |
 | Find addresses on the map with | Off (or OpenStreetMap / Google Maps) |

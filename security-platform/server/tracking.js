@@ -23,8 +23,11 @@ const UA = 'Covenant Systems field-service app (self-hosted)';
 export const PROVIDERS = {
   none: { label: 'Not connected' },
   samsara: { label: 'Samsara' },
+  fts: { label: 'FTS GPS (Forward Thinking Systems)' },
   feed: { label: 'Other provider (JSON feed or webhook)' },
 };
+
+const normVin = v => String(v || '').toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, '') || null;
 
 /** Normalise one provider record into { key, name, lat, lng, speed, heading, time, address }. */
 const point = r => {
@@ -32,7 +35,7 @@ const point = r => {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   return { key: String(r.id ?? r.vehicle_id ?? r.vehicle ?? r.name ?? ''), name: r.name ?? r.vehicle ?? null, lat, lng,
     speed: Number(r.speed ?? r.speed_mph ?? r.speedMilesPerHour) || 0, heading: Number(r.heading) || null,
-    time: r.time ?? r.timestamp ?? r.recorded_at ?? null, address: r.address ?? null };
+    time: r.time ?? r.timestamp ?? r.recorded_at ?? null, address: r.address ?? null, vin: normVin(r.vin ?? r.VIN) };
 };
 
 async function fetchSamsara(db) {
@@ -45,6 +48,19 @@ async function fetchSamsara(db) {
   return (data.data || []).map(v => point({ id: v.id, name: v.name, latitude: v.location?.latitude, longitude: v.location?.longitude,
     speed: v.location?.speed, heading: v.location?.heading, time: v.location?.time, address: v.location?.reverseGeo?.formattedLocation })).filter(Boolean);
 }
+// FTS GPS (Forward Thinking Systems, IntelliHub): FTS gives API access to customers on request; its
+// documentation isn't public. The request call plugs in here once FTS provides it:
+//   ftsClient(cfg) -> [{ id, name, vin, lat, lng, speed, heading, time, address }]   cfg = { base, username, password, key }
+// Trucks are matched by VIN (as other FTS integrations do), so no tracker IDs need typing in.
+let ftsClient = null;
+export function setFtsClient(fn) { ftsClient = fn; }
+async function fetchFts(db) {
+  const s = getSettings(db);
+  if (!ftsClient) throw new Error('Waiting on FTS: ask FTS support for API access and documentation (support@ftsgps.com, 1-866-221-1864). Until then, use FTS’s data feed or push with “Other provider”, if they offer one.');
+  const cfg = { base: (process.env.FTS_API_BASE || s.fts_api_base || '').replace(/\/+$/, ''), username: s.fts_username, password: secret(db, 'fts_password', 'FTS_PASSWORD'), key: secret(db, 'fts_api_key', 'FTS_API_KEY') };
+  if (!cfg.username && !cfg.key) throw new Error('Add your FTS API login or key');
+  return (await ftsClient(cfg) || []).map(point).filter(Boolean);
+}
 async function fetchFeed(db) {
   const s = getSettings(db);
   if (!s.tracking_feed_url) return [];
@@ -55,15 +71,17 @@ async function fetchFeed(db) {
   return (Array.isArray(data) ? data : data.vehicles || data.data || []).map(point).filter(Boolean);
 }
 
-/** Match provider records to our vehicles (by tracker ID, else by unit name) and store the latest position. */
+/** Match provider records to our vehicles (by tracker ID, else VIN, else unit name) and store the latest position. */
 export function storePositions(db, points, source) {
-  const vehicles = db.prepare("SELECT id, unit_name, tracker_id FROM vehicles WHERE status <> 'sold'").all();
+  const vehicles = db.prepare("SELECT id, unit_name, tracker_id, vin FROM vehicles WHERE status <> 'sold'").all();
   const up = db.prepare(`INSERT INTO vehicle_positions (vehicle_id, lat, lng, speed_mph, heading, recorded_at, address, source) VALUES (?,?,?,?,?,?,?,?)
     ON CONFLICT(vehicle_id) DO UPDATE SET lat = excluded.lat, lng = excluded.lng, speed_mph = excluded.speed_mph, heading = excluded.heading,
       recorded_at = excluded.recorded_at, address = excluded.address, source = excluded.source`);
   let n = 0;
   for (const p of points) {
-    const v = vehicles.find(v => v.tracker_id && String(v.tracker_id) === p.key) || vehicles.find(v => p.name && v.unit_name.toLowerCase() === String(p.name).toLowerCase());
+    const v = vehicles.find(v => v.tracker_id && String(v.tracker_id) === p.key)
+      || (p.vin && vehicles.find(v => normVin(v.vin) === p.vin))
+      || vehicles.find(v => p.name && v.unit_name.toLowerCase() === String(p.name).toLowerCase());
     if (!v) continue;
     const t = p.time ? new Date(p.time) : new Date();
     const pad = x => String(x).padStart(2, '0');
@@ -79,7 +97,7 @@ export async function pollPositions(db) {
   const provider = getSettings(db).tracking_provider;
   if (!provider || provider === 'none') return lastPoll;
   try {
-    const pts = provider === 'samsara' ? await fetchSamsara(db) : await fetchFeed(db);
+    const pts = provider === 'samsara' ? await fetchSamsara(db) : provider === 'fts' ? await fetchFts(db) : await fetchFeed(db);
     lastPoll = { at: nowLocal(), error: null, count: storePositions(db, pts, provider) };
   } catch (e) { lastPoll = { at: nowLocal(), error: e.message, count: 0 }; }
   return lastPoll;
@@ -334,7 +352,7 @@ export function registerTrackingRoutes(r) {
   r('POST', '/api/tracking/refresh', MANAGE, async ({ db }) => pollPositions(db));
   r('GET', '/api/tracking/setup', MANAGE, ({ db }) => {
     const s = getSettings(db);
-    return { default_policy: DEFAULT_POLICY, provider: s.tracking_provider, tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, last_poll: lastPoll, push_url: `/api/inbound/tracking/${s.tracking_token}`, providers: PROVIDERS,
+    return { default_policy: DEFAULT_POLICY, provider: s.tracking_provider, tiles: s.map_tiles || DEFAULT_SETTINGS.map_tiles, last_poll: lastPoll, push_url: `/api/inbound/tracking/${s.tracking_token}`, providers: PROVIDERS, fts_ready: !!ftsClient,
       missing_coords: db.prepare("SELECT (SELECT COUNT(*) FROM customers WHERE lat IS NULL) + (SELECT COUNT(*) FROM locations WHERE lat IS NULL) AS n").get().n };
   });
   r('POST', '/api/geocode', G.staff, async ({ db, body }) => geocode(db, body.address));
