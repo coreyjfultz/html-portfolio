@@ -69,8 +69,8 @@ export const DEFAULT_SETTINGS = {
   voice_voicemail: 'Sorry, we could not reach anyone right now. Please leave your name, number and address after the tone and we will call you right back.',
   voice_whisper: '1', voice_grant_hours: '24', oncall_notify: '1',
   // BuildingReports (fire inspection reporting): report pickup by email, and the two-way API sync
-  br_enabled: '0', br_connector: 'email', br_api_base: '', br_api_key: '', br_account: '', br_poll_minutes: '15', br_followup: '1', br_inbound_token: '',
-  br_last_pull: '', br_last_sync: '',
+  br_enabled: '0', br_connector: 'email', br_api_base: '', br_api_key: '', br_account: '', br_org_id: '', br_apps: 'F1,P1,S1,E1', br_poll_minutes: '60', br_followup: '1',
+  br_mark_fixed: '1', br_report_link: '', br_inbound_token: '', br_last_pull: '', br_last_sync: '', br_last_poll: '', br_last_buildings: '',
   tracking_provider: 'none', samsara_token: '', fts_api_base: '', fts_username: '', fts_password: '', fts_api_key: '', tracking_feed_url: '', tracking_feed_token: '', tracking_token: '', tracking_poll_minutes: '2',
   // Phone location while on the clock (off unless the owner turns it on)
   // Job costing: truck cost per mile (gas price ÷ MPG + wear), profit target
@@ -111,7 +111,7 @@ Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
 export const SECRET_SETTINGS = new Set(['br_api_key', 'fts_password', 'fts_api_key', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
-export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run', 'br_last_pull', 'br_last_sync']);
+export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run', 'br_last_pull', 'br_last_sync', 'br_last_poll', 'br_last_buildings']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
 export const PRIVATE_SETTINGS = new Set(['br_api_key', 'fts_password', 'fts_api_key', 'br_inbound_token', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
@@ -407,6 +407,15 @@ function migrate(db) {
       source TEXT NOT NULL, from_email TEXT, subject TEXT, file_name TEXT, file_type TEXT, file_key TEXT,
       status TEXT NOT NULL DEFAULT 'processing', extracted TEXT, report_id INTEGER, note TEXT, handled_by TEXT
     );
+    -- BuildingReports API: their building list, inspections already taken in, and repairs to mark fixed there.
+    CREATE TABLE IF NOT EXISTS br_buildings (
+      id TEXT PRIMARY KEY, name TEXT, account TEXT, address TEXT, city TEXT, state TEXT, zip TEXT, identifier TEXT, seen_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS br_seen (key TEXT PRIMARY KEY, synced TEXT, at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+    CREATE TABLE IF NOT EXISTS br_fixes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, report_id INTEGER NOT NULL UNIQUE, service_date TEXT, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
     -- Technician's vehicle checklist (oil, tires, lights, damage, clean).
     CREATE TABLE IF NOT EXISTS vehicle_checks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -667,6 +676,7 @@ function migrate(db) {
   const icols = new Set(db.prepare('PRAGMA table_info(inspection_reports)').all().map(c => c.name));
   if (!icols.has('source')) db.exec(`ALTER TABLE inspection_reports ADD COLUMN source TEXT NOT NULL DEFAULT 'covenant'; ALTER TABLE inspection_reports ADD COLUMN external_id TEXT;
     ALTER TABLE inspection_reports ADD COLUMN external_url TEXT; ALTER TABLE inspection_reports ADD COLUMN pdf_key TEXT; ALTER TABLE inspection_reports ADD COLUMN external_deficiencies TEXT;`);
+  if (!icols.has('external_meta')) db.exec('ALTER TABLE inspection_reports ADD COLUMN external_meta TEXT');
   if (!ncols.has('sent_by')) db.exec('ALTER TABLE notifications ADD COLUMN sent_by TEXT');
   if (!ncols.has('provider_id')) db.exec('ALTER TABLE notifications ADD COLUMN provider_id TEXT');
   if (!ncols.has('updated_at')) db.exec('ALTER TABLE notifications ADD COLUMN updated_at TEXT');

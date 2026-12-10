@@ -121,10 +121,15 @@ Guide: [15 — Receiving](15-inventory-trucks-and-fleet.md#receiving-supplier-in
 | Setting | Default | What it does |
 |---|---|---|
 | Connect to BuildingReports | off | Turns on filing of BuildingReports inspections. |
-| How | Report pickup | **Report pickup:** reports emailed to the pickup address or uploaded. **API:** two-way sync (needs BuildingReports' API details). |
-| API address / account / key | — | From BuildingReports. The key is stored encrypted and never shown again. |
-| Check for new inspections every | 15 min | API only (5–240). |
+| How | Report pickup | **Report pickup:** reports emailed to the pickup address or uploaded. **API:** two-way sync through BuildingReports' Integration API. |
+| API user ID / password | — | A BuildingReports user with API access. The password is stored encrypted and never shown again. |
+| Organization ID | — | Only for partner logins that work in several companies' portals. |
+| Bring in inspections from | FireScan, SprinklerScan, SuppressionScan, SafetyScan | The BuildingReports apps to check. |
+| Check for new inspections every | 60 min | API only. Never more often than 15 minutes × the number of apps (BuildingReports allows 4 checks an hour). |
 | Open a follow-up job for deficiencies | on | Unassigned, status New, for the office to schedule. |
+| Mark the failed devices fixed in BuildingReports | on | API only: when the follow-up job is completed. |
+| API address (Advanced) | BuildingReports' own | Only change if BuildingReports tells you to. |
+| Link to their full report (Advanced) | — | BuildingReports' shared-report web address with `{token}`; each inspection then links to their full report. |
 | Report pickup address | — | Private webhook for forwarded report emails; **New address** if it leaks. |
 
 Guide: [20 — BuildingReports](20-integrations.md#buildingreports).

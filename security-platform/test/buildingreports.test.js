@@ -1,5 +1,5 @@
 // BuildingReports: report pickup (email / upload, read by Claude — faked here), matching,
-// filing effects, the review list, corrections, and the two-way API sync (fake connector).
+// filing effects, the review list, corrections, and the two-way API sync (against a fake BuildingReports API).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,9 +10,10 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'covenant-br-'));
 process.env.DATA_DIR = tmp;
 process.env.SMTP_HOST = 'json';
 delete process.env.ANTHROPIC_API_KEY;
-const { openDb, getSettings } = await import('../server/db.js');
+const { openDb, getSettings, setSetting } = await import('../server/db.js');
 const { createServer } = await import('../server/server.js');
 const br = await import('../server/buildingreports.js');
+const brapi = await import('../server/brapi.js');
 
 let server, base, db;
 before(async () => {
@@ -21,7 +22,7 @@ before(async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => { server.close(); br.setReportExtractor(null); br.setApiConnector(null); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(() => { server.close(); br.setReportExtractor(null); brapi.setTransport(null); brapi.setSleep(null); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 function client() {
   let cookie = '';
@@ -72,7 +73,7 @@ test('setup', async () => {
   ids.job = (await owner.post('/api/r/service_calls', { customer_id: ids.harbor, site_id: ids.plaza, title: 'Annual fire alarm inspection', call_type: 'inspection', scheduled_start: '2026-11-20T09:00' })).data.id;
 });
 
-test('settings: office-only, the pickup address is secret, the API waits for BuildingReports’ spec', async () => {
+test('settings: office-only, the pickup address and API password are secret', async () => {
   assert.equal((await tech.get('/api/buildingreports/status')).status, 403);
   assert.equal((await tech.get('/api/buildingreports/inbox')).status, 403);
   const st = (await owner.get('/api/buildingreports/status')).data;
@@ -175,45 +176,214 @@ test('matching rules: building ID first, address needs the ZIP to agree, name as
   assert.equal(br.normAddr('1200 N. Commerce Street, Suite 4'), '1200 n commerce st 4');
 });
 
-test('two-way API sync: buildings out (IDs saved), inspections in, unmatched ones to review', async () => {
-  const r0 = await owner.put('/api/buildingreports/settings', { connector: 'api', api_base: 'https://api.example.test', api_key: 'k-123', account: 'FIRECO' });
-  assert.ok(r0.data.queued >= 2, 'turning the API on queues every building with fire work');
-  assert.equal(getSettings(db).br_api_key === 'k-123', false, 'stored encrypted');
-  const waiting = await owner.post('/api/buildingreports/sync');
-  assert.equal(waiting.status, 409);
-  assert.match(waiting.data.error, /API specification/);
-  const pushed = [];
-  br.setApiConnector({
-    async pushBuilding(cfg, b) { assert.equal(cfg.key, 'k-123'); pushed.push(b); return { id: b.br_id || `NEW-${b.local_id}` }; },
-    async fetchInspections(cfg, since) {
-      assert.equal(since, '');
-      return [
-        { id: 'BR-3003', building_id: 'B-77', inspection_date: '2026-12-01', report_type: 'sprinkler', result: 'pass', deficiencies: [], updated_at: '2026-12-01T15:00:00Z' },
-        { id: 'BR-3004', building_id: 'B-404', address: '1 Unknown Way', inspection_date: '2026-12-02', report_type: 'fire_alarm', result: 'fail', deficiencies: ['Panel trouble'], updated_at: '2026-12-02T10:00:00Z' },
-      ];
-    },
-    async fetchPdf() { return Buffer.from('%PDF-1.4\nfake\n%%EOF'); },
+test('the XML reader and how a BuildingReports inspection reads', () => {
+  const doc = brapi.parseXml(`<?xml version="1.0"?><!-- c --><response success="true"><a x='1' Y="a &amp; b">A &amp; B<![CDATA[<raw>]]></a><b/><DeviceType> Smoke </DeviceType></response>`);
+  const res = brapi.find(doc, 'response');
+  assert.equal(res.attrs.success, 'true');
+  assert.equal(brapi.child(res, 'a').text, 'A & B<raw>');
+  assert.equal(brapi.child(res, 'a').attrs.y, 'a & b');
+  assert.equal(brapi.txt(res, 'devicetype'), 'Smoke', 'names match without case');
+  assert.equal(brapi.toXml(brapi.el('n', 'x < y & "z"')), '<n>x &lt; y &amp; &quot;z&quot;</n>');
+  assert.equal(brapi.brDay('12/1/2026 1:28:32 PM'), '2026-12-01');
+  assert.equal(brapi.brDay('2026-12-01 13:28:32'), '2026-12-01');
+  const lights = br.fromApi('E1', { inspectionid: '9', buildingid: 'B', enddate: '2026-12-03 10:00:00', userid: 'x' },
+    [{ devicetype: 'Exit sign', tested: '1', passed: '1' }, { devicetype: 'Emergency light', tested: '1', passed: '0', scannumber: '77', floor: '1', location: 'Hall', solution: 'Battery' }]);
+  assert.equal(lights.report_type, 'emergency_lighting', 'SafetyScan without extinguishers is filed as emergency lighting');
+  assert.equal(lights.result, 'deficiencies');
+  assert.deepEqual(lights.deficiencies, [{ what: 'Emergency light failed', where: 'Hall, floor 1', note: 'Battery', scan: '77' }]);
+  assert.equal(lights.devices_tested, 2);
+  assert.equal(br.fromApi('F1', { inspectionid: '1', statusflag: 'GREEN', enddate: '2026-12-03' }).result, 'pass', 'no device list: the status flag decides');
+  assert.equal(br.fromApi('F1', { inspectionid: '1', statusflag: 'BLUE', enddate: '2026-12-03' }).result, null, 'unknown: a person decides');
+});
+
+// A fake BuildingReports API, answering the way their specification describes.
+function fakeBr(lakeside) {
+  const st = { sid: '', logins: 0, calls: [], expireNext: false, edits: [], fixed: [], password: 'br-pass' };
+  const ok = inner => ({ status: 200, text: `<?xml version="1.0" encoding="UTF-8"?><response success="true"><responsedetail><error>200 OK</error><errormessage/><count>0</count></responsedetail>${inner}</response>` });
+  const fail = (code, msg = '') => ({ status: 200, text: `<response success="false"><responsedetail><error>${code}</error><errormessage>${msg}</errormessage><count>0</count></responsedetail></response>` });
+  st.buildings = {
+    'B-77': { name: 'Harbor Plaza', address: '1200 Commerce Street', city: 'Springfield', state: 'IL', zip: '62701', identifier: '', phone: '' },
+    'B-88': { name: 'Rosies', address: '5 Main St', city: 'Shelbyville', state: '', zip: '62565', identifier: `customer-${ids.diner}`, phone: '(555) 0101' },
+    'B-90': { name: 'Harbor Warehouse', address: '9 Dock Road', city: 'Springfield', state: 'IL', zip: '62702', identifier: `site-${ids.warehouse}`, phone: '' },
+    'B-91': { name: 'Somewhere else', address: '1 Far Away Rd', city: 'Elsewhere', state: 'NY', zip: '10001', identifier: 'OTHER-5', phone: '' },
+    'B-93': { name: 'Lakeside School', address: '40 Lake Avenue', city: 'Springfield', state: 'IL', zip: '62703', identifier: '', phone: '' },
+  };
+  const dev = (scan, type, passed, extra = '') => `<device><ScanNumber>${scan}</ScanNumber><DeviceType>${type}</DeviceType><Tested>1</Tested><Passed>${passed}</Passed>${extra}</device>`;
+  st.inspections = {
+    F1: [
+      { inspectionid: '5001', buildingid: 'B-77', buildingname: 'Harbor Plaza', accountname: 'Harbor', userid: 'dana', startdate: '12/01/2026 8:00:00 AM', enddate: '12/01/2026 11:30:00 AM', synchronizeddate: '12/01/2026 11:45:00 AM', statusflag: 'RED' },
+      { inspectionid: '5002', buildingid: 'B-404', buildingname: 'Mystery Tower', accountname: 'Nobody', userid: 'dana', startdate: '12/02/2026 9:00:00 AM', enddate: '12/02/2026 10:00:00 AM', synchronizeddate: '12/02/2026 10:05:00 AM', statusflag: 'GREEN' },
+      { inspectionid: '5003', buildingid: 'B-77', buildingname: 'Harbor Plaza', accountname: 'Harbor', userid: 'dana', startdate: '12/03/2026 9:00:00 AM', enddate: '', synchronizeddate: '12/03/2026 9:30:00 AM', statusflag: 'YELLOW' },
+    ],
+    P1: [{ inspectionid: '6001', buildingid: 'B-93', buildingname: 'Lakeside School', accountname: 'Lakeside', userid: 'dana', startdate: '2026-12-02 13:00:00', enddate: '2026-12-02 14:00:00', synchronizeddate: '2026-12-02 14:10:00', statusflag: 'GREEN' }],
+  };
+  st.devices = {
+    5001: dev('00112200', 'Smoke Detector', 1) + dev('00112233', 'Pull Station', 0, '<Floor>2</Floor><Location>Stair B</Location><Comment>Broken glass</Comment><Solution>Replace</Solution>'),
+    5002: dev('9', 'Smoke Detector', 1),
+    6001: dev('R1', 'Riser', 1),
+  };
+  const x = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  brapi.setTransport(async (url, body) => {
+    const u = new URL(url);
+    const a = u.searchParams.get('a');
+    const p = Object.fromEntries(new URLSearchParams(body));
+    const sid = /;jsessionid=([^/?]+)/.exec(u.pathname)?.[1] || null;
+    st.calls.push({ a, p, sid, url });
+    assert.equal(u.origin + u.pathname.replace(/\/;jsessionid=.*/, ''), 'https://api.example.test/api');
+    if (a === 'login') {
+      assert.equal(sid, null);
+      if (p.userid !== 'covenant-api' || p.password !== st.password) return fail('401 Invalid Login', 'Invalid user ID or password');
+      st.sid = `SID${++st.logins}`;
+      return ok(`<jsessionid>${st.sid}</jsessionid>`);
+    }
+    if (st.expireNext || sid !== st.sid) { st.expireNext = false; st.sid = 'gone'; return fail('402 Invalid Session'); }
+    if (a === 'buildingList') return ok(`<buildinglist>${Object.entries(st.buildings).map(([id, b]) => `<building><buildingid>${id}</buildingid><accountid>1</accountid><accountname>Acct</accountname><name>${x(b.name)}</name><identifier>${x(b.identifier)}</identifier><address>${x(b.address)}</address><address2/><city>${x(b.city)}</city><state>${x(b.state)}</state><zipcode>${b.zip}</zipcode><country>USA</country></building>`).join('')}</buildinglist>`);
+    if (a === 'buildingInfo') {
+      const b = st.buildings[p.buildingid];
+      if (!b) return fail('404 Not Found', 'No such building');
+      return ok(`<building><buildingid>${p.buildingid}</buildingid><accountid>1</accountid><occupancytype>Business</occupancytype><name>${x(b.name)}</name><identifier>${x(b.identifier)}</identifier><voicephone>${x(b.phone)}</voicephone><timezone/><address>${x(b.address)}</address><address2/><city>${x(b.city)}</city><state>${x(b.state)}</state><zipcode>${b.zip}</zipcode><contact><firstname>Pat</firstname><lastname>Lee</lastname></contact><notes><general>Gate code 1234 &amp; ring twice</general></notes></building>`);
+    }
+    if (a === 'buildingEdit') {
+      const b = brapi.find(brapi.parseXml(p.xml), 'building');
+      st.edits.push({ id: p.buildingid, name: p.name, xml: p.xml, b });
+      Object.assign(st.buildings[p.buildingid], { identifier: brapi.txt(b, 'identifier'), address: brapi.txt(b, 'address'), phone: brapi.txt(b, 'voicephone'), zip: brapi.txt(b, 'zipcode') });
+      return ok('<account><accountid>1</accountid></account>');
+    }
+    if (a === 'inspectionList') {
+      assert.match(p.datefrom, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+      return ok(`<inspectionlist>${(st.inspections[p.appid] || []).map(i => `<inspection>${Object.entries(i).map(([k, v]) => `<${k}>${x(v)}</${k}>`).join('')}</inspection>`).join('')}</inspectionlist>`);
+    }
+    if (a === 'deviceList') return ok(`<devicelist>${st.devices[p.inspid] || ''}</devicelist>`);
+    if (a === 'userInfo') return ok(`<user><userid>${p.userid}</userid><firstname>Dana</firstname><lastname>Inspector</lastname></user>`);
+    if (a === 'shareTokenInspectionSave') return ok(`<sharetokeninspection><id>1</id><appid>${p.appid}</appid><inspectionid>${p.inspectionid}</inspectionid><sharetoken><id>2</id><token>tok-${p.inspectionid}</token><requireslogin>${p.requireslogin}</requireslogin><enabled>true</enabled></sharetoken></sharetokeninspection>`);
+    if (a === 'markDevicesAsFixed') { st.fixed.push(p); return ok('<devicelist><device><scannumber>00112233</scannumber></device></devicelist>'); }
+    return fail('400 Bad Request', `unknown call ${a}`);
   });
-  const r = (await owner.post('/api/buildingreports/sync')).data;
-  assert.equal(r.received, 1);
+  return st;
+}
+
+test('BuildingReports API: log in, link buildings, bring inspections in with every device, details out, repairs marked fixed', async () => {
+  brapi.setSleep(async () => {});
+  brapi.resetAllowance();
+  ids.lakeside = (await owner.post('/api/r/customers', { name: 'Lakeside School', type: 'commercial', phone: '555-0144', service_address: '40 Lake Ave', service_city: 'Springfield', service_zip: '62703' })).data.id;
+  ids.riser = (await owner.post('/api/r/fire_systems', { customer_id: ids.lakeside, system_type: 'sprinkler', location: 'Riser room' })).data.id;
+  const fake = fakeBr();
+
+  // Settings: user ID + password (stored encrypted), apps, link template.
+  assert.equal((await owner.put('/api/buildingreports/settings', { report_link: 'http://x/{token}' })).status, 400);
+  const r0 = await owner.put('/api/buildingreports/settings', { connector: 'api', api_base: 'https://api.example.test/api', account: 'covenant-api', api_key: 'wrong', apps: ['F1', 'P1', 'S1', 'E1', 'ZZ'], report_link: 'https://reports.example.test/share/{token}' });
+  assert.ok(r0.data.queued >= 2, 'turning the API on queues every building with fire work');
+  assert.notEqual(getSettings(db).br_api_key, 'wrong', 'stored encrypted');
+  assert.equal(getSettings(db).br_apps, 'F1,P1,S1,E1');
+  const bad = await owner.post('/api/buildingreports/test');
+  assert.equal(bad.status, 400);
+  assert.match(bad.data.error, /login failed — check the API user ID and password/);
+  await owner.put('/api/buildingreports/settings', { api_key: 'br-pass' });
+  assert.equal((await owner.post('/api/buildingreports/test')).data.ok, true);
+  assert.equal((await tech.post('/api/buildingreports/sync')).status, 403);
+
+  // First sync.
+  fake.calls.length = 0;
+  const r = await br.syncNow(db);
+  assert.equal(fake.calls.filter(c => c.a === 'login').length, 0, 'the session from the test is reused');
+  assert.equal(r.linked, 2, 'one by the Covenant ID on their record, one by address');
+  assert.equal((await owner.get(`/api/r/locations/${ids.warehouse}`)).data.br_building_id, 'B-90');
+  assert.equal((await owner.get(`/api/r/customers/${ids.lakeside}`)).data.br_building_id, 'B-93');
+  assert.equal(r.received, 2);
   assert.equal(r.needs_review, 1);
-  assert.ok(r.sent >= 2);
-  const plaza = pushed.find(b => b.site_id === ids.plaza);
-  assert.equal(plaza.br_id, 'B-77');
-  assert.equal(plaza.systems[0].type, 'fire alarm');
-  assert.equal(plaza.address, '1200 Commerce St.');
-  assert.equal(getSettings(db).br_last_pull, '2026-12-02T10:00:00Z');
-  const sprinkler = db.prepare("SELECT * FROM inspection_reports WHERE external_id = 'BR-3003'").get();
-  assert.equal(sprinkler.site_id, ids.plaza);
-  assert.ok(sprinkler.pdf_key);
-  const review = (await owner.get('/api/buildingreports/inbox?status=review')).data.find(x => x.source === 'api');
-  assert.equal(review.extracted.id, 'BR-3004');
-  // A change to a customer, site or system queues that building again.
-  await owner.put(`/api/r/locations/${ids.warehouse}`, { site_contact: 'Sam' });
-  assert.ok(db.prepare("SELECT 1 FROM br_queue WHERE entity = 'locations' AND local_id = ?").get(ids.warehouse));
+  assert.equal(fake.calls.filter(c => c.a === 'inspectionList').length, 4, 'one check per app');
+  assert.ok(!fake.calls.some(c => c.a === 'deviceList' && c.p.inspid === '5003'), 'an inspection still in progress waits');
+  assert.equal(fake.calls.filter(c => c.a === 'userInfo').length, 1, 'each inspector looked up once');
+
+  const fa = db.prepare("SELECT * FROM inspection_reports WHERE external_id = 'F1-5001'").get();
+  assert.equal(fa.site_id, ids.plaza);
+  assert.equal(fa.fire_system_id, ids.alarm);
+  assert.equal(fa.result, 'deficiencies');
+  assert.equal(fa.inspection_date, '2026-12-01');
+  assert.equal(fa.inspector_name, 'Dana Inspector');
+  assert.match(fa.notes, /2 devices tested, 1 failed/);
+  assert.deepEqual(JSON.parse(fa.external_deficiencies), [{ what: 'Pull Station failed', where: 'Stair B, floor 2', note: 'Broken glass — Replace', scan: '00112233' }]);
+  assert.equal(fa.external_url, 'https://reports.example.test/share/tok-5001');
+  assert.deepEqual(JSON.parse(fa.external_meta), { app: 'F1', inspection_id: '5001', building_id: 'B-77' });
+  assert.ok(fa.followup_call_id);
+  assert.equal((await owner.get(`/api/r/fire_systems/${ids.alarm}`)).data.last_inspection, '2026-12-01');
+  const sp = db.prepare("SELECT * FROM inspection_reports WHERE external_id = 'P1-6001'").get();
+  assert.equal(sp.customer_id, ids.lakeside);
+  assert.equal(sp.result, 'pass');
+  assert.equal(sp.followup_call_id, null);
+  assert.equal((await owner.get(`/api/r/fire_systems/${ids.riser}`)).data.last_inspection, '2026-12-02');
+  const review = (await owner.get('/api/buildingreports/inbox?status=review')).data.filter(x => x.source === 'api');
+  assert.equal(review.length, 1);
+  assert.equal(review[0].extracted.id, 'F1-5002');
+  assert.equal(review[0].extracted.address, undefined);
+
+  // Details out: address, phone and our ID written on their building; their name, contact and notes kept.
+  const plaza = fake.edits.find(e => e.id === 'B-77');
+  assert.ok(plaza, 'plaza updated in BuildingReports');
+  assert.equal(plaza.name, 'Harbor Plaza');
+  assert.equal(brapi.txt(plaza.b, 'name'), 'Harbor Plaza');
+  assert.equal(brapi.txt(plaza.b, 'identifier'), `site-${ids.plaza}`);
+  assert.equal(brapi.txt(plaza.b, 'address'), '1200 Commerce St.');
+  assert.equal(brapi.txt(plaza.b, 'voicephone'), '555-0100');
+  assert.match(plaza.xml, /<contact><firstname>Pat<\/firstname><lastname>Lee<\/lastname><\/contact>/);
+  assert.match(plaza.xml, /Gate code 1234 &amp; ring twice/);
+  assert.equal(brapi.txt(fake.edits.find(e => e.id === 'B-93').b, 'identifier'), `customer-${ids.lakeside}`);
+  assert.ok(!fake.edits.some(e => e.id === 'B-91'), 'a building that isn’t ours is left alone');
+  assert.equal(fake.edits.filter(e => e.id === 'B-88').length, 0, 'nothing changed: no edit sent');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM br_queue').get().n, 0);
+
   const st = (await owner.get('/api/buildingreports/status')).data;
-  assert.equal(st.api_ready, true);
-  assert.ok(st.log.some(l => l.direction === 'sync'));
+  assert.equal(st.their_unlinked, 1, 'B-91 isn’t one of ours');
+  assert.equal(st.problem, null);
+  assert.ok(st.poll_every >= 60, 'four apps: one check an hour at most');
+
+  // The follow-up job is done → the failed device is marked fixed in BuildingReports (the session had expired: log in again once).
+  const done = await owner.put(`/api/r/service_calls/${fa.followup_call_id}`, { status: 'completed', labor_hours: 1, resolution: 'Replaced pull station', override_reason: 'test' });
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM br_fixes').get().n, 1);
+  fake.expireNext = true;
+  fake.calls.length = 0;
+  const r2 = await br.syncNow(db);
+  assert.equal(r2.fixed, 1);
+  assert.ok(r2.next_check_minutes > 0, 'not time to check for inspections again yet');
+  assert.equal(fake.calls.filter(c => c.a === 'inspectionList').length, 0);
+  assert.equal(fake.calls.filter(c => c.a === 'login').length, 1);
+  const fix = fake.fixed[0];
+  assert.equal(fix.inspectionid, '5001');
+  assert.equal(fix.buildingid, 'B-77');
+  assert.match(fix.xml, /^<appid>F1<\/appid><buildingid>B-77<\/buildingid><inspectionid>5001<\/inspectionid><userid\/><devicelist><device><scannumber>00112233<\/scannumber><servicedate>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}<\/servicedate><\/device><\/devicelist>$/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM br_fixes').get().n, 0);
+
+  // Next check: already-filed inspections are skipped without asking for their devices; a corrected one updates ours.
+  fake.inspections.P1[0].synchronizeddate = '2026-12-04 08:00:00';
+  fake.devices[6001] = `<device><ScanNumber>R1</ScanNumber><DeviceType>Riser</DeviceType><Tested>1</Tested><Passed>0</Passed></device>`;
+  setSetting(db, 'br_last_poll', '');
+  fake.calls.length = 0;
+  const r3 = await br.syncNow(db);
+  assert.equal(r3.updated, 1);
+  assert.deepEqual(fake.calls.filter(c => c.a === 'deviceList').map(c => c.p.inspid), ['6001']);
+  assert.equal(db.prepare("SELECT result FROM inspection_reports WHERE external_id = 'P1-6001'").get().result, 'deficiencies');
+
+  // The office files the unmatched one by hand; its devices stay linked.
+  const filed = await owner.post(`/api/buildingreports/inbox/${review[0].id}/import`, { customer_id: ids.lakeside, deficiencies: [] });
+  assert.equal(filed.status, 200, JSON.stringify(filed.data));
+  assert.deepEqual(JSON.parse(db.prepare('SELECT external_meta FROM inspection_reports WHERE id = ?').get(filed.data.id).external_meta).inspection_id, '5002');
+
+  // Sync now from the screen runs in the background.
+  setSetting(db, 'br_last_poll', String(Date.now()));
+  const bg = await owner.post('/api/buildingreports/sync');
+  assert.equal(bg.data.started, true);
+  await br.syncNow(db);
+  assert.ok((await owner.get('/api/buildingreports/status')).data.log.some(l => l.direction === 'sync' && /inspections? in/.test(l.summary)));
+});
+
+test('BuildingReports’ hourly allowance: requests stop at 200 and the rest wait', async () => {
+  brapi.resetAllowance();
+  const c = brapi.brClient({ base: 'https://api.example.test/api', userid: 'covenant-api', password: 'br-pass' });
+  await c.login();
+  for (let i = 1; i < 200; i++) await c.call('userInfo', { userid: 'u' });
+  await assert.rejects(c.call('userInfo', { userid: 'u' }), brapi.BudgetSpent);
+  brapi.resetAllowance();
 });
 
 test('buildings CSV for loading into BuildingReports', async () => {

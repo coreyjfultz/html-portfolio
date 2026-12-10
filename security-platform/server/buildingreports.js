@@ -9,9 +9,10 @@
 //  * Report pickup (works without anything from BuildingReports): add the Covenant pickup
 //    address as a recipient on BuildingReports' report emails, or upload the PDF. Claude reads
 //    each report. Anything it can't match waits on the review list.
-//  * API (two-way): buildings go out to BuildingReports when customers, sites or fire systems
-//    change; finished inspections come back every few minutes. BuildingReports gives out its API
-//    specification on request; the request calls plug in at API below. Tests use a fake one.
+//  * API (two-way, their Integration API, see brapi.js): finished inspections come in with every
+//    device result; customers' addresses and phone numbers go out to the linked BuildingReports
+//    buildings; when the follow-up job for deficiencies is completed, the failed devices are
+//    marked fixed in BuildingReports.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -22,6 +23,7 @@ import { HttpError, create, update, registerHooks, assertCustomerVisible, nowLoc
 import { audit, decrypt, encrypt } from './security.js';
 import { extractInspectionReport, aiConfigured } from './extract.js';
 import { parseInboundEmail, fileTypeOf } from './receiving.js';
+import { APPS, DEFAULT_BASE, BudgetSpent, brClient, find, kids, child, txt, record, toXml, el, brDay, brStamp, callsThisHour } from './brapi.js';
 
 const MANAGE = G.manage;
 const OFFICE = [...new Set([...G.manage, ...G.customers])]; // the office: managers and whoever looks after customers
@@ -35,31 +37,19 @@ export const CONNECTORS = {
   api: { label: 'BuildingReports API (two-way sync)', two_way: true },
 };
 
-// ---------------------------------------------------------------- the API connector
-/**
- * The BuildingReports request calls. All async:
- *   pushBuilding(cfg, building)        -> { id }    create or update a building; id = their building ID
- *   fetchInspections(cfg, since)       -> [inspection, …] finished since `since` (ISO time, '' = all)
- *                                          inspection: { id, building_id, building_name, customer_name, address, city, state, zip,
- *                                          inspection_date, report_type, inspector_name, result, deficiencies: [{what, where, note}],
- *                                          devices_tested, devices_failed, summary, report_url, updated_at }
- *   fetchPdf(cfg, inspection)          -> Buffer | null (optional)
- * cfg = { base, key, account }. BuildingReports hands out the API specification on request;
- * until it's filled in here the sync says so instead of guessing at their endpoints.
- */
-let API = null;
-export function setApiConnector(impl) { API = impl; }
-export const apiReady = () => !!API;
-
 let extractor = extractInspectionReport;
 export function setReportExtractor(fn) { extractor = fn || extractInspectionReport; }
 
 function cfgOf(db) {
   const s = getSettings(db);
-  let key = '';
-  try { key = s.br_api_key ? decrypt(s.br_api_key) : ''; } catch { key = ''; }
-  return { base: (process.env.BR_API_BASE || s.br_api_base || '').replace(/\/+$/, ''), key: process.env.BR_API_KEY || key, account: s.br_account };
+  let password = '';
+  try { password = s.br_api_key ? decrypt(s.br_api_key) : ''; } catch { password = ''; }
+  return { base: (process.env.BR_API_BASE || s.br_api_base || DEFAULT_BASE).replace(/\/+$/, ''), userid: process.env.BR_API_USER || s.br_account || '',
+    password: process.env.BR_API_PASSWORD || password, org: s.br_org_id || '' };
 }
+const appsOf = s => String(s.br_apps || '').split(',').map(x => x.trim()).filter(a => APPS[a]);
+/** Minutes between checks for new inspections: one check is one request per app, and BuildingReports allows 4 an hour. */
+export const pollEvery = s => Math.min(1440, Math.max(Number(s.br_poll_minutes) || 60, 15 * Math.max(1, appsOf(s).length)));
 const usingApi = s => s.br_enabled === '1' && s.br_connector === 'api';
 
 function log(db, direction, summary, ok = true) {
@@ -181,7 +171,7 @@ export function normalize(i) {
   const type = TYPE_ALIASES[String(i.report_type || '').toLowerCase()] || 'other';
   const result = ['pass', 'deficiencies', 'fail'].includes(i.result) ? i.result : null;
   const defs = (Array.isArray(i.deficiencies) ? i.deficiencies : []).slice(0, 500)
-    .map(d => (typeof d === 'string' ? { what: d } : d)).map(d => ({ what: clean(d.what, 300), where: clean(d.where, 200), note: clean(d.note, 500) })).filter(d => d.what);
+    .map(d => (typeof d === 'string' ? { what: d } : d)).map(d => ({ what: clean(d.what, 300), where: clean(d.where, 200), note: clean(d.note, 500), ...(d.scan ? { scan: clean(d.scan, 60) } : {}) })).filter(d => d.what);
   return {
     external_id: clean(i.id ?? i.external_id ?? i.report_number, 100) || null, building_id: clean(i.building_id, 100) || null,
     building_name: clean(i.building_name), customer_name: clean(i.customer_name), address: clean(i.address), city: clean(i.city, 100), state: clean(i.state, 40), zip: clean(i.zip, 20),
@@ -197,7 +187,7 @@ export function normalize(i) {
  * File one finished BuildingReports inspection. `where` = { customer_id, site_id } when a person chose it.
  * Returns { id } | { duplicate: id } | { needs_match: reason }.
  */
-export function importInspection(db, raw, { where = null, pdfKey = null, user = { name: 'BuildingReports' } } = {}) {
+export function importInspection(db, raw, { where = null, pdfKey = null, meta = null, user = { name: 'BuildingReports' } } = {}) {
   const n = normalize(raw);
   if (n.external_id) {
     const dup = db.prepare("SELECT * FROM inspection_reports WHERE source = 'buildingreports' AND external_id = ?").get(n.external_id);
@@ -230,13 +220,13 @@ export function importInspection(db, raw, { where = null, pdfKey = null, user = 
     }
     const counts = n.devices_tested != null ? `${n.devices_tested} device${n.devices_tested === 1 ? '' : 's'} tested${n.devices_failed != null ? `, ${n.devices_failed} failed` : ''}.` : '';
     const id = Number(db.prepare(`INSERT INTO inspection_reports (number, token, customer_id, site_id, service_call_id, fire_system_id, report_type, frequency, status, result, inspection_date,
-        inspector_name, ahj, ahj_email, contact_name, notes, completed_at, completed_by, created_by, updated_at, source, external_id, external_url, pdf_key, external_deficiencies)
-      VALUES (?,?,?,?,?,?,?,?,'completed',?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'),'buildingreports',?,?,?,?)`).run(
+        inspector_name, ahj, ahj_email, contact_name, notes, completed_at, completed_by, created_by, updated_at, source, external_id, external_url, pdf_key, external_deficiencies, external_meta)
+      VALUES (?,?,?,?,?,?,?,?,'completed',?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'),'buildingreports',?,?,?,?,?)`).run(
       Number(nextNumber(db, 'inspection_next_number')), crypto.randomBytes(24).toString('base64url'), customer.id, site?.id || null, job?.id || null, system?.id || null,
       n.report_type, t.frequencies[0], n.result, n.inspection_date, n.inspector_name || null,
       site?.report_agency || customer.report_agency || null, site?.report_agency_email || customer.report_agency_email || null, customer.name,
       [n.summary, counts].filter(Boolean).join(' ') || null, nowLocal(), 'BuildingReports', user.name,
-      n.external_id, n.report_url, pdfKey, JSON.stringify(n.deficiencies)).lastInsertRowid);
+      n.external_id, n.report_url, pdfKey, JSON.stringify(n.deficiencies), meta ? JSON.stringify(meta) : null).lastInsertRowid);
     // The system's inspection dates move on (never backwards).
     if (system && (!system.last_inspection || system.last_inspection < n.inspection_date)) update(db, 'fire_systems', system.id, { last_inspection: n.inspection_date }, sysUser);
     if (n.report_type === 'extinguishers') {
@@ -337,77 +327,318 @@ export function queueInbox(db, ids) {
 }
 
 // ---------------------------------------------------------------- two-way sync (API)
-let running = null;
-export async function syncNow(db) {
-  if (running) return running;
-  running = (async () => {
-    const s = getSettings(db);
-    if (!usingApi(s)) return { skipped: 'The BuildingReports API isn’t turned on' };
-    if (!API) {
-      const msg = 'Waiting on BuildingReports: their API specification is needed before the API sync can run. Report pickup keeps working meanwhile.';
-      log(db, 'sync', msg, false);
-      throw new HttpError(409, msg);
-    }
-    const cfg = cfgOf(db);
-    if (!cfg.key) throw new HttpError(400, 'Add the BuildingReports API key');
-    const out = { sent: 0, failed: 0, received: 0, needs_review: 0, duplicates: 0 };
-    // 1. Buildings out
-    for (const q of db.prepare('SELECT * FROM br_queue WHERE attempts < 10 ORDER BY id LIMIT 200').all()) {
-      const b = buildingFor(db, q.entity, q.local_id);
-      if (!b || (!b.br_id && !hasFireWork(db, b.customer_id, b.site_id))) { db.prepare('DELETE FROM br_queue WHERE id = ?').run(q.id); continue; }
-      try {
-        const r = await API.pushBuilding(cfg, b);
-        const newId = clean(r?.id, 100);
-        if (newId && newId !== b.br_id) db.prepare(`UPDATE ${q.entity === 'locations' ? 'locations' : 'customers'} SET br_building_id = ? WHERE id = ?`).run(newId, q.local_id);
-        db.prepare('DELETE FROM br_queue WHERE id = ?').run(q.id);
-        log(db, 'out', `${b.br_id ? 'Updated' : 'Added'} ${b.name}`);
-        out.sent++;
-      } catch (e) {
-        db.prepare('UPDATE br_queue SET attempts = attempts + 1, last_error = ? WHERE id = ?').run(String(e.message).slice(0, 300), q.id);
-        log(db, 'out', `${b.name}: ${e.message}`, false);
-        out.failed++;
-      }
-    }
-    // 2. Finished inspections in
-    const since = s.br_last_pull || '';
-    const list = await API.fetchInspections(cfg, since);
-    let newest = since;
-    for (const i of list || []) {
-      if (i.updated_at && String(i.updated_at) > newest) newest = String(i.updated_at);
-      let pdfKey = null;
-      if (API.fetchPdf) {
-        try {
-          const pdf = await API.fetchPdf(cfg, i);
-          if (pdf?.length) { fs.mkdirSync(FILES_DIR, { recursive: true }); pdfKey = `${crypto.randomBytes(12).toString('hex')}.pdf`; fs.writeFileSync(path.join(FILES_DIR, pdfKey), pdf, { mode: 0o600 }); }
-        } catch (e) { log(db, 'in', `PDF for ${i.id}: ${e.message}`, false); }
-      }
-      const r = importInspection(db, i, { pdfKey });
-      if (r.duplicate) out.duplicates++;
-      else if (r.needs_match) {
-        // Keep it for a person to match, like an emailed report.
-        db.prepare("INSERT INTO br_inbox (source, subject, file_name, file_type, file_key, status, extracted, note) VALUES ('api', ?, ?, ?, ?, 'needs review', ?, ?)")
-          .run(clean(`${i.building_name || i.customer_name || 'Building'} ${i.inspection_date || ''}`, 300), pdfKey ? `${i.id || 'report'}.pdf` : null, pdfKey ? 'application/pdf' : null, pdfKey,
-            JSON.stringify({ ...i, report_number: i.id }), r.needs_match);
-        out.needs_review++;
-      } else out.received++;
-    }
-    setSetting(db, 'br_last_pull', newest || new Date().toISOString());
-    setSetting(db, 'br_last_sync', nowLocal());
-    log(db, 'sync', `Sent ${out.sent} building${out.sent === 1 ? '' : 's'}, received ${out.received} inspection${out.received === 1 ? '' : 's'}${out.needs_review ? `, ${out.needs_review} to review` : ''}${out.failed ? `, ${out.failed} failed` : ''}`, !out.failed);
-    return out;
-  })();
-  try { return await running; } finally { running = null; }
+/** Why the API sync can't run yet, or null. */
+export function apiProblem(db) {
+  const s = getSettings(db);
+  if (!usingApi(s)) return 'The BuildingReports API isn’t turned on';
+  const c = cfgOf(db);
+  if (!c.userid || !c.password) return 'Add the BuildingReports API user ID and password';
+  if (!appsOf(s).length) return 'Choose at least one BuildingReports app to bring inspections in from';
+  return null;
 }
 
-export function scheduleBrSync(db) {
-  const tick = () => {
-    const s = getSettings(db);
-    if (!usingApi(s) || !API) return;
-    syncNow(db).catch(e => console.error('BuildingReports sync', e.message));
+/** Log in (and switch to the partner organization, if one is set) to check the details work. */
+export async function testConnection(db) {
+  const c = cfgOf(db);
+  if (!c.userid || !c.password) throw new HttpError(400, 'Add the BuildingReports API user ID and password');
+  try { await brClient(c).login(); } catch (e) { throw new HttpError(400, e.message); }
+  log(db, 'sync', `Connected to BuildingReports as ${c.userid}${c.org ? ` (organization ${c.org})` : ''}`);
+  return { ok: true };
+}
+
+let running = null;
+export const syncRunning = () => !!running;
+/** One full sync. Runs one at a time; a second call while one runs gets the same result. */
+export function syncNow(db) {
+  if (!running) running = runSync(db).finally(() => { running = null; });
+  return running;
+}
+
+async function runSync(db) {
+  const problem = apiProblem(db);
+  if (problem) return { skipped: problem };
+  const s = getSettings(db);
+  const api = brClient(cfgOf(db));
+  const out = { received: 0, updated: 0, needs_review: 0, linked: 0, sent: 0, fixed: 0, failed: 0, later: false };
+  try {
+    // 1. Their building list (one request, every 6 hours): addresses for matching, and buildings linked to customers / sites.
+    if (!s.br_last_buildings || Date.now() - Number(s.br_last_buildings) > 6 * 3600e3) {
+      out.linked = await pullBuildings(db, api);
+      setSetting(db, 'br_last_buildings', String(Date.now()));
+    }
+    // 2. Finished inspections in, no more often than their limit allows.
+    const wait = Number(s.br_last_poll || 0) + pollEvery(s) * 60e3 - 30e3 - Date.now();
+    if (wait <= 0) await pullInspections(db, api, s, out);
+    else out.next_check_minutes = Math.ceil(wait / 60e3);
+    // 3. Devices fixed on follow-up jobs, out.
+    await pushFixes(db, api, out);
+    // 4. Customer / site details out to their linked buildings.
+    await pushBuildings(db, api, out);
+  } catch (e) {
+    if (!(e instanceof BudgetSpent)) {
+      log(db, 'sync', e.message, false);
+      setSetting(db, 'br_last_sync', nowLocal());
+      throw e instanceof HttpError ? e : new HttpError(502, e.message);
+    }
+    out.later = true;
+  }
+  setSetting(db, 'br_last_sync', nowLocal());
+  const parts = [
+    `${out.received} inspection${out.received === 1 ? '' : 's'} in`, out.updated && `${out.updated} updated`, out.needs_review && `${out.needs_review} to review`,
+    out.linked && `${out.linked} building${out.linked === 1 ? '' : 's'} linked`, out.sent && `${out.sent} building${out.sent === 1 ? '' : 's'} updated in BuildingReports`,
+    out.fixed && `${out.fixed} repair${out.fixed === 1 ? '' : 's'} marked fixed`, out.failed && `${out.failed} failed`, out.later && 'the rest next time (hourly limit)',
+  ].filter(Boolean);
+  log(db, 'sync', parts.join(', '), !out.failed);
+  return out;
+}
+
+// ---- buildings
+async function pullBuildings(db, api) {
+  const res = await api.call('buildingList');
+  const list = kids(find(res, 'buildinglist'), 'building').map(record).filter(b => b.buildingid);
+  const up = db.prepare(`INSERT INTO br_buildings (id, name, account, address, city, state, zip, identifier, seen_at) VALUES (?,?,?,?,?,?,?,?,datetime('now','localtime'))
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, account = excluded.account, address = excluded.address, city = excluded.city, state = excluded.state,
+      zip = excluded.zip, identifier = excluded.identifier, seen_at = excluded.seen_at`);
+  let linked = 0;
+  tx(db, () => {
+    for (const b of list) {
+      up.run(clean(b.buildingid, 100), clean(b.name), clean(b.accountname), clean(b.address), clean(b.city, 100), clean(b.state, 40), clean(b.zipcode, 20), clean(b.identifier, 100));
+      linked += linkBuilding(db, b);
+    }
+  });
+  return linked;
+}
+
+/** Link one of their buildings to a customer / site: by the Covenant ID we wrote on it, else by address (never by name alone). */
+function linkBuilding(db, b) {
+  const id = clean(b.buildingid, 100);
+  if (db.prepare('SELECT 1 FROM locations WHERE br_building_id = ? UNION ALL SELECT 1 FROM customers WHERE br_building_id = ?').get(id, id)) return 0;
+  const ours = /^(site|customer)-(\d+)$/.exec(String(b.identifier || '').trim());
+  let target = ours ? (ours[1] === 'site' ? { site_id: Number(ours[2]) } : { customer_id: Number(ours[2]) }) : null;
+  if (!target) {
+    const m = matchBuilding(db, { address: b.address, zip: b.zipcode });
+    if (m?.how === 'address') target = m.site_id ? { site_id: m.site_id } : { customer_id: m.customer_id };
+  }
+  if (!target) return 0;
+  const [table, localId] = target.site_id ? ['locations', target.site_id] : ['customers', target.customer_id];
+  if (!db.prepare(`UPDATE ${table} SET br_building_id = ? WHERE id = ? AND COALESCE(br_building_id,'') = ''`).run(id, localId).changes) return 0;
+  db.prepare('INSERT OR IGNORE INTO br_queue (entity, local_id) VALUES (?, ?)').run(table, localId); // write our ID and details on it
+  log(db, 'in', `Linked BuildingReports building ${id} (${clean(b.name) || 'no name'}) to ${buildingFor(db, table, localId)?.name}`);
+  return 1;
+}
+
+const digits = v => String(v || '').replace(/\D/g, '');
+/** Put Covenant's address, phone and ID on their building record. Their building name is left as their inspectors know it. */
+export function applyBuilding(node, b) {
+  const changes = [];
+  const set = (tag, value, label, same = (x, y) => x.toLowerCase() === y.toLowerCase()) => {
+    const v = String(value || '').trim();
+    if (!v) return; // never blank out something they have
+    let c = child(node, tag);
+    if (c?.children.length) return;
+    if (c && same(c.text.trim(), v)) return;
+    if (!c) node.children.push(c = el(tag));
+    c.text = v;
+    changes.push(label);
   };
-  const every = Math.max(5, Number(getSettings(db).br_poll_minutes) || 15) * 60e3;
-  setTimeout(tick, 60e3).unref();
-  setInterval(tick, every).unref();
+  set('address', b.address, 'address');
+  set('city', b.city, 'city');
+  set('state', b.state, 'state');
+  set('zipcode', b.zip, 'ZIP', (x, y) => x.slice(0, 5) === y.slice(0, 5));
+  set('voicephone', b.phone, 'phone', (x, y) => digits(x).slice(-10) === digits(y).slice(-10));
+  const ident = txt(node, 'identifier');
+  if (!ident || /^(site|customer)-\d+$/.test(ident)) set('identifier', b.key, 'Covenant ID');
+  if (!txt(node, 'name')) set('name', b.name, 'name');
+  return changes;
+}
+
+async function pushBuildings(db, api, out) {
+  for (const q of db.prepare('SELECT * FROM br_queue WHERE attempts < 10 ORDER BY id LIMIT 100').all()) {
+    const b = buildingFor(db, q.entity, q.local_id);
+    // Their API edits buildings but doesn't create them: one that isn't in BuildingReports yet shows on the status page.
+    if (!b?.br_id) { db.prepare('DELETE FROM br_queue WHERE id = ?').run(q.id); continue; }
+    try {
+      const info = find(await api.call('buildingInfo', { buildingid: b.br_id }, { loop: true }), 'building');
+      if (!info) throw new Error(`building ${b.br_id} wasn’t found in BuildingReports`);
+      const changes = applyBuilding(info, b);
+      if (changes.length) {
+        await api.call('buildingEdit', { buildingid: b.br_id, name: txt(info, 'name'), xml: toXml(info) }, { loop: true });
+        log(db, 'out', `${b.name}: ${changes.join(', ')} updated in BuildingReports`);
+        out.sent++;
+      }
+      db.prepare('DELETE FROM br_queue WHERE id = ?').run(q.id);
+    } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
+      db.prepare('UPDATE br_queue SET attempts = attempts + 1, last_error = ? WHERE id = ?').run(String(e.message).slice(0, 300), q.id);
+      log(db, 'out', `${b.name}: ${e.message}`, false);
+      out.failed++;
+    }
+  }
+}
+
+// ---- inspections
+const yes = v => /^(1|true|t|y|yes|pass|passed)$/i.test(String(v ?? '').trim());
+const no = v => /^(0|false|f|n|no|fail|failed)$/i.test(String(v ?? '').trim());
+
+/** One of their inspections (with its devices, and their building record if we have it) in the shape importInspection takes. */
+export function fromApi(app, i, devices = [], building = {}, inspector = '') {
+  const failed = devices.filter(d => no(d.passed));
+  const tested = devices.filter(d => yes(d.tested) || yes(d.passed) || no(d.passed));
+  let type = APPS[app]?.type || 'other';
+  // SafetyScan covers extinguishers and emergency / exit lights: file it by what was actually inspected.
+  if (app === 'E1' && devices.length && !devices.some(d => /extinguish/i.test(d.devicetype || '')) && devices.some(d => /light|exit/i.test(d.devicetype || ''))) type = 'emergency_lighting';
+  const flag = String(i.statusflag || '').trim().toUpperCase();
+  const result = failed.length ? 'deficiencies' : tested.length ? 'pass' : flag === 'GREEN' ? 'pass' : ['RED', 'YELLOW'].includes(flag) ? 'deficiencies' : null;
+  const where = d => [d.location, /^\d+$/.test(d.floor || '') ? `floor ${d.floor}` : d.floor, d.areasuite, d.direction].filter(Boolean).join(', ');
+  return {
+    id: `${app}-${i.inspectionid}`, building_id: i.buildingid, building_name: i.buildingname, customer_name: i.accountname,
+    address: building.address, city: building.city, state: building.state, zip: building.zip,
+    inspection_date: brDay(i.enddate) || brDay(i.startdate), report_type: type, inspector_name: inspector || i.userid, result,
+    deficiencies: failed.map(d => ({ what: `${[d.devicetype, d.description].filter(Boolean).join(' — ') || 'Device'} failed`, where: where(d), note: [d.comment, d.solution, d.note].filter(Boolean).join(' — '), scan: d.scannumber })),
+    devices_tested: devices.length ? tested.length : null, devices_failed: devices.length ? failed.length : null,
+    summary: `Inspected with BuildingReports ${APPS[app]?.name || app}.`,
+  };
+}
+
+const inspectors = new Map(); // their user ID → name, so each inspector is looked up once
+async function inspectorName(api, userid) {
+  if (!userid) return '';
+  if (!inspectors.has(userid)) {
+    try {
+      const u = find(await api.call('userInfo', { userid }, { loop: true }), 'user');
+      inspectors.set(userid, [txt(u, 'firstname'), txt(u, 'lastname')].filter(Boolean).join(' ') || userid);
+    } catch (e) { if (e instanceof BudgetSpent) throw e; inspectors.set(userid, userid); }
+  }
+  return inspectors.get(userid);
+}
+
+async function pullInspections(db, api, s, out) {
+  const started = Date.now();
+  setSetting(db, 'br_last_poll', String(started));
+  // First time: the last 30 days. After that: since the last complete check, with a day's overlap (anything already filed is skipped).
+  const from = s.br_last_pull || brStamp(new Date(started - 30 * 864e5));
+  let complete = true;
+  const seen = db.prepare('SELECT synced FROM br_seen WHERE key = ?');
+  const mark = db.prepare("INSERT INTO br_seen (key, synced) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET synced = excluded.synced, at = datetime('now','localtime')");
+  try {
+    for (const app of appsOf(s)) {
+      const list = kids(find(await api.call('inspectionList', { appid: app, datefrom: from }), 'inspectionlist'), 'inspection').map(record);
+      for (const i of list) {
+        if (!i.inspectionid || !brDay(i.enddate)) continue; // still in progress: it comes back when it's finished
+        const key = `${app}-${i.inspectionid}`;
+        const stamp = String(i.synchronizeddate || i.enddate);
+        if (seen.get(key)?.synced === stamp) continue;
+        try {
+          await takeInspection(db, api, s, app, i, out);
+          mark.run(key, stamp);
+        } catch (e) {
+          if (e instanceof BudgetSpent) throw e;
+          complete = false;
+          out.failed++;
+          log(db, 'in', `${APPS[app].name} inspection ${i.inspectionid} (${i.buildingname || i.buildingid}): ${e.message}`, false);
+        }
+      }
+    }
+  } catch (e) {
+    if (e instanceof BudgetSpent) complete = false;
+    throw e;
+  } finally {
+    if (complete) setSetting(db, 'br_last_pull', brStamp(new Date(started - 864e5)));
+  }
+}
+
+async function takeInspection(db, api, s, app, i, out) {
+  const devices = kids(find(await api.call('deviceList', { appid: app, inspid: i.inspectionid, buildingid: i.buildingid }, { loop: true }), 'devicelist'), 'device').map(record);
+  const building = db.prepare('SELECT * FROM br_buildings WHERE id = ?').get(String(i.buildingid || '')) || {};
+  const raw = fromApi(app, i, devices, building, await inspectorName(api, i.userid));
+  const meta = { app, inspection_id: String(i.inspectionid), building_id: String(i.buildingid || '') };
+  const r = importInspection(db, raw, { meta });
+  if (r.duplicate) return;
+  if (r.needs_match) {
+    // Kept for a person to match, like an emailed report (once: a later sync updates the same entry).
+    const extracted = JSON.stringify({ ...raw, report_number: raw.id, meta });
+    const prev = db.prepare("SELECT id FROM br_inbox WHERE source = 'api' AND status IN ('needs review','error') AND json_extract(extracted, '$.id') = ?").get(raw.id);
+    if (prev) db.prepare('UPDATE br_inbox SET extracted = ?, note = ? WHERE id = ?').run(extracted, r.needs_match, prev.id);
+    else {
+      db.prepare("INSERT INTO br_inbox (source, subject, status, extracted, note) VALUES ('api', ?, 'needs review', ?, ?)")
+        .run(clean(`${raw.building_name || raw.customer_name || 'Building'} ${raw.inspection_date || ''}`, 300), extracted, r.needs_match);
+      out.needs_review++;
+    }
+    return;
+  }
+  if (r.updated) out.updated++; else out.received++;
+  await shareLink(db, api, s, app, i, r.id);
+}
+
+/** Optional: a BuildingReports share token, so the customer's report links to BuildingReports' full report. */
+async function shareLink(db, api, s, app, i, reportId) {
+  const tpl = s.br_report_link || '';
+  if (!/^https:\/\/\S+\{token\}/.test(tpl) || db.prepare('SELECT external_url FROM inspection_reports WHERE id = ?').get(reportId)?.external_url) return;
+  try {
+    const t = find(await api.call('shareTokenInspectionSave', { appid: app, inspectionid: i.inspectionid, requireslogin: 'false' }, { loop: true }), 'sharetoken');
+    const token = txt(t, 'token');
+    if (token) db.prepare('UPDATE inspection_reports SET external_url = ? WHERE id = ?').run(tpl.replace('{token}', encodeURIComponent(token)).slice(0, 500), reportId);
+  } catch (e) { if (e instanceof BudgetSpent) throw e; log(db, 'in', `Share link for ${app}-${i.inspectionid}: ${e.message}`, false); }
+}
+
+// ---- repairs: the follow-up job for deficiencies is done → mark those devices fixed in BuildingReports
+registerHooks('service_calls', {
+  afterSave(db, row, { existing } = {}) {
+    try {
+      if (row.status !== 'completed' || existing?.status === 'completed') return;
+      const s = getSettings(db);
+      if (!usingApi(s) || s.br_mark_fixed !== '1') return;
+      for (const r of db.prepare("SELECT id FROM inspection_reports WHERE followup_call_id = ? AND source = 'buildingreports' AND external_meta IS NOT NULL").all(row.id)) {
+        db.prepare('INSERT OR IGNORE INTO br_fixes (report_id, service_date) VALUES (?, ?)').run(r.id, row.completed_at || nowLocal());
+      }
+    } catch (e) { console.error('BuildingReports repairs', e.message); }
+  },
+});
+
+const serviceDate = v => { const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?/.exec(String(v || '')); return m ? `${m[1]} ${m[2]}${m[3] || ':00'}` : ''; };
+async function pushFixes(db, api, out) {
+  for (const f of db.prepare('SELECT f.*, i.number, i.external_meta, i.external_deficiencies FROM br_fixes f JOIN inspection_reports i ON i.id = f.report_id WHERE f.attempts < 10 ORDER BY f.id LIMIT 50').all()) {
+    const meta = json(f.external_meta, {}) || {};
+    const scans = [...new Set((json(f.external_deficiencies, []) || []).map(d => d.scan).filter(Boolean))];
+    if (!meta.app || !meta.inspection_id || !scans.length) { db.prepare('DELETE FROM br_fixes WHERE id = ?').run(f.id); continue; }
+    const when = serviceDate(f.service_date);
+    // Their documented request body: the inspection, then the devices (by barcode) with the service date.
+    const xml = [el('appid', meta.app), el('buildingid', meta.building_id), el('inspectionid', meta.inspection_id), el('userid'),
+      el('devicelist', scans.map(sc => el('device', el('scannumber', sc), el('servicedate', when))))].map(toXml).join('');
+    try {
+      await api.call('markDevicesAsFixed', { appid: meta.app, inspectionid: meta.inspection_id, buildingid: meta.building_id, xml }, { loop: true });
+      db.prepare('DELETE FROM br_fixes WHERE id = ?').run(f.id);
+      log(db, 'out', `FIR-${f.number}: ${scans.length} device${scans.length === 1 ? '' : 's'} marked fixed in BuildingReports`);
+      out.fixed++;
+    } catch (e) {
+      if (e instanceof BudgetSpent) throw e;
+      db.prepare('UPDATE br_fixes SET attempts = attempts + 1, last_error = ? WHERE id = ?').run(String(e.message).slice(0, 300), f.id);
+      log(db, 'out', `FIR-${f.number}: ${e.message}`, false);
+      out.failed++;
+    }
+  }
+}
+
+/** Checks at random minutes and seconds (BuildingReports asks that nobody polls on the hour or quarter hour). */
+export function scheduleBrSync(db) {
+  const next = first => {
+    const mins = first ? 2 + Math.random() * 5 : pollEvery(getSettings(db)) + Math.random() * 5;
+    setTimeout(() => {
+      if (apiProblem(db)) return next(false);
+      syncNow(db).catch(e => console.error('BuildingReports sync', e.message)).finally(() => next(false));
+    }, mins * 60e3).unref();
+  };
+  next(true);
+}
+
+/** Buildings with fire work that aren't linked to a BuildingReports building. */
+function unlinked(db) {
+  let n = 0;
+  for (const l of db.prepare("SELECT id, customer_id FROM locations WHERE active = 1 AND COALESCE(br_building_id,'') = ''").all()) if (hasFireWork(db, l.customer_id, l.id)) n++;
+  for (const c of db.prepare("SELECT id FROM customers WHERE COALESCE(status,'') <> 'inactive' AND COALESCE(br_building_id,'') = ''").all()) {
+    if (db.prepare(`SELECT 1 FROM fire_systems WHERE customer_id = ? AND site_id IS NULL UNION ALL SELECT 1 FROM extinguishers WHERE customer_id = ? AND site_id IS NULL AND status <> 'removed' LIMIT 1`).get(c.id, c.id)) n++;
+  }
+  return n;
 }
 
 // ---------------------------------------------------------------- export (buildings → CSV)
@@ -431,12 +662,17 @@ export function registerBuildingReportsRoutes(r, { baseUrl }) {
     const c = k => db.prepare(`SELECT COUNT(*) AS n FROM br_inbox WHERE status = ?`).get(k).n;
     const linked = db.prepare("SELECT (SELECT COUNT(*) FROM locations WHERE COALESCE(br_building_id,'') <> '') + (SELECT COUNT(*) FROM customers WHERE COALESCE(br_building_id,'') <> '') AS n").get().n;
     return {
-      enabled: s.br_enabled === '1', connector: s.br_connector, connectors: CONNECTORS, api_ready: !!API, api_base: s.br_api_base, account: s.br_account,
-      api_key_set: !!(s.br_api_key || process.env.BR_API_KEY), poll_minutes: s.br_poll_minutes, followup: s.br_followup === '1',
-      ai: aiConfigured() || extractor !== extractInspectionReport,
+      enabled: s.br_enabled === '1', connector: s.br_connector, connectors: CONNECTORS, apps: APPS, chosen_apps: appsOf(s),
+      api_base: s.br_api_base, default_base: DEFAULT_BASE, account: s.br_account, org_id: s.br_org_id,
+      api_key_set: !!(s.br_api_key || process.env.BR_API_PASSWORD), poll_minutes: s.br_poll_minutes, poll_every: pollEvery(s),
+      followup: s.br_followup === '1', mark_fixed: s.br_mark_fixed === '1', report_link: s.br_report_link,
+      ai: aiConfigured() || extractor !== extractInspectionReport, problem: usingApi(s) ? apiProblem(db) : null, running: syncRunning(),
       pickup_url: `${baseUrl(db, req)}/api/inbound/buildingreports/${s.br_inbound_token}`,
       queue: db.prepare('SELECT COUNT(*) AS n FROM br_queue').get().n, queue_errors: db.prepare('SELECT COUNT(*) AS n FROM br_queue WHERE attempts > 0').get().n,
-      last_sync: s.br_last_sync || null, linked,
+      fixes: db.prepare('SELECT COUNT(*) AS n FROM br_fixes').get().n, calls_this_hour: callsThisHour(),
+      last_sync: s.br_last_sync || null, linked, not_linked: unlinked(db),
+      their_buildings: db.prepare('SELECT COUNT(*) AS n FROM br_buildings').get().n,
+      their_unlinked: db.prepare("SELECT COUNT(*) AS n FROM br_buildings b WHERE NOT EXISTS (SELECT 1 FROM locations WHERE br_building_id = b.id) AND NOT EXISTS (SELECT 1 FROM customers WHERE br_building_id = b.id)").get().n,
       inbox: { review: c('needs review') + c('error'), imported: c('imported') },
       reports: db.prepare("SELECT COUNT(*) AS n FROM inspection_reports WHERE source = 'buildingreports'").get().n,
       log: db.prepare('SELECT * FROM br_log ORDER BY id DESC LIMIT 40').all(),
@@ -453,12 +689,21 @@ export function registerBuildingReportsRoutes(r, { baseUrl }) {
       put('br_api_base', b);
     }
     if ('account' in body) put('br_account', clean(body.account, 120));
+    if ('org_id' in body) put('br_org_id', clean(body.org_id, 60));
     if (body.api_key) put('br_api_key', encrypt(clean(body.api_key, 500)));
-    if ('poll_minutes' in body) put('br_poll_minutes', String(Math.min(240, Math.max(5, Number(body.poll_minutes) || 15))));
+    if (Array.isArray(body.apps)) put('br_apps', body.apps.filter(a => APPS[a]).join(','));
+    if ('poll_minutes' in body) put('br_poll_minutes', String(Math.min(1440, Math.max(15, Number(body.poll_minutes) || 60))));
+    if ('mark_fixed' in body) put('br_mark_fixed', body.mark_fixed ? '1' : '0');
+    if ('report_link' in body) {
+      const t = clean(body.report_link, 300);
+      if (t && !/^https:\/\/\S+\{token\}/.test(t)) throw new HttpError(400, 'The report link must start with https:// and contain {token}');
+      put('br_report_link', t);
+    }
     if ('followup' in body) put('br_followup', body.followup ? '1' : '0');
     const now = getSettings(db);
-    // Turning the API on for the first time: send every building with fire work.
+    // Turning the API on: bring the details of every linked building up to date, and look at their building list straight away.
     let queued = 0;
+    if (usingApi(now) && (!usingApi(s) || now.br_account !== s.br_account || now.br_org_id !== s.br_org_id)) setSetting(db, 'br_last_buildings', '');
     if (usingApi(now) && !usingApi(s)) queued = queueAll(db);
     audit(db, user, 'BuildingReports settings', 'settings', null, `${now.br_enabled === '1' ? 'on' : 'off'}, ${now.br_connector}`);
     return { ok: true, queued };
@@ -468,7 +713,15 @@ export function registerBuildingReportsRoutes(r, { baseUrl }) {
     audit(db, user, 'new BuildingReports pickup address', 'settings', null);
     return { ok: true };
   });
-  r('POST', '/api/buildingreports/sync', MANAGE, async ({ db }) => syncNow(db));
+  r('POST', '/api/buildingreports/test', MANAGE, async ({ db }) => testConnection(db));
+  // A full sync can take a while (their limits space requests 2–5 seconds apart), so it runs in the background; the Activity list shows how it went.
+  r('POST', '/api/buildingreports/sync', MANAGE, ({ db }) => {
+    const problem = apiProblem(db);
+    if (problem) throw new HttpError(400, problem);
+    const already = syncRunning();
+    syncNow(db).catch(e => console.error('BuildingReports sync', e.message));
+    return { started: true, already };
+  });
   r('POST', '/api/buildingreports/queue-all', MANAGE, ({ db, user }) => {
     const n = queueAll(db);
     audit(db, user, 'BuildingReports: send all buildings', 'settings', null, `${n} queued`);
@@ -512,9 +765,12 @@ export function registerBuildingReportsRoutes(r, { baseUrl }) {
     if (row.status === 'imported') throw new HttpError(409, 'Already filed');
     assertCustomerVisible(db, user, Number(body.customer_id));
     const ex = json(row.extracted, {}) || {};
+    // Lines the office left as they were keep their device barcodes (so the repair can be marked fixed in BuildingReports).
+    const line = d => [d.what, d.where && `(${d.where})`, d.note && `— ${d.note}`].filter(Boolean).join(' ');
+    const known = new Map((Array.isArray(ex.deficiencies) ? ex.deficiencies : []).filter(d => d && typeof d === 'object').map(d => [line(d), d]));
     const merged = { ...ex, id: body.report_number ?? ex.report_number ?? ex.id, ...pick(body, ['inspection_date', 'report_type', 'result', 'inspector_name', 'summary', 'building_id', 'devices_tested', 'devices_failed']),
-      ...(Array.isArray(body.deficiencies) ? { deficiencies: body.deficiencies } : {}) };
-    const r2 = importInspection(db, merged, { where: { customer_id: body.customer_id, site_id: body.site_id }, pdfKey: row.file_key, user });
+      ...(Array.isArray(body.deficiencies) ? { deficiencies: body.deficiencies.map(d => known.get(String(d?.what ?? d)) || d) } : {}) };
+    const r2 = importInspection(db, merged, { where: { customer_id: body.customer_id, site_id: body.site_id }, pdfKey: row.file_key, meta: ex.meta || null, user });
     if (r2.needs_match) throw new HttpError(400, r2.needs_match);
     if (r2.duplicate) {
       db.prepare("UPDATE br_inbox SET status = 'duplicate', report_id = ?, note = 'This report is already on file.', handled_by = ? WHERE id = ?").run(r2.duplicate, user.name, row.id);

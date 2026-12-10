@@ -163,7 +163,7 @@ The dashboard shows the overdue count; the list can be filtered by customer, typ
 
 ### Inspections done in BuildingReports
 
-If your technicians use **BuildingReports**, their finished reports come in on their own: they're filed on the customer, the system dates move on, deficiencies become a follow-up job, and the BuildingReports PDF is attached. They show in the list with a **BuildingReports** tag. Anything that can't be matched to a customer waits under **Fire inspections → From BuildingReports**. Setup: [20 — BuildingReports](20-integrations.md#buildingreports).
+If your technicians use **BuildingReports**, their finished reports come in on their own: they're filed on the customer, the system dates move on, deficiencies become a follow-up job, and the BuildingReports PDF is attached (report pickup), or every failed device is listed (API). With the API, completing the follow-up job marks those devices fixed in BuildingReports. They show in the list with a **BuildingReports** tag. Anything that can't be matched to a customer waits under **Fire inspections → From BuildingReports**. Setup: [20 — BuildingReports](20-integrations.md#buildingreports).
 
 ---
 

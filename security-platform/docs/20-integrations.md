@@ -189,19 +189,23 @@ Office staff can also **Upload BuildingReports PDFs** on the *From BuildingRepor
 
 ### API (two-way)
 
-BuildingReports has an API. Its specification and keys come from BuildingReports on request: use the integration form on buildingreports.com or call 770-495-1993. Ask for:
+BuildingReports has an Integration API. Ask BuildingReports to turn on API access for your company (integration form on buildingreports.com, or 770-495-1993). Best is a BuildingReports user made just for Covenant. Then in *Settings → BuildingReports*:
 
-- the API specification and how keys / logins work;
-- which records can be read and written (buildings, devices, inspections, deficiencies, PDFs);
-- whether they can notify another system when an inspection is finished;
-- the cost.
+1. Choose **API**, and enter that user's **API user ID** and **API password** (stored encrypted, never shown again). Partner logins that work in several companies' portals also enter the **Organization ID**.
+2. Tick the apps your technicians use: FireScan, SprinklerScan, SuppressionScan, SafetyScan, SecurityScan.
+3. **Test connection**, then **Save**.
 
-Once the requests are filled in for their API, choose **API** in Settings and paste the address, account ID and key. Then:
+What the sync does:
 
-- **Out:** every building with fire systems or extinguishers is sent to BuildingReports, and its building ID is saved here. Changes to a customer, site, fire system or extinguisher send that building again.
-- **In:** finished inspections come back every 15 minutes (adjustable) through the same filing steps as above. **Sync now** runs it straight away.
+- **Inspections in.** Every finished inspection comes in with its device results: how many devices were tested, and each failed device (type, location, floor, comment, solution) as a deficiency. It's filed through the same steps as report pickup: on the customer or site, system dates moved on, follow-up job opened. Inspections still in progress wait until they're finished. A corrected inspection updates the one on file. The first sync brings in the last 30 days.
+- **Buildings linked.** Covenant reads BuildingReports' building list every 6 hours and links each building to a customer or site: by the Covenant ID written on it, or else by address (with the ZIP agreeing). Never by name alone.
+- **Details out.** When a customer, site, fire system or extinguisher changes, its linked BuildingReports building gets Covenant's address, city, state, ZIP, phone and Covenant ID. Covenant never blanks a field, and leaves the building name, contact and notes as BuildingReports has them. It doesn't touch an ID another program put there.
+- **Repairs out.** When the follow-up job for deficiencies is completed, the failed devices are marked fixed in BuildingReports, dated when the job was completed. This can be turned off.
+- **Link to the full report (optional).** Under *Advanced*, enter the web address BuildingReports gives for a shared inspection report, with `{token}` where the share token goes. Each inspection then links to BuildingReports' full report.
 
-Until the API is filled in, the page says *waiting on BuildingReports* and report pickup keeps working. **Download buildings (CSV)** lists every building with fire work and its Covenant ID, for loading into BuildingReports by hand.
+BuildingReports' API can update buildings but not add them. **Download buildings (CSV)** lists every building with fire work and its Covenant ID, for loading new buildings into BuildingReports. Once a building is there, it links on its own. The status box counts buildings on either side that aren't linked yet.
+
+**Limits.** BuildingReports allows each kind of check 4 times an hour, and 200 requests an hour, spaced a few seconds apart. Covenant keeps to that. Each app is one check, so with four apps it looks for new inspections once an hour. Checks run at random minutes. A big first sync carries on over the next hours. **Sync now** runs in the background, and the **Activity** list shows what came in and went out.
 
 ---
 

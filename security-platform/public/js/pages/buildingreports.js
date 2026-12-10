@@ -1,4 +1,4 @@
-// BuildingReports: reports picked up by email / upload waiting to be filed, and the connection settings.
+// BuildingReports: reports waiting to be filed (picked up by email / upload, or from the API), and the connection settings.
 import { html, raw, mount, $, $$, fmtDate, badge, dataTable, openModal, loading, toast, confirmDialog, todayStr } from '../ui.js';
 import { R, GET, POST, PUT } from '../api.js';
 import { refresh } from '../app.js';
@@ -132,11 +132,19 @@ export async function settingsPane(pane) {
             <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="connector" value="email" ${!api ? raw('checked') : ''}> <span>Report pickup — reports emailed or uploaded here (nothing needed from BuildingReports)</span></label>
             <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="connector" value="api" ${api ? raw('checked') : ''}> <span>API — two-way: buildings go to BuildingReports, finished inspections come back automatically</span></label></div>
           <div data-api class="${api ? '' : 'hidden'} stack" style="gap:12px">
-            ${st.api_ready ? '' : html`<div class="note">BuildingReports gives out its API details on request. Ask them (integration form on buildingreports.com, or 770-495-1993) for the API specification and a key. Once the API requests are filled in, the sync starts on its own. Report pickup keeps working meanwhile.</div>`}
-            <div class="field"><label for="br_base">API address</label><input id="br_base" name="api_base" placeholder="https://…" value="${st.api_base || ''}"></div>
-            <div class="field"><label for="br_acct">Account / company ID</label><input id="br_acct" name="account" value="${st.account || ''}"></div>
-            <div class="field"><label for="br_key">API key</label><input id="br_key" name="api_key" type="password" autocomplete="new-password" placeholder="${st.api_key_set ? 'Saved — type to replace' : ''}"></div>
-            <div class="field"><label for="br_poll">Check for new inspections every (minutes)</label><input id="br_poll" name="poll_minutes" type="number" min="5" max="240" value="${st.poll_minutes}"></div>
+            <div class="note">Ask BuildingReports to turn on Integration API access (integration form on buildingreports.com, or 770-495-1993). Best is a user made just for Covenant. Enter that user’s ID and password here.</div>
+            <div class="form-grid">
+              <div class="field"><label for="br_acct">API user ID</label><input id="br_acct" name="account" autocomplete="off" value="${st.account || ''}"></div>
+              <div class="field"><label for="br_key">API password</label><input id="br_key" name="api_key" type="password" autocomplete="new-password" placeholder="${st.api_key_set ? 'Saved — type to replace' : ''}"></div>
+              <div class="field"><label for="br_org">Organization ID <span class="muted">(optional)</span></label><input id="br_org" name="org_id" value="${st.org_id || ''}"><span class="help">Only for partner logins that work in several companies’ portals.</span></div>
+              <div class="field"><label for="br_poll">Check for new inspections every (minutes)</label><input id="br_poll" name="poll_minutes" type="number" min="15" max="1440" value="${st.poll_minutes}"><span class="help">BuildingReports allows 4 checks an hour and each app is one check, so with ${st.chosen_apps.length || 1} app${st.chosen_apps.length === 1 ? '' : 's'} it’s every ${st.poll_every} minutes at most.</span></div>
+            </div>
+            <div class="field"><label>Bring in inspections from</label><div class="row" style="gap:14px;flex-wrap:wrap">${Object.entries(st.apps).map(([k, a]) => html`<label class="row" style="gap:6px"><input type="checkbox" name="apps" value="${k}" ${st.chosen_apps.includes(k) ? raw('checked') : ''}> ${a.name}</label>`)}</div></div>
+            <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" name="mark_fixed" ${st.mark_fixed ? raw('checked') : ''}> <span>When the follow-up job is completed, mark the failed devices fixed in BuildingReports</span></label>
+            <details><summary class="small">Advanced</summary><div class="stack" style="gap:12px;margin-top:10px">
+              <div class="field"><label for="br_base">API address</label><input id="br_base" name="api_base" placeholder="${st.default_base}" value="${st.api_base || ''}"><span class="help">Leave empty for BuildingReports’ own address.</span></div>
+              <div class="field"><label for="br_link">Link to their full report <span class="muted">(optional)</span></label><input id="br_link" name="report_link" placeholder="https://…{token}" value="${st.report_link || ''}"><span class="help">The web address BuildingReports gives for a shared inspection report, with {token} where the share token goes. Each inspection then links to BuildingReports’ full report.</span></div>
+            </div></details>
           </div>
           <label class="row" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" name="followup" ${st.followup ? raw('checked') : ''}> <span>Open a follow-up job for deficiencies (unassigned, for the office to schedule)</span></label>
         </form><div class="row" style="margin-top:16px"><button class="btn primary" data-save>Save</button></div></div></div>
@@ -145,11 +153,13 @@ export async function settingsPane(pane) {
         <div class="card"><div class="card-head"><h2>Status</h2></div><div class="card-body small stack" style="gap:6px">
           <div>Buildings linked: <b>${st.linked}</b> · Reports filed: <b>${st.reports}</b> · <a href="#/inspections/buildingreports">Waiting to review: <b>${st.inbox.review}</b></a></div>
           <div>Reading PDFs automatically: ${st.ai ? badge('on', 'good') : html`${badge('not set up', 'warn')} <span class="muted">add a Claude API key on the server; until then the office fills in each report by hand</span>`}</div>
-          ${api ? html`<div>API: ${st.api_ready ? badge('ready', 'good') : badge('waiting on BuildingReports', 'warn')} · Buildings waiting to send: <b>${st.queue}</b>${st.queue_errors ? html` (${st.queue_errors} with errors)` : ''} · Last sync: ${st.last_sync || 'never'}</div>` : ''}
+          ${api ? html`<div>API: ${st.problem ? badge(st.problem, 'warn') : st.running ? badge('syncing…', 'info') : badge('on', 'good')} · Last sync: ${st.last_sync || 'never'}</div>
+            <div>Their buildings: <b>${st.their_buildings}</b>${st.their_unlinked ? html` (${st.their_unlinked} not linked to a customer yet)` : ''} · Your buildings with fire work not in BuildingReports yet: <b>${st.not_linked}</b></div>
+            ${st.queue || st.fixes ? html`<div>Waiting to send: ${st.queue} building${st.queue === 1 ? '' : 's'}${st.queue_errors ? html` (${st.queue_errors} with errors)` : ''}, ${st.fixes} repair${st.fixes === 1 ? '' : 's'}</div>` : ''}` : ''}
           <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
-            ${api ? html`<button class="btn sm" data-sync>Sync now</button><button class="btn sm" data-all>Send all buildings again</button>` : ''}
+            ${api ? html`<button class="btn sm" data-test>Test connection</button><button class="btn sm" data-sync>Sync now</button><button class="btn sm" data-all>Send all buildings again</button>` : ''}
             <a class="btn sm" href="/api/buildingreports/export.csv">Download buildings (CSV)</a></div>
-          <div class="muted">The CSV lists every building with fire systems or extinguishers, with its Covenant ID, for loading into BuildingReports.</div></div></div>
+          <div class="muted">BuildingReports’ API can update buildings but not add them. The CSV lists every building with fire systems or extinguishers, with its Covenant ID, for loading into BuildingReports. Once a building is there, it links on its own (by that ID or by address).</div></div></div>
         <div class="card"><div class="card-head"><h2>Report pickup address</h2></div><div class="card-body small stack" style="gap:8px">
           <div class="muted">Set up an inbound email address (for example with Postmark) that forwards to this webhook, then add that email address as a report recipient in BuildingReports. Every report they send is filed here.</div>
           <div class="mono" style="word-break:break-all">${st.pickup_url}</div>
@@ -167,15 +177,20 @@ export async function settingsPane(pane) {
   $$('input[name=connector]', f).forEach(r => r.addEventListener('change', () => $('[data-api]', pane).classList.toggle('hidden', f.connector.value !== 'api')));
   $('[data-save]', pane).addEventListener('click', async () => {
     try {
-      const r = await PUT('/api/buildingreports/settings', { enabled: f.enabled.checked, connector: f.connector.value, api_base: f.api_base.value, account: f.account.value,
-        ...(f.api_key.value ? { api_key: f.api_key.value } : {}), poll_minutes: f.poll_minutes.value, followup: f.followup.checked });
+      const r = await PUT('/api/buildingreports/settings', { enabled: f.enabled.checked, connector: f.connector.value, api_base: f.api_base.value, account: f.account.value, org_id: f.org_id.value,
+        ...(f.api_key.value ? { api_key: f.api_key.value } : {}), poll_minutes: f.poll_minutes.value, followup: f.followup.checked, mark_fixed: f.mark_fixed.checked,
+        apps: $$('input[name=apps]', f).filter(x => x.checked).map(x => x.value), report_link: f.report_link.value });
       toast(r.queued ? `Saved — ${r.queued} building${r.queued === 1 ? '' : 's'} queued to send` : 'Saved');
       refresh();
     } catch (e) { toast(e.message, 'error'); }
   });
-  $('[data-sync]', pane)?.addEventListener('click', async () => {
-    try { const r = await POST('/api/buildingreports/sync'); toast(r.skipped || `Sent ${r.sent}, received ${r.received}${r.needs_review ? `, ${r.needs_review} to review` : ''}`); } catch (e) { toast(e.message, 'error'); }
+  $('[data-test]', pane)?.addEventListener('click', async () => {
+    try { await POST('/api/buildingreports/test'); toast('Connected to BuildingReports'); } catch (e) { toast(e.message, 'error'); }
     refresh();
+  });
+  $('[data-sync]', pane)?.addEventListener('click', async () => {
+    try { const r = await POST('/api/buildingreports/sync'); toast(r.already ? 'A sync is already running' : 'Syncing — the Activity list shows how it went'); } catch (e) { toast(e.message, 'error'); }
+    setTimeout(refresh, 1500);
   });
   $('[data-all]', pane)?.addEventListener('click', async () => { const r = await POST('/api/buildingreports/queue-all'); toast(`${r.queued} building${r.queued === 1 ? '' : 's'} queued`); refresh(); });
   $('[data-token]', pane).addEventListener('click', async () => {
