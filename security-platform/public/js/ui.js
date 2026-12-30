@@ -50,7 +50,7 @@ const BADGE = {
   active: 'good', paid: 'good', completed: 'good', 'in service': 'good',
   sent: 'info', scheduled: 'info', 'in progress': 'primary', partial: 'warn',
   new: 'primary', 'on hold': 'warn', prospect: 'warn', 'needs service': 'warn', draft: '', high: 'warn',
-  overdue: 'bad', emergency: 'bad', void: 'bad', cancelled: '', inactive: '', 'out of service': 'bad', removed: '', low: '', normal: '',
+  overdue: 'bad', 'written off': '', emergency: 'bad', void: 'bad', cancelled: '', inactive: '', 'out of service': 'bad', removed: '', low: '', normal: '',
   'en route': 'primary', signed: 'good', accepted: 'good', declined: 'bad', expired: '', viewed: 'info',
 };
 const STAGE_CLS = { lead: 'stage-lead', 'site survey': 'stage-survey', bid: 'stage-bid', accepted: 'stage-accepted', installation: 'stage-install', active: 'good', lost: '' };

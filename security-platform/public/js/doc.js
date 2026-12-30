@@ -55,7 +55,7 @@ export function renderDocument(d, { signatureUrl, logoUrl, photoUrl } = {}) {
 export function renderInvoice(d, { logoUrl, signatureUrl, editable = false } = {}) {
   const addr = x => [x.billing_address, [x.city, x.state].filter(Boolean).join(', ') + (x.zip ? ' ' + x.zip : '')].filter(v => v && v.trim());
   // A balance closed by a write-off says so, rather than "paid".
-  const stamp = d.status === 'paid' && d.written_off > 0 ? 'written-off' : ['paid', 'void', 'overdue'].includes(d.status) ? d.status : null;
+  const stamp = d.status === 'written off' || (d.status === 'paid' && d.written_off > 0) ? 'written-off' : ['paid', 'void', 'overdue'].includes(d.status) ? d.status : null;
   return html`<article class="doc">
     <header class="doc-head">
       <div class="doc-brand">${logoUrl ? html`<img class="doc-logo" src="${logoUrl}" alt="">` : ''}

@@ -191,7 +191,7 @@ export function present(name, row) {
   }
   if (name === 'invoices') {
     row.balance = row.status === 'void' ? 0 : round2((row.total || 0) - (row.credited || 0) - (row.paid || 0));
-    row.display_status = row.status;
+    row.display_status = row.status === 'paid' && row.written_off > 0 ? 'written off' : row.status;
     if (['sent', 'partial'].includes(row.status) && row.due_date && row.due_date < todayLocal() && row.balance > 0) {
       row.display_status = 'overdue';
     }
