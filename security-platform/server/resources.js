@@ -572,14 +572,15 @@ export function recalcInvoice(db, invoiceId) {
   const paid = round2(db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id = ?').get(invoiceId).s);
   // Credit memos and write-offs applied to it count toward settling it, like payments.
   const credited = round2(db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM credit_applications WHERE invoice_id = ?').get(invoiceId).s);
+  const writtenOff = round2(db.prepare("SELECT COALESCE(SUM(a.amount),0) AS s FROM credit_applications a JOIN credit_memos m ON m.id = a.credit_id WHERE a.invoice_id = ? AND m.kind = 'write_off'").get(invoiceId).s);
   let status = inv.status;
   if (status !== 'void') {
     if (total > 0 && paid + credited >= total - 0.004) status = 'paid';
     else if (paid > 0 || credited > 0) status = 'partial';
     else if (status === 'paid' || status === 'partial') status = 'sent';
   }
-  db.prepare("UPDATE invoices SET subtotal = ?, tax = ?, total = ?, credited = ?, status = ?, updated_at = datetime('now','localtime') WHERE id = ?")
-    .run(subtotal, tax, total, credited, status, invoiceId);
+  db.prepare("UPDATE invoices SET subtotal = ?, tax = ?, total = ?, credited = ?, written_off = ?, status = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+    .run(subtotal, tax, total, credited, writtenOff, status, invoiceId);
 }
 
 function applyMaintenanceDefaults(table, data, existing, body) {

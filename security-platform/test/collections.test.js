@@ -143,6 +143,7 @@ test('write-off closes an invoice with a reason; voiding the invoice cancels it'
   let x = await inv(i.id);
   assert.equal(x.status, 'paid');
   assert.equal(x.balance, 0);
+  assert.equal(x.written_off, 200); // the invoice shows a WRITTEN OFF stamp instead of PAID
   // Revenue still counts the sale; the write-off report shows it.
   const rep = ok(await owner.get(`/api/reports/run/write_offs?from=${addDays(today, -1)}&to=${today}`));
   assert.ok(rep.rows.some(r => r.customer === 'Gone Away LLC' && r.amount === 200 && r.reason === 'Customer won’t pay'));
@@ -152,6 +153,7 @@ test('write-off closes an invoice with a reason; voiding the invoice cancels it'
   ok(await owner.post(`/api/credits/${wo.id}/void`, {}));
   x = await inv(i.id);
   assert.equal(x.balance, 200);
+  assert.equal(x.written_off, 0);
   // Write off again, then voiding the invoice (its payments moved off first) cancels the write-off.
   const wo2 = ok(await owner.post(`/api/invoices/${i.id}/write-off`, { reason: 'Small balance', amount: 50 }));
   assert.equal((await inv(i.id)).balance, 150);

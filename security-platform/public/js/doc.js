@@ -54,7 +54,8 @@ export function renderDocument(d, { signatureUrl, logoUrl, photoUrl } = {}) {
  */
 export function renderInvoice(d, { logoUrl, signatureUrl, editable = false } = {}) {
   const addr = x => [x.billing_address, [x.city, x.state].filter(Boolean).join(', ') + (x.zip ? ' ' + x.zip : '')].filter(v => v && v.trim());
-  const stamp = ['paid', 'void', 'overdue'].includes(d.status) ? d.status : null;
+  // A balance closed by a write-off says so, rather than "paid".
+  const stamp = d.status === 'paid' && d.written_off > 0 ? 'written-off' : ['paid', 'void', 'overdue'].includes(d.status) ? d.status : null;
   return html`<article class="doc">
     <header class="doc-head">
       <div class="doc-brand">${logoUrl ? html`<img class="doc-logo" src="${logoUrl}" alt="">` : ''}
@@ -63,7 +64,7 @@ export function renderInvoice(d, { logoUrl, signatureUrl, editable = false } = {
           <div class="doc-muted">${[d.company.phone, d.company.email].filter(Boolean).join(' · ')}</div>
           ${d.company.license ? html`<div class="doc-muted">License ${d.company.license}</div>` : ''}</div></div>
       <div class="doc-meta"><div class="doc-kind">Invoice</div><div>No. ${d.number}</div>
-        ${stamp ? html`<div class="doc-status"><span class="stamp ${stamp}">${stamp}</span></div>` : ''}</div>
+        ${stamp ? html`<div class="doc-status"><span class="stamp ${stamp}">${stamp.replace('-', ' ')}</span></div>` : ''}</div>
     </header>
     <section class="doc-parties">
       <div><div class="doc-label">Bill to</div><b>${d.customer.name}</b>${d.customer.contact_name && d.customer.contact_name !== d.customer.name ? html`<div>Attn: ${d.customer.contact_name}</div>` : ''}

@@ -861,6 +861,7 @@ export const RESOURCES = {
       { name: 'tax', label: 'Tax', type: 'money', readonly: true },
       { name: 'total', label: 'Total', type: 'money', readonly: true, list: true },
       { name: 'credited', label: 'Credits & write-offs applied', type: 'money', readonly: true, hidden: true },
+      { name: 'written_off', label: 'Written off', type: 'money', readonly: true, hidden: true },
       { name: 'service_call_id', label: 'Service call', type: 'ref', ref: 'service_calls', readonly: true, onDelete: 'set null' },
       { name: 'notes', label: 'Notes (printed on invoice)', type: 'textarea', full: true },
       { name: 'pay_token', label: 'Online payment link key', type: 'text', readonly: true, hidden: true },

@@ -138,7 +138,7 @@ export async function detail(view, [id]) {
       <div class="span2">
         <div class="doc-frame">${renderInvoice({
           number: inv.number, issue_date: inv.issue_date, due_date: inv.due_date, period: inv.period, po_number: inv.po_number, status: inv.display_status, notes: inv.notes,
-          subtotal: inv.subtotal, tax: inv.tax, tax_rate: inv.tax_rate, total: inv.total, paid: inv.paid, credited: inv.credited, balance: inv.balance, items, customer: cust,
+          subtotal: inv.subtotal, tax: inv.tax, tax_rate: inv.tax_rate, total: inv.total, paid: inv.paid, credited: inv.credited, written_off: inv.written_off, balance: inv.balance, items, customer: cust,
           company: { name: s.company_name, address: s.company_address, phone: s.company_phone, email: s.company_email, license: s.company_license, footer: s.invoice_footer },
           signed: job?.signed_by ? { by: job.signed_by, at: job.signed_at, number: job.number } : null,
         }, { logoUrl: state.logo ? `/api/public/logo?v=${state.logo}` : null, signatureUrl: job?.signed_by ? `/api/service_calls/${job.id}/signature` : null, editable: inv.status !== 'void' })}</div>

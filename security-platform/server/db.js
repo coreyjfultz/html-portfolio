@@ -138,6 +138,9 @@ export function openDb(file = DB_PATH) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   migrate(db);
+  // Invoices written off before the "written off" amount was kept: fill it in.
+  db.exec(`UPDATE invoices SET written_off = (SELECT ROUND(SUM(a.amount), 2) FROM credit_applications a JOIN credit_memos m ON m.id = a.credit_id WHERE a.invoice_id = invoices.id AND m.kind = 'write_off')
+    WHERE COALESCE(written_off, 0) = 0 AND id IN (SELECT a.invoice_id FROM credit_applications a JOIN credit_memos m ON m.id = a.credit_id WHERE m.kind = 'write_off')`);
   return db;
 }
 

@@ -285,7 +285,7 @@ export function registerPortalRoutes(r) {
     const job = inv.service_call_id ? db.prepare('SELECT id, number, signed_by, signed_at FROM service_calls WHERE id = ?').get(inv.service_call_id) : null;
     return {
       number: full.number, issue_date: full.issue_date, due_date: full.due_date, period: full.period, po_number: full.po_number, status: full.display_status, notes: full.notes,
-      subtotal: full.subtotal, tax: full.tax, tax_rate: full.tax_rate, total: full.total, paid: full.paid, credited: full.credited || 0, balance: full.balance, items, payments, customer: cust,
+      subtotal: full.subtotal, tax: full.tax, tax_rate: full.tax_rate, total: full.total, paid: full.paid, credited: full.credited || 0, written_off: full.written_off || 0, balance: full.balance, items, payments, customer: cust,
       company: { name: s.company_name, address: s.company_address, phone: s.company_phone, email: s.company_email, footer: s.invoice_footer },
       signed: job?.signed_by ? { by: job.signed_by, at: job.signed_at, call_id: job.id, number: job.number } : null,
     };
