@@ -107,9 +107,14 @@ The dashboard shows **Run monthly billing** until this month's invoices exist.
 
 1. **Reports → Accounts receivable**: aging per customer (current / 30 / 60 / 90+).
 2. **Invoices → Overdue** filter.
-3. Re-send the **Pay now** link; call 30+ days; escalate 60+ to the owner.
-4. Use **tasks** to track promises ("Becker said check by Friday").
-5. Notes go on the customer (internal notes) so the office knows before booking more work.
+3. Let the system do the first rounds: turn on **past-due reminders** (3, 15 and 30 days) and, if your terms allow, **late fees** (**Settings → Payments**). **Preview** shows what today's run would do. Each morning's summary email lists the fees and reminders sent.
+4. Call at 30+ days; escalate 60+ to the owner. **Send reminder** on the invoice re-sends the pay link on the spot.
+5. **Waive** a late fee from the invoice when the owner agrees (a first-time slip, a billing mix-up). Give a **credit** (with a reason) for service problems rather than editing the invoice.
+6. Money you won't collect: **Write off** the invoice with a reason, not Void. The **Write-offs (bad debt)** report is what your accountant needs at year-end.
+7. Use **tasks** to track promises ("Becker said check by Friday").
+8. Notes go on the customer (internal notes) so the office knows before booking more work.
+
+**Statements:** send them on the 1st for the month before (**Billing → Statements**, or turn on automatic statements). Customers without email are listed to print and mail. Commercial accounts often ask for one before paying several invoices at once.
 
 ---
 
@@ -167,6 +172,8 @@ Once, after connecting QuickBooks: **Accounting → Past numbers from QuickBooks
 - [ ] **Expenses** entered (no duplicates with Receiving).
 - [ ] **QuickBooks** sync clean (no failures), or exports downloaded.
 - [ ] **Budget vs actual** for the month: explain any red lines to the owner.
+- [ ] **Statements** sent for the month (automatic, or **Billing → Statements**); print the mail list.
+- [ ] Review the **Credit memos**, **Write-offs** and **Late fees** reports; the owner approves write-offs.
 - [ ] **Reports:** Profit & loss, Job profitability, A/R aging; send to the owner.
 - [ ] Payroll for the period exported.
 

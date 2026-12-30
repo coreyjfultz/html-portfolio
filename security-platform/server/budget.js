@@ -78,7 +78,7 @@ export function monthSummary(db, ym) {
 export function ledger(db, { from, to, type = 'all', source = '' }) {
   const rows = [];
   if (type !== 'out') {
-    for (const i of db.prepare(`SELECT i.id, i.number, i.issue_date AS date, i.kind, i.status, i.total, i.total - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id), 0) AS balance, c.name AS party FROM invoices i JOIN customers c ON c.id = i.customer_id
+    for (const i of db.prepare(`SELECT i.id, i.number, i.issue_date AS date, i.kind, i.status, i.total, i.total - COALESCE(i.credited,0) - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.id), 0) AS balance, c.name AS party FROM invoices i JOIN customers c ON c.id = i.customer_id
         WHERE i.status NOT IN ('void','draft') AND i.issue_date BETWEEN ? AND ? ORDER BY i.issue_date DESC LIMIT 2000`).all(from, to)) {
       rows.push({ type: 'in', id: i.id, date: i.date, party: i.party, what: `Invoice #${i.number}`, category: INCOME_LINES.find(l => l[2] === i.kind)?.[1] || 'Other income',
         amount: round2(i.total), status: i.status, balance: round2(i.balance || 0), source: 'invoice', link: `#/invoices/${i.id}` });

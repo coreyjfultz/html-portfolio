@@ -100,6 +100,7 @@ export async function render(view, _, query) {
       await PUT('/api/settings', { stripe_secret: f.stripe_secret.value.trim(), stripe_webhook_secret: f.stripe_webhook_secret.value.trim(), stripe_ach: f.stripe_ach.checked ? '1' : '0' });
       toast('Saved'); refresh();
     });
+    import('./billingtools.js').then(m => m.collectionsSettings(pane, s2, { settingsCards, wireSettingsCards }));
   }
 
   if (tab === 'notifications') {

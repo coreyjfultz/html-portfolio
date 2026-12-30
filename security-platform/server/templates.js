@@ -55,6 +55,19 @@ export const MESSAGES = {
     email: 'Hi {customer},\n\nWe couldn\'t charge {amount} for invoice #{invoice_number} to the payment method on file ({reason}). {retry}\n\nUpdate your card or bank account here:\n{link}\n\nQuestions? Call {company_phone}.' + SIGN,
     sms: '{company}: we couldn\'t charge {amount} for invoice #{invoice_number}. Update your payment method: {link}',
   },
+  past_due: {
+    group: 'Billing', label: 'Past-due reminder', when: 'An invoice reaches a reminder day after its due date (Settings → Payments → Past-due reminders), or “Send reminder” on an invoice.',
+    vars: ['customer', 'amount', 'invoices', 'days', 'link', 'company', 'company_phone'],
+    subject: 'Past due: {amount} on your {company} account',
+    email: 'Hi {customer},\n\nOur records show {amount} past due on your account:\n\n{invoices}\n\nPlease pay online here:\n{link}\n\nIf you\'ve already sent payment, thank you, and please disregard this note. Questions? Call {company_phone}.' + SIGN,
+    sms: '{company}: {amount} is past due on your account. Pay online: {link} Questions? {company_phone}',
+  },
+  statement: {
+    group: 'Billing', label: 'Account statement (PDF attached)', when: 'A statement is sent from the customer’s Billing tab or the Statements page, or automatically each month.',
+    vars: ['customer', 'amount', 'past_due', 'period', 'link', 'pay_link', 'company', 'company_phone'],
+    subject: 'Your {company} statement — {amount} due',
+    email: 'Hi {customer},\n\nYour statement for {period} is attached. Balance due: {amount}. {past_due}\n\nView it online:\n{link}\n\nPay online:\n{pay_link}\n\nQuestions? Call {company_phone}.' + SIGN, sms: null,
+  },
   booking_received: {
     group: 'Appointments', label: 'Visit booked online (waiting for confirmation)', when: 'A customer picks a time in the portal and the office confirms it.',
     vars: ['customer', 'when', 'type', 'company', 'company_phone'],
@@ -100,7 +113,8 @@ export const VAR_HELP = {
   eta: 'Arrival estimate, e.g. “ and should arrive in about 20 minutes”', link: 'The link for this message', invoice_number: 'Invoice number', amount: 'Amount, e.g. $125.00',
   due_date: 'Due date', kind: 'proposal or agreement', title: 'Proposal title', message: 'The note typed when sending (blank if none)', salesperson: 'Salesperson’s name',
   signer: 'Name of who signed', proposal_number: 'Proposal number (P-…)', deposit_note: 'Deposit sentence (blank when no deposit)', report_number: 'Report number (FIR-…)',
-  result: 'Pass / deficiencies', details: 'Report summary with deficiencies', reason: 'Why the payment was declined', retry: 'When it will be tried again (blank on the last try)', when: 'Day and time booked',
+  result: 'Pass / deficiencies', invoices: 'The past-due invoices, one per line', days: 'Days past due (oldest invoice)', past_due: 'Past-due sentence (blank when nothing is past due)',
+  period: 'Statement period', pay_link: 'Link to pay online (customer portal)', details: 'Report summary with deficiencies', reason: 'Why the payment was declined', retry: 'When it will be tried again (blank on the last try)', when: 'Day and time booked',
 };
 const SAMPLE = {
   customer: 'Pat Jones', company: 'Your Company', company_phone: '(555) 010-2000', tech: 'Mike', date: 'Tuesday, March 3', time: '9:00 AM', address: '12 Oak St, Springfield',
@@ -108,7 +122,7 @@ const SAMPLE = {
   amount: '$249.00', due_date: '2026-12-15', kind: 'proposal', title: '4-camera system', message: '', salesperson: 'Jen', signer: 'Pat Jones', proposal_number: 'P-1012',
   deposit_note: 'A deposit invoice has been created; you can pay it from your customer portal.\n\n', report_number: 'FIR-1003', result: 'Passed',
   details: 'Fire alarm inspection report FIR-1003\nJones Hardware\nInspected 2026-11-20 by Mike\n\nResult: Passed',
-  reason: 'Your card was declined', retry: 'We\'ll try again on Thursday, March 5.', when: 'Tuesday, March 3 at 8:00 AM',
+  reason: 'Your card was declined', invoices: '• Invoice #1057, due Dec 1, 2026: $249.00', days: '21', past_due: '$249.00 of it is past due. ', period: 'Nov 1, 2026 to Nov 30, 2026', pay_link: 'https://example.com/portal', retry: 'We\'ll try again on Thursday, March 5.', when: 'Tuesday, March 3 at 8:00 AM',
 };
 
 export const fill = (tpl, vars) => String(tpl ?? '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k] ?? '') : m));

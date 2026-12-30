@@ -311,7 +311,7 @@ export async function detail(view, [id], query) {
           foot: charges.length ? html`<tr><td colspan="3">Total monthly (active)</td><td class="num">${money(mrr)}</td><td></td></tr>` : null,
         })}</div></div>
       <div class="card"><div class="card-head"><h2>Invoices</h2><div class="actions">
-          <button class="btn sm" data-pay>Record payment</button><button class="btn sm primary" data-ni>+ Invoice</button></div></div>
+          <button class="btn sm" data-stmt>Statement</button><button class="btn sm" data-pay>Record payment</button><button class="btn sm primary" data-ni>+ Invoice</button></div></div>
         <div class="card-body flush">${dataTable({
           rows: invoices, href: i => `#/invoices/${i.id}`, empty: 'No invoices yet.',
           columns: [
@@ -322,6 +322,7 @@ export async function detail(view, [id], query) {
             { label: 'Total', render: i => money(i.total), cls: 'num' },
             { label: 'Balance', render: i => i.balance > 0 ? html`<b>${money(i.balance)}</b>` : money(0), cls: 'num' },
           ] })}</div></div>
+      <div class="card" data-credits-card><div class="card-head"><h2>Credits & write-offs</h2></div><div class="card-body"><div class="muted small">Loading…</div></div></div>
       <div class="card" data-pm-card><div class="card-head"><h2>Saved cards & bank accounts</h2></div><div class="card-body"><div class="muted small">Loading…</div></div></div>
       <div class="card"><div class="card-head"><h2>Payments</h2></div><div class="card-body flush">${dataTable({
         rows: payments, empty: 'No payments recorded.', href: p => `#/invoices/${p.invoice_id}`,
@@ -331,6 +332,10 @@ export async function detail(view, [id], query) {
           { label: 'Amount', render: p => money(p.amount), cls: 'num' }] })}</div></div>
     </div>`);
     drawPaymentMethods($('[data-pm-card]', pane), c);
+    import('./billingtools.js').then(m => {
+      m.creditsCard($('[data-credits-card]', pane), c, reload).catch(e => toast(e.message, 'error'));
+      $('[data-stmt]', pane).addEventListener('click', () => m.statementDialog(c));
+    });
     $('[data-add-charge]', pane).addEventListener('click', () => openForm('recurring_charges', { defaults: { customer_id: c.id }, hide: ['customer_id'], onSaved: reload }));
     $$('[data-charge]', pane).forEach(b => b.addEventListener('click', () => openForm('recurring_charges', { record: charges.find(x => x.id === Number(b.dataset.charge)), hide: ['customer_id'], onSaved: reload, onDeleted: reload })));
     $('[data-ni]', pane).addEventListener('click', () => openForm('invoices', { defaults: { customer_id: c.id }, hide: ['customer_id'], onSaved: i => { location.hash = `#/invoices/${i.id}`; } }));

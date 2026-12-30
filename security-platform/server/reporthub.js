@@ -85,9 +85,9 @@ export const REPORTS = {
     run(db, o) {
       const of = officeWhere(o);
       return db.prepare(`SELECT i.id, i.number, i.issue_date, c.name AS customer, i.kind, i.status, i.subtotal, i.tax, i.total,
-          ROUND(COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0),2) AS paid
+          ROUND(COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0),2) AS paid, COALESCE(i.credited,0) AS credited
         FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status <> 'draft' AND i.issue_date BETWEEN ? AND ?${of.sql} ORDER BY i.issue_date, i.id`).all(o.from, o.to, ...of.args)
-        .map(r => ({ ...r, balance: r.status === 'void' ? 0 : round2(r.total - r.paid) }));
+        .map(r => ({ ...r, balance: r.status === 'void' ? 0 : round2(r.total - r.credited - r.paid) }));
     },
     totals: ['subtotal', 'tax', 'total', 'paid', 'balance'],
     link: r => `#/invoices/${r.id}`,
@@ -133,8 +133,46 @@ export const REPORTS = {
     },
     totals: ['invoiced', 'collected', 'jobs', 'new_customers', 'deals'],
   },
+  credit_memos: {
+    group: 'Accounting', title: 'Credit memos', desc: 'Credits given to customers in the period, why, and how much is still unused.', roles: 'billing',
+    columns: [['number', 'Credit'], ['date', 'Date', 'date'], ['customer', 'Customer'], ['reason', 'Reason'], ['created_by', 'Given by'], ['amount', 'Amount', 'money'], ['used', 'Used on invoices', 'money'], ['remaining', 'Unused', 'money']],
+    run(db, o) {
+      const of = officeWhere(o);
+      return db.prepare(`SELECT m.id, m.customer_id, m.number, m.date, c.name AS customer, m.reason, COALESCE(m.created_by,'') AS created_by, m.amount,
+          ROUND(COALESCE((SELECT SUM(a.amount) FROM credit_applications a WHERE a.credit_id = m.id),0),2) AS used
+        FROM credit_memos m JOIN customers c ON c.id = m.customer_id WHERE m.kind = 'credit' AND m.voided_at IS NULL AND m.date BETWEEN ? AND ?${of.sql} ORDER BY m.date, m.id`).all(o.from, o.to, ...of.args)
+        .map(r => ({ ...r, remaining: round2(r.amount - r.used) }));
+    },
+    totals: ['amount', 'used', 'remaining'],
+    link: r => `#/customers/${r.customer_id}?tab=billing`,
+  },
+  write_offs: {
+    group: 'Accounting', title: 'Write-offs (bad debt)', desc: 'Invoice balances written off in the period, with the reason. Group by reason to see the totals.', roles: 'billing',
+    columns: [['number', 'Write-off'], ['date', 'Date', 'date'], ['customer', 'Customer'], ['invoice', 'Invoice'], ['invoice_date', 'Invoice date', 'date'], ['reason', 'Reason'], ['created_by', 'By'], ['amount', 'Amount', 'money']],
+    run(db, o) {
+      const of = officeWhere(o);
+      return db.prepare(`SELECT m.number, m.date, c.name AS customer, i.id, COALESCE('#' || i.number, '') AS invoice, i.issue_date AS invoice_date, m.reason, COALESCE(m.created_by,'') AS created_by, m.amount
+        FROM credit_memos m JOIN customers c ON c.id = m.customer_id LEFT JOIN invoices i ON i.id = m.invoice_id
+        WHERE m.kind = 'write_off' AND m.voided_at IS NULL AND m.date BETWEEN ? AND ?${of.sql} ORDER BY m.date, m.id`).all(o.from, o.to, ...of.args);
+    },
+    totals: ['amount'],
+    link: r => (r.id ? `#/invoices/${r.id}` : null),
+  },
+  late_fees: {
+    group: 'Accounting', title: 'Late fees', desc: 'Late fees added in the period, and which were waived.', roles: 'billing',
+    columns: [['charged_on', 'Date', 'date'], ['customer', 'Customer'], ['invoice', 'Invoice'], ['how', 'Added'], ['status', 'Status'], ['amount', 'Fee', 'money'], ['kept', 'Kept (not waived)', 'money']],
+    run(db, o) {
+      const of = officeWhere(o);
+      return db.prepare(`SELECT f.charged_on, c.name AS customer, i.id, '#' || i.number AS invoice, CASE WHEN f.auto = 1 THEN 'Automatically' ELSE COALESCE(f.created_by,'By hand') END AS how,
+          CASE WHEN f.waived_at IS NOT NULL THEN 'Waived' || COALESCE(' by ' || f.waived_by, '') WHEN i.status = 'paid' THEN 'Paid' ELSE 'Owed' END AS status,
+          f.amount, CASE WHEN f.waived_at IS NULL THEN f.amount ELSE 0 END AS kept
+        FROM late_fees f JOIN invoices i ON i.id = f.invoice_id JOIN customers c ON c.id = i.customer_id WHERE f.charged_on BETWEEN ? AND ?${of.sql} ORDER BY f.charged_on, f.id`).all(o.from, o.to, ...of.args);
+    },
+    totals: ['amount', 'kept'],
+    link: r => `#/invoices/${r.id}`,
+  },
   voided: {
-    group: 'Accounting', title: 'Voided invoices (credits / bad debt)', desc: 'Invoices voided in the period: written off, credited or replaced.', roles: 'billing',
+    group: 'Accounting', title: 'Voided invoices', desc: 'Invoices voided in the period (replaced or cancelled). Unpaid balances are better written off, which keeps the sale on record.', roles: 'billing',
     columns: [['number', 'Invoice'], ['issue_date', 'Issued', 'date'], ['customer', 'Customer'], ['total', 'Amount', 'money'], ['paid', 'Paid before void', 'money'], ['updated', 'Voided', 'date']],
     run(db, o) {
       const of = officeWhere(o);
@@ -187,7 +225,7 @@ export const REPORTS = {
     run(db, o) {
       const of = officeWhere(o);
       return db.prepare(`SELECT i.id, i.number, i.issue_date, c.name AS customer, TRIM(COALESCE(c.billing_address,'') || ', ' || COALESCE(c.city,'') || ' ' || COALESCE(c.state,'') || ' ' || COALESCE(c.zip,''), ', ') AS address, i.total,
-          ROUND(i.total - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0),2) AS balance
+          ROUND(i.total - COALESCE(i.credited,0) - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0),2) AS balance
         FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status IN ('sent','overdue','partial') AND (COALESCE(c.email,'') = '' OR c.invoice_delivery IN ('mail','email and mail'))${of.sql} ORDER BY c.name`).all(...of.args).filter(r => r.balance > 0);
     },
     totals: ['balance'],
@@ -202,7 +240,7 @@ export const REPORTS = {
       const of = officeWhere(o);
       return db.prepare(`SELECT c.id, c.name, c.type, COALESCE(f.name,'') AS office, COALESCE(c.phone,'') AS phone, COALESCE(c.email,'') AS email, COALESCE(NULLIF(c.service_city,''), c.city, '') AS city,
           ROUND(COALESCE((SELECT SUM(r.amount) FROM recurring_charges r WHERE r.customer_id = c.id AND r.active = 1),0),2) AS mrr,
-          ROUND(COALESCE((SELECT SUM(i.total - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0)) FROM invoices i WHERE i.customer_id = c.id AND i.status NOT IN ('draft','void','paid')),0),2) AS balance,
+          ROUND(COALESCE((SELECT SUM(i.total - COALESCE(i.credited,0) - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0)) FROM invoices i WHERE i.customer_id = c.id AND i.status NOT IN ('draft','void','paid')),0),2) AS balance,
           substr(c.created_at,1,10) AS since
         FROM customers c LEFT JOIN offices f ON f.id = c.office_id WHERE c.status = 'active'${of.sql} ORDER BY c.name COLLATE NOCASE`).all(...of.args);
     },
@@ -315,7 +353,7 @@ export const REPORTS = {
         ['Open jobs now', one(`SELECT COUNT(*) AS v FROM service_calls s JOIN customers c ON c.id = s.customer_id WHERE s.status IN ('new','scheduled','in progress','on hold')${of.sql}`, of.args)],
         ['Active customers now', one(`SELECT COUNT(*) AS v FROM customers c WHERE c.status = 'active'${of.sql}`, of.args)],
         ['Monthly recurring revenue now', m(one(`SELECT SUM(r.amount) AS v FROM recurring_charges r JOIN customers c ON c.id = r.customer_id WHERE r.active = 1${of.sql}`, of.args))],
-        ['Owed to us now (A/R)', m(one(`SELECT SUM(i.total - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0)) AS v FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status NOT IN ('draft','void','paid')${of.sql}`, of.args))],
+        ['Owed to us now (A/R)', m(one(`SELECT SUM(i.total - COALESCE(i.credited,0) - COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id),0)) AS v FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.status NOT IN ('draft','void','paid')${of.sql}`, of.args))],
       ].map(([measure, value]) => ({ measure, value }));
     },
   },

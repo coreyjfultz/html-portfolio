@@ -136,9 +136,11 @@ async function home(view) {
 }
 
 async function invoices(view) {
-  const rows = await api('GET', acct('/api/portal/invoices'));
+  const [rows, credit] = await Promise.all([api('GET', acct('/api/portal/invoices')), api('GET', acct('/api/portal/credit')).catch(() => ({ available: 0 }))]);
   const paid = new URLSearchParams(location.hash.split('?')[1] || '').get('paid');
-  mount(view, html`<h1 class="p-h1">Invoices</h1>${paid ? html`<div class="banner good">Thank you! Your payment is being processed.</div>` : ''}
+  mount(view, html`<div class="row" style="justify-content:space-between;align-items:center"><h1 class="p-h1">Invoices</h1><a class="btn sm" target="_blank" href="${acct('/api/portal/statement')}">Statement (PDF)</a></div>
+    ${paid ? html`<div class="banner good">Thank you! Your payment is being processed.</div>` : ''}
+    ${credit.available > 0 ? html`<div class="banner good">You have ${money(credit.available)} of credit on your account. It will be used toward your invoices.</div>` : ''}
     <div class="p-list">${rows.length ? rows.map(i => html`<a class="p-row" href="#/invoices/${i.id}">
       <div><b>Invoice #${i.number}</b><div class="small muted">${i.period ? `Monthly · ${i.period}` : i.kind} · ${fmtDate(i.issue_date)}</div></div>
       <div class="right"><b>${money(i.balance > 0 ? i.balance : i.total)}</b><div>${pill(i.status)}</div></div></a>`) : html`<div class="empty">No invoices yet.</div>`}</div>`);

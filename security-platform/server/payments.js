@@ -60,7 +60,7 @@ function invoiceBalance(db, invoiceId) {
   const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(invoiceId);
   if (!inv) throw new HttpError(404, 'Invoice not found');
   const paid = db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id = ?').get(invoiceId).s;
-  return { inv, balance: round2((inv.total || 0) - paid) };
+  return { inv, balance: round2((inv.total || 0) - (inv.credited || 0) - paid) };
 }
 
 export function ensurePayToken(db, invoiceId) {

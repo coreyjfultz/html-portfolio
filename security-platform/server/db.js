@@ -32,6 +32,15 @@ export const DEFAULT_SETTINGS = {
   online_booking: '0', booking_mode: 'confirm', booking_slot_hours: '2', booking_notice_hours: '24', booking_days: '14', booking_types: 'service,maintenance,inspection,estimate',
   default_labor_rate: '95',
   invoice_next_number: '1001',
+  // Credit memos, write-offs, late fees, past-due reminders and statements (server/credits.js, collections.js, statements.js)
+  credit_next_number: '1001', credit_auto_apply: '1', qbo_bad_debt_item_id: '',
+  credit_reasons: 'Service issue\nBilling error\nGoodwill\nOverpayment\nCancelled service',
+  write_off_reasons: 'Customer won\u2019t pay\nSmall balance\nBankruptcy\nSent to collections\nDispute settled',
+  late_fees: '0', late_fee_type: 'percent', late_fee_percent: '1.5', late_fee_flat: '10', late_fee_min: '5', late_fee_grace_days: '10',
+  late_fee_repeat: 'monthly', late_fee_max: '3', late_fee_min_balance: '10', late_fee_label: 'Late fee',
+  past_due_reminders: '0', past_due_days: '3,15,30', past_due_sms: '1',
+  auto_statements: '0', statement_day: '1', statement_min_balance: '1', statement_message: '',
+  collections_hour: '8', collections_last_run: '',
   call_next_number: '1001',
   invoice_footer: 'Thank you for your business!',
   // Supplier invoice intake
@@ -111,7 +120,7 @@ Object.assign(DEFAULT_SETTINGS, DEFAULT_TEMPLATES);
 // Settings stored encrypted; never sent back to the browser.
 export const SECRET_SETTINGS = new Set(['br_api_key', 'fts_password', 'fts_api_key', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret', 'qbo_client_secret']);
 // Managed by the system only: never sent to the browser, never set through the settings form.
-export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run', 'br_last_pull', 'br_last_sync', 'br_last_poll', 'br_last_buildings']);
+export const INTERNAL_SETTINGS = new Set(['backup_passphrase_history', 'vapid_public', 'vapid_private', 'qbo_access', 'qbo_refresh', 'qbo_access_expires', 'qbo_realm_id', 'qbo_company_name', 'qbo_last_sync', 'invoice_next_number_lock', 'logo_key', 'icon_key', 'dashboard_defaults', 'qbo_expense_map', 'qbo_expenses_synced', 'autobill_last_run', 'collections_last_run', 'br_last_pull', 'br_last_sync', 'br_last_poll', 'br_last_buildings']);
 // Settings that are never sent to non-admin users or editable through PUT /api/settings.
 export const PRIVATE_SETTINGS = new Set(['br_api_key', 'fts_password', 'fts_api_key', 'br_inbound_token', 'backup_passphrase', 'offsite_secret', 'turn_secret', 'vapid_private', 'tracking_token', 'sms_token', 'samsara_token', 'eia_api_key', 'tracking_feed_token', 'google_maps_key', 'voice_token', 'inbound_token', 'calendar_token', 'smtp_pass', 'twilio_token', 'stripe_secret', 'stripe_webhook_secret']);
 
@@ -703,6 +712,33 @@ function migrate(db) {
     const cols = db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
     if (!cols.includes('start_time')) db.exec(`ALTER TABLE ${t} ADD COLUMN start_time TEXT; ALTER TABLE ${t} ADD COLUMN end_time TEXT; ALTER TABLE ${t} ADD COLUMN block_time INTEGER NOT NULL DEFAULT 0;`);
   }
+
+  db.exec(`
+    -- Credit memos (money we owe the customer, used toward their invoices) and write-offs (bad debt).
+    CREATE TABLE IF NOT EXISTS credit_memos (id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT NOT NULL, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+      kind TEXT NOT NULL DEFAULT 'credit', date TEXT NOT NULL, amount REAL NOT NULL, reason TEXT NOT NULL, notes TEXT,
+      invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL, created_by TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      voided_at TEXT, voided_by TEXT, void_reason TEXT);
+    CREATE INDEX IF NOT EXISTS idx_credit_memos_customer ON credit_memos(customer_id);
+    CREATE TABLE IF NOT EXISTS credit_applications (id INTEGER PRIMARY KEY AUTOINCREMENT, credit_id INTEGER NOT NULL REFERENCES credit_memos(id) ON DELETE CASCADE,
+      invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE, amount REAL NOT NULL, date TEXT NOT NULL, created_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+    CREATE INDEX IF NOT EXISTS idx_credit_app_invoice ON credit_applications(invoice_id);
+    CREATE INDEX IF NOT EXISTS idx_credit_app_credit ON credit_applications(credit_id);
+    -- Late fees added to overdue invoices (the fee is a line on the invoice), and past-due reminders sent.
+    CREATE TABLE IF NOT EXISTS late_fees (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+      item_id INTEGER REFERENCES invoice_items(id) ON DELETE SET NULL, amount REAL NOT NULL, charged_on TEXT NOT NULL, auto INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT, waived_at TEXT, waived_by TEXT, waive_reason TEXT);
+    CREATE INDEX IF NOT EXISTS idx_late_fees_invoice ON late_fees(invoice_id);
+    CREATE TABLE IF NOT EXISTS invoice_reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+      stage INTEGER NOT NULL, sent_at TEXT NOT NULL, via TEXT, UNIQUE(invoice_id, stage));
+    -- Customer statements: everything billed, paid and credited over a period, with the balance.
+    CREATE TABLE IF NOT EXISTS customer_statements (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      date_from TEXT NOT NULL, date_to TEXT NOT NULL, opening REAL NOT NULL, invoiced REAL NOT NULL, paid REAL NOT NULL, credited REAL NOT NULL, closing REAL NOT NULL,
+      past_due REAL NOT NULL DEFAULT 0, token TEXT NOT NULL UNIQUE, auto INTEGER NOT NULL DEFAULT 0, sent_at TEXT, sent_to TEXT, created_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+    CREATE INDEX IF NOT EXISTS idx_statements_customer ON customer_statements(customer_id);
+  `);
 
   // Customers that existed before stages were added get a stage from their status.
   db.exec(`UPDATE customers SET stage = CASE status WHEN 'prospect' THEN 'lead' WHEN 'inactive' THEN 'lost' ELSE 'active' END WHERE stage IS NULL`);

@@ -81,6 +81,7 @@ export function renderInvoice(d, { logoUrl, signatureUrl, editable = false } = {
       ${d.tax ? html`<div><span>Tax (${d.tax_rate || 0}%)</span><span>${money(d.tax)}</span></div>` : ''}
       <div class="grand"><span>Total</span><span>${money(d.total)}</span></div>
       ${d.paid ? html`<div><span>Paid</span><span>−${money(d.paid)}</span></div>` : ''}
+      ${d.credited ? html`<div><span>Credits</span><span>−${money(d.credited)}</span></div>` : ''}
       <div class="doc-deposit"><span>Balance due</span><span>${money(d.balance)}</span></div>
     </div>
     ${d.notes ? html`<div class="doc-intro" style="margin-top:20px">${d.notes}</div>` : ''}

@@ -35,7 +35,9 @@ export async function render(view, _, query) {
             ${items.error ? html`<div class="err-box">${items.error}</div>` : html`
             <div class="field"><label for="it">Post sales to this QuickBooks product/service</label><select id="it" name="qbo_item_id"><option value="">Choose…</option>${items.map(i => html`<option value="${i.id}" ${i.id === st.item_id ? raw('selected') : ''}>${i.name} (${i.type})</option>`)}</select></div>
             <div class="field"><label for="tx">Post sales tax to</label><select id="tx" name="qbo_tax_item_id"><option value="">Same as above</option>${items.map(i => html`<option value="${i.id}" ${i.id === st.tax_item_id ? raw('selected') : ''}>${i.name}</option>`)}</select>
-              <span class="help">Tax calculated here is sent as its own line so totals match exactly. Ask your accountant which item to use.</span></div>`}
+              <span class="help">Tax calculated here is sent as its own line so totals match exactly. Ask your accountant which item to use.</span></div>
+            <div class="field"><label for="bd">Post write-offs (bad debt) to</label><select id="bd" name="qbo_bad_debt_item_id"><option value="">Same as sales</option>${items.map(i => html`<option value="${i.id}" ${i.id === st.bad_debt_item_id ? raw('selected') : ''}>${i.name}</option>`)}</select>
+              <span class="help">Write-offs go to QuickBooks as credit memos on this item; credits always use the sales item. Many accountants use a “Bad debt” item tied to a bad-debt expense account.</span></div>`}
             <label class="row"><input type="checkbox" name="qbo_auto_sync" ${st.auto_sync ? raw('checked') : ''}> Real-time sync: send invoices, payments and customers to QuickBooks within seconds of every change</label>
             <div class="field"><label for="ba">Post approved supplier bills to this account</label><select id="ba" name="qbo_bill_account"><option value="">Choose…</option>${accounts.map(a => html`<option value="${a.id}" ${a.id === st.bill_account ? raw('selected') : ''}>${a.name} (${a.type})</option>`)}</select>
               <span class="help">Supplier invoices approved under Receiving go to QuickBooks as bills here, to pay with QuickBooks bill pay. Usually Cost of Goods Sold or Job Materials.</span></div>
@@ -97,7 +99,7 @@ export async function render(view, _, query) {
   $('[data-map]', view)?.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;
-    await PUT('/api/qbo/settings', { qbo_item_id: f.qbo_item_id?.value, qbo_tax_item_id: f.qbo_tax_item_id?.value, qbo_auto_sync: f.qbo_auto_sync.checked, qbo_sync_drafts: f.qbo_sync_drafts.checked, qbo_bill_account: f.qbo_bill_account?.value });
+    await PUT('/api/qbo/settings', { qbo_item_id: f.qbo_item_id?.value, qbo_tax_item_id: f.qbo_tax_item_id?.value, qbo_bad_debt_item_id: f.qbo_bad_debt_item_id?.value, qbo_auto_sync: f.qbo_auto_sync.checked, qbo_sync_drafts: f.qbo_sync_drafts.checked, qbo_bill_account: f.qbo_bill_account?.value });
     toast('Saved');
   });
   $('[data-sync]', view)?.addEventListener('click', async e => {

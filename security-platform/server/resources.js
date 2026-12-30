@@ -46,9 +46,11 @@ const EXTRAS = {
     `(SELECT COUNT(*) FROM customers k WHERE k.parent_id = t.id) AS child_count`,
     `(SELECT created_at FROM customer_stage_log g WHERE g.customer_id = t.id ORDER BY g.id DESC LIMIT 1) AS stage_since`,
     `(SELECT COALESCE(SUM(rc.amount),0) FROM recurring_charges rc WHERE rc.customer_id = t.id AND rc.active = 1) AS mrr`,
-    `(SELECT COALESCE(SUM(i.total),0) FROM invoices i WHERE i.customer_id = t.id AND i.status NOT IN ('void','draft'))
+    `(SELECT COALESCE(SUM(i.total - COALESCE(i.credited,0)),0) FROM invoices i WHERE i.customer_id = t.id AND i.status NOT IN ('void','draft'))
       - (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN invoices i ON i.id = p.invoice_id
          WHERE i.customer_id = t.id AND i.status NOT IN ('void','draft')) AS balance`,
+    `(SELECT COALESCE(SUM(m.amount - COALESCE((SELECT SUM(a.amount) FROM credit_applications a WHERE a.credit_id = m.id),0)),0)
+       FROM credit_memos m WHERE m.customer_id = t.id AND m.voided_at IS NULL AND m.kind = 'credit') AS credit_available`,
   ],
   invoices: [
     `(SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.invoice_id = t.id) AS paid`,
@@ -188,13 +190,13 @@ export function present(name, row) {
     }
   }
   if (name === 'invoices') {
-    row.balance = round2((row.total || 0) - (row.paid || 0));
+    row.balance = row.status === 'void' ? 0 : round2((row.total || 0) - (row.credited || 0) - (row.paid || 0));
     row.display_status = row.status;
     if (['sent', 'partial'].includes(row.status) && row.due_date && row.due_date < todayLocal() && row.balance > 0) {
       row.display_status = 'overdue';
     }
   }
-  if (name === 'customers') row.balance = round2(row.balance || 0);
+  if (name === 'customers') { row.balance = round2(row.balance || 0); row.credit_available = round2(row.credit_available || 0); }
   return row;
 }
 
@@ -568,14 +570,16 @@ export function recalcInvoice(db, invoiceId) {
   const tax = round2(taxableBase * (Number(inv.tax_rate) || 0) / 100);
   const total = round2(subtotal + tax);
   const paid = round2(db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id = ?').get(invoiceId).s);
+  // Credit memos and write-offs applied to it count toward settling it, like payments.
+  const credited = round2(db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM credit_applications WHERE invoice_id = ?').get(invoiceId).s);
   let status = inv.status;
   if (status !== 'void') {
-    if (total > 0 && paid >= total) status = 'paid';
-    else if (paid > 0) status = 'partial';
+    if (total > 0 && paid + credited >= total - 0.004) status = 'paid';
+    else if (paid > 0 || credited > 0) status = 'partial';
     else if (status === 'paid' || status === 'partial') status = 'sent';
   }
-  db.prepare("UPDATE invoices SET subtotal = ?, tax = ?, total = ?, status = ?, updated_at = datetime('now','localtime') WHERE id = ?")
-    .run(subtotal, tax, total, status, invoiceId);
+  db.prepare("UPDATE invoices SET subtotal = ?, tax = ?, total = ?, credited = ?, status = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+    .run(subtotal, tax, total, credited, status, invoiceId);
 }
 
 function applyMaintenanceDefaults(table, data, existing, body) {

@@ -37,6 +37,7 @@ export function portalUser(db, req) {
     WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`).get(sha(t), Date.now());
   return u || null;
 }
+const addMonthsTo = (ym, n) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
 function need(db, req, { verified = true } = {}) {
   const u = portalUser(db, req);
   if (!u) throw new HttpError(401, 'Please sign in');
@@ -254,6 +255,24 @@ export function registerPortalRoutes(r) {
     return list(db, 'invoices', { customer_id: id, status__not: 'draft,void' }).map(i => ({ id: i.id, number: i.number, kind: i.kind, period: i.period, issue_date: i.issue_date, due_date: i.due_date, total: i.total, balance: i.balance, status: i.display_status }));
   });
 
+  // The customer's own statement (PDF): last 3 months to today unless they pick dates.
+  r('GET', '/api/portal/statement', null, async ({ db, req, query, res }) => {
+    const u = need(db, req);
+    const id = pickAccount(db, u, query.account);
+    const { statementData, buildStatementPdf, statementFileName } = await import('./statements.js');
+    const { sendPdf } = await import('./proposalpdf.js');
+    const iso = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+    const to = iso(query.to) ? query.to : todayLocal();
+    const from = iso(query.from) ? query.from : `${addMonthsTo(to.slice(0, 7), -2)}-01`;
+    const d = statementData(db, id, from, to);
+    sendPdf(res, await buildStatementPdf(db, d), statementFileName(d));
+  });
+  r('GET', '/api/portal/credit', null, async ({ db, req, query }) => {
+    const u = need(db, req);
+    const { availableCredit } = await import('./credits.js');
+    return { available: availableCredit(db, pickAccount(db, u, query.account)) };
+  });
+
   r('GET', '/api/portal/invoices/:id', null, ({ db, req, params }) => {
     const u = need(db, req);
     const inv = ownRecord(db, u, 'invoices', params.id);
@@ -266,7 +285,7 @@ export function registerPortalRoutes(r) {
     const job = inv.service_call_id ? db.prepare('SELECT id, number, signed_by, signed_at FROM service_calls WHERE id = ?').get(inv.service_call_id) : null;
     return {
       number: full.number, issue_date: full.issue_date, due_date: full.due_date, period: full.period, po_number: full.po_number, status: full.display_status, notes: full.notes,
-      subtotal: full.subtotal, tax: full.tax, tax_rate: full.tax_rate, total: full.total, paid: full.paid, balance: full.balance, items, payments, customer: cust,
+      subtotal: full.subtotal, tax: full.tax, tax_rate: full.tax_rate, total: full.total, paid: full.paid, credited: full.credited || 0, balance: full.balance, items, payments, customer: cust,
       company: { name: s.company_name, address: s.company_address, phone: s.company_phone, email: s.company_email, footer: s.invoice_footer },
       signed: job?.signed_by ? { by: job.signed_by, at: job.signed_at, call_id: job.id, number: job.number } : null,
     };

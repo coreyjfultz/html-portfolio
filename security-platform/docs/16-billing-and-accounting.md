@@ -108,6 +108,88 @@ Customers can also pay from the **customer portal**, and save or change their pa
 
 ---
 
+## Credits and write-offs
+
+A **credit memo** takes money off what a customer owes without a payment: a service issue, a billing error, a referral reward, an overpayment. A **write-off** closes a balance the customer won't pay (bad debt). Neither is a payment, so cash reports and deposit slips are unaffected; the original sale still counts in revenue.
+
+### Giving a credit
+
+From the customer's **Billing** tab (**Credits & write-offs → + Give credit**) or from an invoice (**Credits & collections → Give credit**):
+
+| Field | Notes |
+|---|---|
+| Credit amount | From an invoice it defaults to that invoice's balance. |
+| Reason | Pick one of your reasons or type another. Shows on the customer's statement. |
+| Date, notes | Notes are for the office only. |
+
+Each credit gets a number (**CM-1001**, **CM-1002**…). It's used straight away:
+
+1. On the invoice it was given from, if any.
+2. Then on the customer's **oldest open invoices**.
+3. Anything left stays **on the account** and is used on their next invoice as soon as it's sent (monthly billing, automatic billing and **Send drafts** all do this). The Billing tab shows **$… credit available**; the portal shows it to the customer.
+
+Untick *Use credits automatically* (**Settings → Payments**) to decide yourself: then **Use…** on a credit picks the invoice and amount, and **Use credit on open invoices** applies everything left.
+
+On an invoice, credits show as a **Credits −$…** line above the balance (on the PDF and in the portal too). **✕** next to a credit on the invoice takes it off that invoice and puts it back on the account. **Void** on the Billing tab cancels a credit completely: it comes off every invoice it was used on, and those invoices are owed again.
+
+### Writing off an invoice
+
+On an unpaid invoice: **Credits & collections → Write off**. Choose the amount (the whole balance, or less to leave part owed) and a reason. The write-off (**WO-1003**…) closes the invoice; it shows **Paid** with a Credits line. Voiding the write-off makes it owed again. Voiding the invoice cancels its write-offs and puts any credits used on it back on the account.
+
+Use a write-off, not **Void invoice**, for money you won't collect: the sale stays on record, and the **Write-offs (bad debt)** report totals them by reason for your accountant.
+
+### In QuickBooks
+
+With QuickBooks connected, each credit and write-off is sent as a **credit memo** (same number) and linked to the invoices it was used on, so balances match in both systems. Voiding one here deletes it in QuickBooks. Write-offs can post to their own item (**Accounting → Post write-offs (bad debt) to**), for example a *Bad debt* item tied to an expense account. Ask your accountant.
+
+---
+
+## Late fees and past-due reminders
+
+Both are **off** until you turn them on in **Settings → Payments**. They run once a day (after 8 am by default) with automatic billing.
+
+### Late fees
+
+When an invoice is still unpaid a set number of days after it's due (the **grace period**, 10 days by default), a **Late fee** line is added to that invoice: a percentage of what's past due (1.5%, at least $5) or a flat amount. The line reads e.g. *Late fee — Dec 10, 2026 (1.5% of $420.00 past due)*, isn't taxed, and shows on the invoice, in the portal and in QuickBooks.
+
+| Setting | Default | |
+|---|---|---|
+| Fee | percentage | Percentage of the balance, or a flat amount. |
+| Percentage / minimum / flat fee | 1.5% / $5 / $10 | |
+| Grace period | 10 days after the due date | |
+| How often | each month | Again each month it stays unpaid, or once per invoice. |
+| At most | 3 fees per invoice | |
+| Only when at least this much is owed | $10 | Small balances are left alone. |
+
+On the invoice (**Credits & collections**): **Waive** takes a fee off (with an optional reason); **Add late fee** adds one by hand. The **Late fees** report lists every fee and which were waived. Tick **No late fees or past-due reminders for this customer** on a customer (Edit) to leave them out, e.g. a city account with long payment terms.
+
+Check your state's rules on late fees and put your fee in your terms and on your invoices.
+
+### Past-due reminders
+
+On the days you choose after the due date (**3, 15 and 30** by default), the customer gets **one** email, and a text if they allow texts, listing **everything** they have past due, with a link to pay (a Stripe link for a single invoice, otherwise the portal). Each invoice is reminded once per stage. Autopay customers aren't reminded while autopay is still retrying the card.
+
+**Send reminder** on an overdue invoice sends one now. The invoice shows which reminders went out and when. The wording is in **Settings → Message templates → Past-due reminder**.
+
+### What would happen today
+
+**Settings → Payments → What would happen today → Preview** lists the late fees and reminders today's run would make, without sending anything. **Run now** (owner/admin) runs it immediately. After each run the office email gets a summary.
+
+---
+
+## Statements
+
+A **statement** is the customer's account for a period: the **balance forward**, every invoice, payment, credit and write-off with a running balance, then what's still **open**, how many days late each is, and **aging** (current, 1–30, 31–60, 61–90, over 90). It's a PDF with your logo and a pay-online link.
+
+- **One customer:** Billing tab → **Statement**. Pick the dates (*Last month*, *This month*, *Last 90 days*, *This year*), see the totals and the PDF, then **Download PDF** or **Email** it.
+- **Many customers:** **Menu → Billing → Statements**. Choose the period; everyone who owes at least the minimum at the end of it is listed with what's past due. Tick who gets one and **Send statements**: customers with an email get it emailed (PDF attached); customers set to get mail, or with no email, are listed for you to print. **Sent** lists every statement with its PDF and **Email** to send it again.
+- **Automatically:** turn on **Email statements automatically each month** (**Settings → Payments → Statements**). On the day you choose (the 1st by default) statements for the month before go to everyone who owes at least the minimum.
+- **Portal:** customers can download their own statement (the last 3 months) from **Invoices → Statement (PDF)**.
+
+The email wording is **Settings → Message templates → Account statement**. A message for every statement (e.g. *Thank you for your business!*) can be set in **Settings → Payments**.
+
+---
+
 ## Expenses
 
 **Menu → Expenses → + Expense:** date, **category** (Parts & equipment, Fuel, Vehicle maintenance, Payroll, Subcontractors, Tools, Insurance, Rent & utilities, Phone & software, Monitoring center fees, Marketing, Office supplies, Licenses & permits, Other), vendor, description, amount, **paid with** (card, check, ACH, cash, other), and optionally the **vehicle**, **technician** or **service call** it belongs to. Receiving a supplier invoice adds its expense automatically ([15](15-inventory-trucks-and-fleet.md#receiving-supplier-invoices)). Expenses tied to a job count against that job's profit; vehicle expenses show on the vehicle.
@@ -174,7 +256,7 @@ The **Budget this month** dashboard card (accounting and owner dashboards by def
 | Group | Reports |
 |---|---|
 | **Sales & deals** | Sales by salesperson · Deal audit (every proposal, its status, deposit, install job, commission) · Commission · Revenue by month |
-| **Accounting** | Invoice register · Revenue by type · Sales tax (taxable/non-taxable sales and tax by month and rate) · Daily report · Voided invoices (credits / bad debt) · Aging · Profit & loss · General ledger (Money in & out) · Budget vs actual · Profit by category |
+| **Accounting** | Invoice register · Revenue by type · Sales tax (taxable/non-taxable sales and tax by month and rate) · Daily report · Credit memos · Write-offs (bad debt) · Late fees · Voided invoices · Aging · Profit & loss · General ledger (Money in & out) · Budget vs actual · Profit by category |
 | **Payments & invoices** | Cash receipts / payment history · Deposit slip (cash & checks) · Card & bank payment declines · Invoices to print & mail (customers with no email) · Invoices · Payments |
 | **Customers & subscriptions** | Active customer list (with RMR and balance) · Subscriptions (every recurring charge) · Attrition & cancellations · New customers · Master customer list (CSV) · Customer segments |
 | **Operations & communications** | Missing emails / phones · Failed emails & texts · Equipment usage · Stock by office / warehouse · Technician time tracking · Technician workload · Jobs report · Customer ratings |

@@ -12,6 +12,7 @@ export async function list(view, _, query) {
     <div class="page-head"><div><h1>Invoices</h1><div class="sub">Monthly monitoring bills, service and installation invoices</div></div>
       <div class="actions">
         <a class="btn" href="/api/export/invoices">Export CSV</a>
+        <a class="btn" href="#/statements">Statements</a>
         <button class="btn" data-drafts>Mark drafts sent</button>
         <button class="btn" data-billing>Run monthly billing</button>
         <button class="btn primary" data-new>+ New invoice</button></div></div>
@@ -137,7 +138,7 @@ export async function detail(view, [id]) {
       <div class="span2">
         <div class="doc-frame">${renderInvoice({
           number: inv.number, issue_date: inv.issue_date, due_date: inv.due_date, period: inv.period, po_number: inv.po_number, status: inv.display_status, notes: inv.notes,
-          subtotal: inv.subtotal, tax: inv.tax, tax_rate: inv.tax_rate, total: inv.total, paid: inv.paid, balance: inv.balance, items, customer: cust,
+          subtotal: inv.subtotal, tax: inv.tax, tax_rate: inv.tax_rate, total: inv.total, paid: inv.paid, credited: inv.credited, balance: inv.balance, items, customer: cust,
           company: { name: s.company_name, address: s.company_address, phone: s.company_phone, email: s.company_email, license: s.company_license, footer: s.invoice_footer },
           signed: job?.signed_by ? { by: job.signed_by, at: job.signed_at, number: job.number } : null,
         }, { logoUrl: state.logo ? `/api/public/logo?v=${state.logo}` : null, signatureUrl: job?.signed_by ? `/api/service_calls/${job.id}/signature` : null, editable: inv.status !== 'void' })}</div>
@@ -148,6 +149,7 @@ export async function detail(view, [id]) {
           columns: [{ label: 'Date', render: p => fmtDate(p.date) }, { label: 'Method', render: p => html`${PAYMENT_METHODS[p.method] || p.method}<div class="small muted">${p.reference || ''}</div>` },
             { label: 'Amount', render: p => money(p.amount), cls: 'num' }, { label: '', cls: 'actions-cell', render: p => html`<button class="btn sm ghost" data-editpay="${p.id}">Edit</button>` }],
         })}</div></div>
+        <div class="card" data-extras><div class="card-head"><h2>Credits & collections</h2></div><div class="card-body"><div class="muted small">Loading…</div></div></div>
         <div class="card"><div class="card-body"><dl class="dl small">
           <dt>Customer</dt><dd><a href="#/customers/${cust.id}">${cust.name}</a></dd>
           ${inv.service_call_id ? html`<dt>Service call</dt><dd><a href="#/calls/${inv.service_call_id}">${inv.service_call_id_label}</a></dd>` : ''}
@@ -158,6 +160,7 @@ export async function detail(view, [id]) {
     </div>`);
 
   $('[data-print]', view).addEventListener('click', () => window.print());
+  import('./billingtools.js').then(m => m.invoiceExtrasCard($('[data-extras]', view), inv, cust, reload)).catch(e => toast(e.message, 'error'));
   $('[data-edit]', view).addEventListener('click', () => openForm('invoices', { record: inv, onSaved: reload, onDeleted: () => { location.hash = '#/invoices'; } }));
   $('[data-additem]', view)?.addEventListener('click', () => openForm('invoice_items', { defaults: { invoice_id: inv.id }, hide: ['invoice_id'], onSaved: reload }));
   $$('[data-item]', view).forEach(tr => tr.addEventListener('click', () => {
@@ -170,7 +173,7 @@ export async function detail(view, [id]) {
   $('[data-sent]', view)?.addEventListener('click', async () => { await POST(`/api/invoices/${id}/status`, { status: 'sent' }); toast('Marked as sent'); reload(); });
   $('[data-void]', view)?.addEventListener('click', async () => {
     if (inv.paid > 0) return toast('This invoice has payments. Delete or move the payments before voiding it.', 'error');
-    if (!(await confirmDialog('Void this invoice? It will no longer count toward revenue or the balance due.', { okLabel: 'Void', danger: true }))) return;
+    if (!(await confirmDialog(`Void this invoice? It will no longer count toward revenue or the balance due.${inv.credited > 0 ? ' Credits used on it go back to the customer’s account; write-offs on it are cancelled.' : ''}`, { okLabel: 'Void', danger: true }))) return;
     await POST(`/api/invoices/${id}/status`, { status: 'void' }); toast('Invoice voided'); reload();
   });
   $('[data-unvoid]', view)?.addEventListener('click', async () => { await POST(`/api/invoices/${id}/status`, { status: 'sent' }); toast('Invoice restored'); reload(); });

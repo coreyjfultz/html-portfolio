@@ -38,6 +38,29 @@ The **company name** also names the browser tab, the installed web app and the c
 
 Guide: [20 — Stripe](20-integrations.md#stripe-card-and-bank-payments).
 
+The same tab has **Credits, late fees, reminders & statements** ([16](16-billing-and-accounting.md#credits-and-write-offs)):
+
+| Setting | Default | What it does |
+|---|---|---|
+| Use credits automatically | on | New credits pay toward the oldest open invoices; credit left on the account pays toward each new invoice when it's sent. |
+| Credit reasons / Write-off reasons | a starter list | One per line; offered when giving a credit or writing off. Any other reason can be typed. |
+| Add late fees automatically | off | |
+| Fee · Percentage · Minimum · Flat fee | percentage · 1.5% · $5 · $10 | |
+| Grace period | 10 days | Days after the due date before the first fee. |
+| How often · At most | each month · 3 | Again each month it stays unpaid, or once; the most fees per invoice. |
+| Only when at least this much is owed | $10 | |
+| Line description | Late fee | |
+| Remind customers when invoices are past due | off | |
+| Send on these days after the due date | 3,15,30 | One message per customer per stage, listing everything past due. |
+| Also text the customer | on | Only customers who allow texts. |
+| Run … each day after this hour | 8 | Late fees, reminders and automatic statements run once a day after this hour. |
+| Email statements automatically each month | off | |
+| On this day of the month | 1 | For the month before (1–28). |
+| To customers who owe at least | $1 | |
+| Message printed on statements | — | |
+
+**What would happen today → Preview** shows today's late fees and reminders without sending; **Run now** runs them (owner/admin).
+
 ## Texts & email
 
 | Setting | Default | What it does |
@@ -76,7 +99,7 @@ Guides: [20 — Email](20-integrations.md#email-smtp), [18 — Twilio](18-phone-
 
 ## Message templates
 
-The wording of every email and text customers get, grouped: **Appointments** (confirmed/changed, on the way, survey), **Billing** (invoice with pay link, payment-method link, receipt), **Sales** (proposal ready to sign, signed copy), **Fire & inspections** (inspection report), **Customer portal** (invitation).
+The wording of every email and text customers get, grouped: **Appointments** (confirmed/changed, on the way, survey), **Billing** (invoice with pay link, payment-method link, receipt, past-due reminder, account statement), **Sales** (proposal ready to sign, signed copy), **Fire & inspections** (inspection report), **Customer portal** (invitation).
 
 - Open one, change the **subject**, **email** and (where there is one) **text**. Click a **{fill-in}** to insert it where your cursor is; the screen refuses unknown fill-ins (a typo like `{custmer}` would otherwise go to the customer as-is).
 - **Preview** shows it with example details and your company name; **Reset to original** puts the built-in wording back.

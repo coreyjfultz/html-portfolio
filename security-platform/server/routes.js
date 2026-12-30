@@ -80,6 +80,9 @@ import {
 import { G, ROLES } from '../public/js/schema.js';
 import { render as renderMessage, registerTemplateRoutes, registerRmrRoutes } from './templates.js';
 import { billingPlan, lineFor, monthsOf, createMonthlyInvoice, registerAutoBillingRoutes } from './autobill.js';
+import { registerCreditRoutes, releaseInvoiceCredits, autoApplyIfOn } from './credits.js';
+import { registerCollectionRoutes } from './collections.js';
+import { registerCustomerStatementRoutes } from './statements.js';
 import { registerBookingAdminRoutes } from './booking.js';
 import { registerPayRateRoutes } from './payrates.js';
 import { registerBillRoutes } from './vendorbills.js';
@@ -474,14 +477,14 @@ export function buildRoutes() {
     const c = qboConfig(db);
     const errors = db.prepare("SELECT entity, local_id, error, synced_at FROM qbo_map WHERE error IS NOT NULL ORDER BY synced_at DESC LIMIT 50").all();
     const synced = db.prepare("SELECT entity, COUNT(*) AS n FROM qbo_map WHERE qbo_id IS NOT NULL AND error IS NULL GROUP BY entity").all();
-    return { has_app: !!(c.clientId && c.clientSecret), client_id: c.clientId, env: c.env, connected: qboConnected(db), company: c.company, item_id: c.itemId, tax_item_id: c.taxItemId,
+    return { has_app: !!(c.clientId && c.clientSecret), client_id: c.clientId, env: c.env, connected: qboConnected(db), company: c.company, item_id: c.itemId, tax_item_id: c.taxItemId, bad_debt_item_id: getSettings(db).qbo_bad_debt_item_id || '',
       auto_sync: c.autoSync, sync_drafts: c.syncDrafts, bill_account: getSettings(db).qbo_bill_account || '', last_sync: c.lastSync, redirect_uri: c.redirectUri, errors, synced: Object.fromEntries(synced.map(x => [x.entity, x.n])),
       expenses: { on: getSettings(db).qbo_import_expenses !== '0', from: getSettings(db).qbo_expenses_from || `${todayLocal().slice(0, 4)}-01-01`, last: getSettings(db).qbo_expenses_synced || null,
         count: db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE source = 'quickbooks'").get().n, linked: db.prepare("SELECT COUNT(*) AS n FROM expenses WHERE qbo_id IS NOT NULL AND source <> 'quickbooks'").get().n } };
   });
   r('PUT', '/api/qbo/settings', BILLING, ({ db, body, user }) => {
     const up = db.prepare('INSERT INTO settings(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
-    for (const k of ['qbo_client_id', 'qbo_item_id', 'qbo_tax_item_id', 'export_income_account', 'export_tax_account']) if (k in body) up.run(k, String(body[k] ?? '').trim());
+    for (const k of ['qbo_client_id', 'qbo_item_id', 'qbo_tax_item_id', 'qbo_bad_debt_item_id', 'export_income_account', 'export_tax_account']) if (k in body) up.run(k, String(body[k] ?? '').trim());
     if ('qbo_environment' in body) up.run('qbo_environment', body.qbo_environment === 'production' ? 'production' : 'sandbox');
     if ('qbo_auto_sync' in body) up.run('qbo_auto_sync', body.qbo_auto_sync ? '1' : '0');
     if ('qbo_sync_drafts' in body) up.run('qbo_sync_drafts', body.qbo_sync_drafts ? '1' : '0');
@@ -539,6 +542,9 @@ export function buildRoutes() {
   registerTemplateRoutes(r);
   registerImportRoutes(r);
   registerAutoBillingRoutes(r);
+  registerCreditRoutes(r);
+  registerCollectionRoutes(r);
+  registerCustomerStatementRoutes(r);
   registerPayRateRoutes(r);
   registerStatementRoutes(r);
   registerBillRoutes(r);
@@ -944,7 +950,11 @@ export function buildRoutes() {
       amount: round2(ch.reduce((t, x) => t + lineFor(x, period).unit_price, 0)),
       detail: ch.map(x => `${x.description}${monthsOf(x) > 1 ? ` (${BILLING_FREQ[x.frequency].adverb})` : ''}`).join(', ') }));
     if (body.dry_run) return { period, label: monthLabel(period), customers: preview, total: round2(preview.reduce((t, x) => t + x.amount, 0)) };
-    const created = tx(db, () => plan.map(({ customer, charges }) => createMonthlyInvoice(db, customer, charges, period, { issue, status: body.as_draft ? 'draft' : 'sent', user }).id));
+    const created = tx(db, () => plan.map(({ customer, charges }) => {
+      const inv = createMonthlyInvoice(db, customer, charges, period, { issue, status: body.as_draft ? 'draft' : 'sent', user });
+      if (!body.as_draft) autoApplyIfOn(db, customer.id, user); // credit on the account pays toward it
+      return inv.id;
+    }));
     audit(db, user, 'monthly billing run', 'invoices', null, `${period}: ${created.length} invoices`);
     return { period, created: created.length };
   });
@@ -969,15 +979,22 @@ export function buildRoutes() {
 
   r('POST', '/api/invoices/:id/status', BILLING, ({ db, params, body, user }) => {
     if (!['draft', 'sent', 'void'].includes(body.status)) throw new HttpError(400, 'Invalid status');
+    const before = db.prepare('SELECT customer_id, status FROM invoices WHERE id = ?').get(Number(params.id));
+    if (!before) throw new HttpError(404, 'Not found');
+    // Voided: credits used on it go back to the customer; write-offs on it are cancelled.
+    if (body.status !== 'sent') tx(db, () => releaseInvoiceCredits(db, Number(params.id), user));
     db.prepare("UPDATE invoices SET status = ?, updated_at = datetime('now','localtime') WHERE id = ?").run(body.status, Number(params.id));
     recalcInvoice(db, Number(params.id));
+    if (body.status === 'sent' && before.status !== 'sent') autoApplyIfOn(db, before.customer_id, user);
     markInvoiceDirty(db, Number(params.id));
     audit(db, user, `invoice ${body.status}`, 'invoices', Number(params.id));
     return get(db, 'invoices', params.id);
   });
 
   r('POST', '/api/invoices/send-drafts', BILLING, ({ db, user }) => {
+    const custs = db.prepare("SELECT DISTINCT customer_id FROM invoices WHERE status = 'draft'").all();
     const n = db.prepare("UPDATE invoices SET status = 'sent' WHERE status = 'draft'").run().changes;
+    for (const c of custs) autoApplyIfOn(db, c.customer_id, user);
     audit(db, user, 'mark drafts sent', 'invoices', null, String(n));
     return { count: n };
   });
@@ -1227,7 +1244,7 @@ export function buildRoutes() {
       const active = q(`SELECT COUNT(*) AS n FROM customers WHERE type = ? AND status = 'active'`).n;
       const mrr = round2(q(`SELECT COALESCE(SUM(rc.amount),0) AS s FROM recurring_charges rc JOIN customers c ON c.id = rc.customer_id WHERE c.type = ? AND c.status = 'active' AND rc.active = 1`).s);
       const revenue = round2(q(`SELECT COALESCE(SUM(i.total),0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status NOT IN ('void','draft') AND i.issue_date BETWEEN ? AND ?`, from, to).s);
-      const billed = q(`SELECT COALESCE(SUM(i.total),0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status IN ('sent','partial')`).s;
+      const billed = q(`SELECT COALESCE(SUM(i.total - COALESCE(i.credited,0)),0) AS s FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status IN ('sent','partial')`).s;
       const paid = q(`SELECT COALESCE(SUM(p.amount),0) AS s FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN customers c ON c.id = i.customer_id WHERE c.type = ? AND i.status IN ('sent','partial')`).s;
       const calls = q(`SELECT COUNT(*) AS n FROM service_calls sc JOIN customers c ON c.id = sc.customer_id WHERE c.type = ? AND substr(COALESCE(sc.scheduled_start, sc.created_at),1,10) BETWEEN ? AND ?`, from, to).n;
       return { type, active, mrr, arr: round2(mrr * 12), revenue, openAR: round2(billed - paid), calls, avgMrr: active ? round2(mrr / active) : 0, from, to };

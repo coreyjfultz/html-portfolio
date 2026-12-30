@@ -19,6 +19,7 @@ import { sendEmail, sendSms, queue, appUrl } from './notify.js';
 import { render } from './templates.js';
 import { chargeSaved, payLink, stripeConfig } from './payments.js';
 import { BILLING_FREQ, G } from '../public/js/schema.js';
+import { autoApplyIfOn } from './credits.js';
 
 export const monthsOf = ch => BILLING_FREQ[ch.frequency]?.months || 1;
 const monthLabel = p => new Date(`${p}-15T00:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -56,8 +57,8 @@ export function createMonthlyInvoice(db, customer, charges, period, { issue = to
 // ------------------------------------------------------------------ automatic run
 const SYSTEM = { id: null, name: 'Automatic billing', role: 'owner' };
 const balanceOf = (db, invId) => {
-  const i = db.prepare('SELECT total FROM invoices WHERE id = ?').get(invId);
-  return round2((i?.total || 0) - (db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id = ?').get(invId).s));
+  const i = db.prepare('SELECT total, credited FROM invoices WHERE id = ?').get(invId);
+  return round2((i?.total || 0) - (i?.credited || 0) - (db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id = ?').get(invId).s));
 };
 export const retryDays = s => String(s.autopay_retry_days ?? '3,7').split(',').map(x => parseInt(x, 10)).filter(n => n > 0).sort((a, b) => a - b);
 
@@ -103,7 +104,7 @@ function deliver(db, inv, customer) {
   const how = customer.invoice_delivery || 'email';
   if (how === 'mail' || !customer.email) return 'mail';
   const link = stripeConfig(db).ok ? payLink(db, inv.id) : `${appUrl(db)}/portal#/billing`;
-  const vars = { customer: customer.contact_name || customer.name, invoice_number: inv.number, amount: money(inv.total), due_date: inv.due_date, link };
+  const vars = { customer: customer.contact_name || customer.name, invoice_number: inv.number, amount: money(balanceOf(db, inv.id)), due_date: inv.due_date, link, office_id: customer.office_id };
   const msg = render(db, customer.autopay ? 'invoice_autopay' : 'invoice', vars);
   queue(() => sendEmail(db, { to: customer.email, subject: msg.subject, text: msg.text, related: { type: 'invoice', id: inv.id }, customerId: customer.id }));
   return how === 'email and mail' ? 'email + mail' : 'email';
@@ -121,7 +122,9 @@ export async function runAutoBilling(db, { today = todayLocal(), force = false, 
   const report = { today, created: [], mail: [], paid: [], processing: [], declined: [], gave_up: [] };
   // 1–2. Create and send invoices
   for (const x of create_) {
-    const inv = tx(db, () => createMonthlyInvoice(db, x.customer, x.charges, x.period, { issue: today, due: x.due, user: SYSTEM }));
+    let inv = tx(db, () => createMonthlyInvoice(db, x.customer, x.charges, x.period, { issue: today, due: x.due, user: SYSTEM }));
+    // Credit on the account is used first, so autopay only charges what's left.
+    if (autoApplyIfOn(db, x.customer.id, SYSTEM).length) inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id);
     const via = deliver(db, inv, x.customer);
     report.created.push({ id: inv.id, number: inv.number, customer: x.customer.name, total: inv.total, via });
     if (via === 'mail' || via === 'email + mail') report.mail.push(inv.number);

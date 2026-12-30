@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 // Loads realistic DEMO data so you can try the system. Refuses to run if the
 // database already has customers. Usage: npm run seed
 import { openDb, DB_PATH, DATA_DIR, tx } from './db.js';
-import { create, update, adjustStock, todayLocal, addDays, addMonths } from './resources.js';
+import { create, update, adjustStock, todayLocal, addDays, addMonths, recalcInvoice } from './resources.js';
 import { hashPassword } from './security.js';
 import { ingest, processInvoice } from './receiving.js';
 import { sendForSignature, sign } from './proposals.js';
@@ -872,6 +872,40 @@ await processInvoice(db, r2);
 {
   const { runInspectionPlanner } = await import('./scheduling.js');
   runInspectionPlanner(db);
+}
+
+// Credits, a write-off, late fees, a past-due reminder and statements (billing & collections demo).
+{
+  const { createCredit, writeOff } = await import('./credits.js');
+  const { addLateFee } = await import('./collections.js');
+  const { createStatement, lastMonth } = await import('./statements.js');
+  const office = { id: null, name: 'Avery Accounting', role: 'accounting' };
+  const byName = n => db.prepare('SELECT * FROM customers WHERE name = ?').get(n);
+  const [com1, com2, res2, res3] = ["Rosie's Diner", 'Northgate Self Storage', 'Maria Gonzalez', 'Derek Olsen'].map(byName);
+  // A goodwill credit used on the customer's latest monthly invoice; one left on account for the next.
+  const latest = db.prepare("SELECT id FROM invoices WHERE customer_id = ? AND kind = 'monthly' ORDER BY issue_date DESC LIMIT 1").get(com2.id);
+  if (latest) {
+    db.prepare('DELETE FROM payments WHERE invoice_id = ?').run(latest.id);
+    recalcInvoice(db, latest.id);
+    createCredit(db, { customer_id: com2.id, invoice_id: latest.id, amount: 20, reason: 'Service issue', notes: 'Camera 3 offline for two days.', date: day(-12) }, office);
+  }
+  db.prepare("UPDATE settings SET value = '0' WHERE key = 'credit_auto_apply'").run();
+  createCredit(db, { customer_id: res3.id, amount: 25, reason: 'Referral credit', notes: 'Referred the Lopez family.', date: day(-3) }, office);
+  db.prepare("DELETE FROM settings WHERE key = 'credit_auto_apply'").run();
+  // A former customer's last invoice, written off as bad debt.
+  const gone = C('customers', { type: 'residential', name: 'Dale Morrow', phone: '555-0390', city: 'Springfield', status: 'inactive', stage: 'active', portal_invite: 0, notes: 'Moved out of state; final bill never paid.' });
+  const fin = C('invoices', { customer_id: gone.id, kind: 'service', issue_date: addMonths(day(0), -5), due_date: addDays(addMonths(day(0), -5), 30), status: 'sent', notes: 'Final service call' });
+  C('invoice_items', { invoice_id: fin.id, description: 'Service call — troubleshoot keypad', qty: 1, unit_price: 145 });
+  writeOff(db, fin.id, { reason: 'Customer moved / can’t be reached', date: day(-20), notes: 'Sent to collections letter twice.' }, office);
+  // Late fees on the overdue commercial account, plus the reminder it was sent.
+  const overdue = db.prepare("SELECT id, due_date FROM invoices WHERE customer_id = ? AND status = 'sent' AND due_date < ? ORDER BY due_date").all(com1.id, day(0));
+  if (overdue[0]) {
+    addLateFee(db, overdue[0].id, { auto: true, today: addDays(overdue[0].due_date, 10) });
+    db.prepare("INSERT OR IGNORE INTO invoice_reminders(invoice_id, stage, sent_at, via) VALUES (?, 15, ?, 'email')").run(overdue[0].id, `${addDays(overdue[0].due_date, 15)} 08:05:00`);
+  }
+  // Last month's statements for customers who owe something.
+  const { from, to } = lastMonth(day(0));
+  for (const c of [com1, com2, res2]) createStatement(db, c.id, from, to, office, { auto: true });
 }
 
 console.log(`Demo data loaded into ${DB_PATH}`);

@@ -198,6 +198,61 @@ async function syncPayment(db, id) {
   mapSet(db, 'payment', id, r.Payment.Id, r.Payment.SyncToken);
 }
 
+// Credit memos and write-offs: a QuickBooks CreditMemo each (write-offs on the bad-debt product if one
+// is chosen), and every use on an invoice as a $0 payment linking the credit memo to the invoice,
+// which is how QuickBooks applies a credit.
+async function syncCreditMemo(db, id) {
+  const m = db.prepare('SELECT * FROM credit_memos WHERE id = ?').get(id);
+  if (!m || m.voided_at || mapGet(db, 'credit_memo', id)?.qbo_id) return;
+  const cfg = qboConfig(db);
+  if (!cfg.itemId) throw new HttpError(400, 'Choose the QuickBooks product/service to post sales to (Settings → Accounting).');
+  const item = m.kind === 'write_off' ? (getSettings(db).qbo_bad_debt_item_id || cfg.itemId) : cfg.itemId;
+  const customerRef = await syncCustomer(db, m.customer_id);
+  const r = await qbo(db, 'POST', '/creditmemo', {
+    CustomerRef: { value: customerRef }, DocNumber: m.number, TxnDate: m.date,
+    Line: [{ DetailType: 'SalesItemLineDetail', Amount: m.amount, Description: `${m.kind === 'write_off' ? 'Write-off (bad debt)' : 'Credit'}: ${m.reason}`.slice(0, 4000),
+      SalesItemLineDetail: { ItemRef: { value: item }, Qty: 1, UnitPrice: m.amount } }],
+    PrivateNote: `Covenant Systems ${m.kind === 'write_off' ? 'write-off' : 'credit memo'} ${m.number}${m.notes ? ` — ${m.notes.slice(0, 900)}` : ''}`,
+  });
+  mapSet(db, 'credit_memo', id, r.CreditMemo.Id, r.CreditMemo.SyncToken);
+}
+async function syncCreditApplication(db, id) {
+  if (mapGet(db, 'credit_app', id)?.qbo_id) return;
+  const a = db.prepare('SELECT a.*, m.customer_id FROM credit_applications a JOIN credit_memos m ON m.id = a.credit_id WHERE a.id = ?').get(id);
+  if (!a) return;
+  await syncInvoice(db, a.invoice_id);
+  await syncCreditMemo(db, a.credit_id);
+  const invRef = mapGet(db, 'invoice', a.invoice_id)?.qbo_id, cmRef = mapGet(db, 'credit_memo', a.credit_id)?.qbo_id;
+  if (!invRef || !cmRef) throw new HttpError(400, 'Invoice or credit memo is not in QuickBooks yet');
+  const r = await qbo(db, 'POST', '/payment', {
+    CustomerRef: { value: await syncCustomer(db, a.customer_id) }, TotalAmt: 0, TxnDate: a.date, PrivateNote: 'Credit applied in Covenant Systems',
+    Line: [{ Amount: a.amount, LinkedTxn: [{ TxnId: invRef, TxnType: 'Invoice' }] }, { Amount: a.amount, LinkedTxn: [{ TxnId: cmRef, TxnType: 'CreditMemo' }] }],
+  });
+  mapSet(db, 'credit_app', id, r.Payment.Id, r.Payment.SyncToken);
+}
+const qboDelete = (db, entity, qboId, label) => {
+  if (!qboId || !qboConnected(db)) return;
+  const path = entity === 'credit_app' ? 'payment' : 'creditmemo';
+  const run = chain.then(async () => {
+    const cur = await qbo(db, 'GET', `/${path}/${qboId}`);
+    const obj = cur.Payment || cur.CreditMemo;
+    await qbo(db, 'POST', `/${path}?operation=delete`, { Id: qboId, SyncToken: obj.SyncToken });
+  });
+  chain = run.catch(e => { console.error('QuickBooks delete:', e.message); raiseAlert(db, { kind: 'qbo_sync', severity: 'warn', roles: 'owner,admin,accounting', link: '#/accounting', title: `QuickBooks: ${label} was removed here but not in QuickBooks`, body: e.message }); });
+};
+/** A credit taken off an invoice here: remove the linking payment in QuickBooks. */
+export function forgetCreditApplication(db, appId) {
+  const m = mapGet(db, 'credit_app', appId);
+  db.prepare("DELETE FROM qbo_map WHERE entity = 'credit_app' AND local_id = ?").run(appId);
+  qboDelete(db, 'credit_app', m?.qbo_id, 'a credit use');
+}
+/** A credit memo or write-off voided here: delete it in QuickBooks (after its links, queued first). */
+export function voidCreditMemoInQbo(db, creditId) {
+  const m = mapGet(db, 'credit_memo', creditId);
+  db.prepare("DELETE FROM qbo_map WHERE entity = 'credit_memo' AND local_id = ?").run(creditId);
+  qboDelete(db, 'credit_memo', m?.qbo_id, 'a credit memo');
+}
+
 // One sync at a time (a second request waits for the first), so nothing is ever sent twice.
 let chain = Promise.resolve();
 /** Send every new/changed invoice and payment to QuickBooks. Safe to run as often as you like. */
@@ -221,8 +276,19 @@ async function syncAllNow(db, { user, quiet = false } = {}) {
   for (const p of payments) {
     try { await syncPayment(db, p.id); result.payments++; } catch (e) { mapSet(db, 'payment', p.id, null, null, e.message); result.errors.push(`Payment ${p.id}: ${e.message}`); }
   }
+  // Credit memos / write-offs, then their uses on invoices.
+  const memos = db.prepare(`SELECT m.id, m.number FROM credit_memos m LEFT JOIN qbo_map q ON q.entity = 'credit_memo' AND q.local_id = m.id
+    WHERE m.voided_at IS NULL AND q.qbo_id IS NULL ORDER BY m.id LIMIT 500`).all();
+  for (const m of memos) {
+    try { await syncCreditMemo(db, m.id); result.credits = (result.credits || 0) + 1; } catch (e) { mapSet(db, 'credit_memo', m.id, null, null, e.message); result.errors.push(`Credit ${m.number}: ${e.message}`); }
+  }
+  const apps = db.prepare(`SELECT a.id FROM credit_applications a LEFT JOIN qbo_map q ON q.entity = 'credit_app' AND q.local_id = a.id
+    WHERE q.qbo_id IS NULL AND NOT EXISTS (SELECT 1 FROM qbo_map im WHERE im.entity = 'invoice' AND im.local_id = a.invoice_id AND im.qbo_id LIKE 'skip:%') ORDER BY a.id LIMIT 500`).all();
+  for (const a of apps) {
+    try { await syncCreditApplication(db, a.id); } catch (e) { mapSet(db, 'credit_app', a.id, null, null, e.message); result.errors.push(`Credit use ${a.id}: ${e.message}`); }
+  }
   put(db, 'qbo_last_sync', new Date().toISOString());
-  if (!quiet || result.invoices || result.payments || result.errors.length) audit(db, user || { name: 'QuickBooks sync' }, 'quickbooks sync', null, null, `${result.invoices} invoices, ${result.payments} payments, ${result.errors.length} errors`);
+  if (!quiet || result.invoices || result.payments || result.credits || result.errors.length) audit(db, user || { name: 'QuickBooks sync' }, 'quickbooks sync', null, null, `${result.invoices} invoices, ${result.payments} payments, ${result.errors.length} errors`);
   // Something won't go through: tell the office (once a day per problem), with the reason.
   if (result.errors.length) raiseAlert(db, { kind: 'qbo_sync', severity: 'warn', roles: 'owner,admin,accounting', link: '#/accounting', dedupeHours: 24,
     title: `QuickBooks: ${result.errors.length} item${result.errors.length === 1 ? '' : 's'} didn't sync`, body: result.errors.slice(0, 5).join('\n') });

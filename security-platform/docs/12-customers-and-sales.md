@@ -30,6 +30,7 @@ This guide covers customer records (with their sites, contacts and parent accoun
 | **Usually nobody on site to sign** | For after-hours commercial work: jobs don't need a customer signature (owners/admins) ([13](13-service-calls-and-scheduling.md#customer-sign-off)). |
 | **Lead source** | Referral, website, Google, Facebook, yard sign, builder / contractor, repeat customer, portal sign-up, other. |
 | **Tax exempt** | No sales tax on their invoices. |
+| **No late fees or past-due reminders** | Leaves the customer out of automatic late fees and reminders ([16](16-billing-and-accounting.md#late-fees-and-past-due-reminders)). |
 | **Gate / door code**, **Site access notes** | Shown to the tech on the job (keys, dogs, hours, where to park). |
 | **Reporting agency** + email | Where fire, sprinkler and extinguisher **inspection reports** are sent as well as to the customer (the fire marshal / AHJ, or a compliance service). A **site** (Locations) can have its own; it wins over the customer's. |
 | **Signed agreement on file** | Tick for customers whose agreement was signed on paper or in the old system, so the **agreement audit** doesn't list them. |
