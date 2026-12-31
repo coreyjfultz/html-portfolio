@@ -1,7 +1,8 @@
 // Simple players, so the tests can run whole campaigns through the real command interface.
 import { ABILITIES, CLASSES, ANCESTRIES, abilitiesOf } from '../public/js/data.js';
 import { dist, rngFrom } from '../public/js/util.js';
-import { areaCells } from '../public/js/map.js';
+import { areaCells, propDist } from '../public/js/map.js';
+import { cardFor } from '../public/js/encounters.js';
 import { Engine } from '../public/js/engine.js';
 
 export function botTurn(e, h) {
@@ -60,25 +61,49 @@ export function botTurn(e, h) {
   if (e.fighting && e.active(h) && !h.done && !h.dead) go({ c: 'end' });
 }
 
-export function explore(e) {
+export function explore(e, { curious = false } = {}) {
   const lead = e.up[0];
   const go = (m) => e.cmd(lead.owner, { u: lead.id, ...m });
   const from = lead.x + ',' + lead.y + lead.hp;
   const to = (p, d = 1) => {
-    if (dist(lead, p) <= d) return true;
-    const n = [...e.reachFor(lead, 400).values()].filter((o) => dist(o, p) <= d && !e.at(o.x, o.y)).sort((a, b) => a.d - b.d)[0];
+    if ((p.type ? propDist(p, lead) : dist(lead, p)) <= d) return true;
+    const n = [...e.reachFor(lead, 400).values()].filter((o) => (p.type ? propDist(p, o) : dist(o, p)) <= d && !e.at(o.x, o.y)).sort((a, b) => a.d - b.d)[0];
     return n && !go({ c: 'move', x: n.x, y: n.y }) && !e.fighting;
   };
   if (e.heroes.some((h) => h.hp < h.max * 0.55 || h.dead) || e.heroes.filter((h) => Object.keys(h.uses).length > 2).length > e.heroes.length / 2) if (e.s.g.rests && !e.cmd(lead.owner, { c: 'rest' })) return 'rest';
   for (const p of e.floor.props) {
     if (!e.s.rooms[p.room]) continue;
     const st = e.s.props[p.id] || {};
-    if (p.type === 'chest' && !st.open && to(p) && !go({ c: 'act', k: 'chest', id: p.id })) return 'chest';
+    if (p.type === 'chest' && !st.open && !st.gone && to(p) && !go({ c: 'act', k: 'chest', id: p.id })) return 'chest';
     if (p.type === 'shrine' && !st.used && e.heroes.some((h) => h.hp < h.max / 2) && to(p) && !go({ c: 'act', k: 'shrine', id: p.id })) return 'shrine';
+    if (p.type === 'key' && !st.gone && to(p, 0)) return 'key';
+    if (p.type === 'lever' && !st.used && to(p) && !go({ c: 'act', k: 'lever', id: p.id })) return 'lever';
+    if (!curious || st.gone) continue;
+    if (['barrel', 'crate'].includes(p.type) && to(p) && !go({ c: 'act', k: 'break', id: p.id })) return 'break';
+    const o = cardFor(p, st, lead, e.s.g.gold)?.opts.filter((x) => !x.off && x.once !== undefined || x.end);
+    const pick = o?.filter((x) => !x.off)[Math.floor(e.rng() * o.filter((x) => !x.off).length)];
+    if (pick && to(p) && !go({ c: 'act', k: 'use', id: p.id, o: pick.id })) return 'card';
+  }
+  if (curious) {
+    if (!go({ c: 'act', k: 'search' })) return 'search';
+    for (const t of e.units.filter((u) => u.side === 'npc')) {
+      if (!t.met && to(t, 2) && !go({ c: 'act', k: 'talk', id: t.id })) return 'talk';
+      const item = Object.keys(t.shop || {}).find((k) => t.shop[k] > 0);
+      if (item && to(t, 2) && !go({ c: 'act', k: 'buy', id: t.id, item })) return 'buy';
+      const x = cardFor(t, t, lead, e.s.g.gold)?.opts.find((q) => !q.off && q.once);
+      if (x && to(t, 2) && !go({ c: 'act', k: 'use', id: t.id, o: x.id })) return 'card';
+    }
   }
   const doors = e.floor.doors.filter((d) => !e.s.doors[d.id] && (e.s.rooms[d.a] || e.s.rooms[d.b]));
   doors.sort((a, b) => (a.b === e.floor.boss ? 1 : 0) - (b.b === e.floor.boss ? 1 : 0));
-  for (const d of doors) if (d.cells.some((c) => to(c)) && !go({ c: 'act', k: 'door', id: d.id })) {
+  for (const d of doors) {
+    const st = e.s.props[d.id] || {};
+    if (d.kind === 'secret' && !st.seen) continue;
+    if (['locked', 'gate'].includes(d.kind) && !st.free) {
+      if (curious) for (const o of d.kind === 'gate' ? ['lift'] : ['pick', 'force']) if (!st.tried?.[o]?.includes(lead.id) && d.cells.some((c) => to(c)) && !go({ c: 'act', k: 'door', id: d.id, o })) return 'lock';
+      continue;
+    }
+    if (!d.cells.some((c) => to(c)) || go({ c: 'act', k: 'door', id: d.id })) continue;
     // Gather up behind whoever opened it, as players do.
     return 'door';
   }
@@ -94,7 +119,7 @@ export function gather(e) {
   }
 }
 
-export function playCampaign(e, { max = 6000, each } = {}) {
+export function playCampaign(e, { max = 9000, each, curious, town } = {}) {
   let steps = 0, rounds = 0, fights = 0, was = false;
   while (e.s.g.phase === 'play') {
     if (++steps > max || e.s.g.turn.round > 150) throw new Error('stuck: ' + JSON.stringify({ turn: e.s.g.turn, foes: e.foes.length, heroes: e.heroes.map((h) => [h.name, h.hp, h.done, h.down, h.busy]) }));
@@ -107,9 +132,9 @@ export function playCampaign(e, { max = 6000, each } = {}) {
       if (!e.fighting || e.s.g.turn.round !== r) rounds++;
     } else {
       was = false;
-      if (e.canDescend) { if (e.s.g.floor.n >= 3) e.finish(); else e.startFloor({}); continue; }
+      if (e.canDescend) { if (e.s.g.floor.n >= 3) e.finish(); else if (town && !e.s.g.floor.town) e.enterTown(); else if (!e.s.g.floor.town) e.startFloor({}); else if (!explore(e, { curious })) e.startFloor({}); continue; }
       gather(e);
-      if (!explore(e) && !e.fighting && !e.canDescend) throw new Error('nothing left to do on floor ' + e.s.g.floor.n);
+      if (!explore(e, { curious }) && !e.fighting && !e.canDescend) throw new Error('nothing left to do on floor ' + e.s.g.floor.n);
     }
   }
   return { won: e.s.g.won, floor: e.s.g.floor.n, level: e.s.g.level, rounds, fights };

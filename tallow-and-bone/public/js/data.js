@@ -115,21 +115,25 @@ export const CONDITIONS = {
 // w = how much of an encounter budget it uses (1.0 is roughly one hero's worth of trouble).
 export const MONSTERS = {
   rat: { n: 'Giant rat', w: 0.4, hp: 7, ac: 12, spd: 6, hit: 4, dmg: '1d4+2', type: 'pierce', st: { str: -1, dex: 2, con: 0, wis: 0 }, pack: 1, look: 'beast', col: '#6d5a4c', size: 0.7, tags: ['cavern', 'keep', 'crypt'] },
-  goblin: { n: 'Goblin', w: 0.6, hp: 9, ac: 14, spd: 6, hit: 4, dmg: '1d6+2', type: 'blade', st: { str: -1, dex: 2, con: 0, wis: -1 }, nimble: 1, look: 'human', col: '#7d9a4a', gear: 'sword', size: 0.78, tags: ['keep', 'cavern'] },
-  goblinarcher: { n: 'Goblin archer', w: 0.7, hp: 8, ac: 13, spd: 6, hit: 4, dmg: '1d6+2', rng: 8, type: 'pierce', st: { str: -1, dex: 2, con: 0, wis: -1 }, look: 'human', col: '#8aa552', gear: 'bow', size: 0.78, tags: ['keep', 'cavern'] },
+  goblin: { n: 'Goblin', w: 0.6, hp: 9, ac: 14, spd: 6, hit: 4, dmg: '1d6+2', type: 'blade', st: { str: -1, dex: 2, con: 0, wis: -1 }, nimble: 1, look: 'human', col: '#7d9a4a', gear: 'sword', size: 0.78, tags: ['keep', 'cavern', 'wilds'] },
+  goblinarcher: { n: 'Goblin archer', w: 0.7, hp: 8, ac: 13, spd: 6, hit: 4, dmg: '1d6+2', rng: 8, type: 'pierce', st: { str: -1, dex: 2, con: 0, wis: -1 }, look: 'human', col: '#8aa552', gear: 'bow', size: 0.78, tags: ['keep', 'cavern', 'wilds'] },
   skeleton: { n: 'Skeleton', w: 0.7, hp: 13, ac: 13, spd: 6, hit: 4, dmg: '1d6+2', type: 'blade', undead: 1, st: { str: 0, dex: 2, con: 1, wis: -1 }, look: 'bones', col: '#ddd2b8', gear: 'sword', size: 0.98, tags: ['crypt', 'temple'] },
   boneshot: { n: 'Skeleton archer', w: 0.8, hp: 11, ac: 12, spd: 6, hit: 4, dmg: '1d6+2', rng: 9, type: 'pierce', undead: 1, st: { str: 0, dex: 2, con: 1, wis: -1 }, look: 'bones', col: '#cfc4a4', gear: 'bow', size: 0.98, tags: ['crypt'] },
   zombie: { n: 'Shambler', w: 0.8, hp: 20, ac: 9, spd: 4, hit: 3, dmg: '1d8+1', type: 'blunt', undead: 1, relentless: 1, st: { str: 1, dex: -2, con: 3, wis: -2 }, look: 'human', col: '#7f8c6c', gear: 'none', size: 1, tags: ['crypt', 'cavern'] },
   cultist: { n: 'Cultist', w: 0.6, hp: 10, ac: 12, spd: 6, hit: 3, dmg: '1d6+1', type: 'pierce', st: { str: 0, dex: 1, con: 0, wis: 0 }, look: 'robe', col: '#8c2f45', gear: 'dagger', size: 0.96, tags: ['temple', 'forge'] },
   adept: { n: 'Cult adept', w: 1.1, hp: 16, ac: 12, spd: 5, hit: 5, dmg: '1d10+1', rng: 8, type: 'necrotic', st: { str: 0, dex: 1, con: 1, wis: 2 }, look: 'robe', col: '#5a2a6d', gear: 'staff', size: 1, tags: ['temple', 'crypt'] },
-  sporeling: { n: 'Sporeling', w: 0.8, hp: 12, ac: 10, spd: 4, hit: 3, dmg: '1d6+1', type: 'poison', burst: { dmg: '1d6', type: 'poison', cond: { id: 'poisoned', n: 2 }, save: 'con', dc: 11 }, st: { str: 0, dex: -1, con: 2, wis: 0 }, look: 'shroom', col: '#c4694f', size: 0.85, tags: ['cavern'] },
+  sporeling: { n: 'Sporeling', w: 0.8, hp: 12, ac: 10, spd: 4, hit: 3, dmg: '1d6+1', type: 'poison', burst: { dmg: '1d6', type: 'poison', cond: { id: 'poisoned', n: 2 }, save: 'con', dc: 11 }, st: { str: 0, dex: -1, con: 2, wis: 0 }, look: 'shroom', col: '#c4694f', size: 0.85, tags: ['cavern', 'wilds'] },
   orc: { n: 'Orc raider', w: 1.2, hp: 18, ac: 13, spd: 7, hit: 5, dmg: '1d10+3', type: 'blade', st: { str: 3, dex: 1, con: 2, wis: 0 }, look: 'human', col: '#5f7a5a', gear: 'axe', size: 1.1, tags: ['keep', 'forge'] },
   imp: { n: 'Cinder imp', w: 1, hp: 12, ac: 14, spd: 7, hit: 5, dmg: '1d6+2', rng: 6, type: 'fire', onHit: { id: 'burning', n: 2, save: 'dex', dc: 11 }, st: { str: -1, dex: 3, con: 1, wis: 1 }, look: 'imp', col: '#d9552b', size: 0.72, tags: ['forge', 'temple'] },
-  spider: { n: 'Pit spider', w: 1.4, hp: 24, ac: 13, spd: 6, hit: 5, dmg: '1d8+3', type: 'poison', onHit: { id: 'poisoned', n: 2, save: 'con', dc: 11 }, web: 1, st: { str: 2, dex: 3, con: 1, wis: 0 }, look: 'spider', col: '#4a3a4d', size: 1.05, tags: ['cavern', 'crypt'] },
+  spider: { n: 'Pit spider', w: 1.4, hp: 24, ac: 13, spd: 6, hit: 5, dmg: '1d8+3', type: 'poison', onHit: { id: 'poisoned', n: 2, save: 'con', dc: 11 }, web: 1, st: { str: 2, dex: 3, con: 1, wis: 0 }, look: 'spider', col: '#4a3a4d', size: 1.05, tags: ['cavern', 'crypt', 'wilds'] },
   ghoul: { n: 'Ghoul', w: 1.4, hp: 22, ac: 12, spd: 6, hit: 4, dmg: '2d6+2', type: 'blade', undead: 1, onHit: { id: 'stunned', n: 1, save: 'con', dc: 10 }, st: { str: 1, dex: 2, con: 0, wis: 0 }, look: 'human', col: '#9aa595', gear: 'claws', size: 1, tags: ['crypt'] },
   ooze: { n: 'Grave ooze', w: 1.5, hp: 38, ac: 8, spd: 3, hit: 4, dmg: '2d6+1', type: 'acid', resist: ['blade', 'pierce'], st: { str: 2, dex: -3, con: 4, wis: -2 }, look: 'ooze', col: '#6fae8a', size: 1.1, tags: ['cavern', 'crypt', 'forge'] },
   armor: { n: 'Hollow armor', w: 1.8, hp: 28, ac: 17, spd: 5, hit: 5, dmg: '1d10+3', type: 'blade', resist: ['poison', 'psychic'], st: { str: 3, dex: 0, con: 2, wis: 1 }, look: 'armor', col: '#8f959c', gear: 'halberd', size: 1.12, tags: ['keep', 'temple', 'forge'] },
   wraith: { n: 'Wraith', w: 1.7, hp: 24, ac: 13, spd: 7, hit: 5, dmg: '2d6+2', type: 'necrotic', undead: 1, resist: ['blade', 'pierce', 'blunt'], drain: 1, nimble: 1, st: { str: 0, dex: 3, con: 1, wis: 2 }, look: 'wraith', col: '#5d6f8f', size: 1.1, tags: ['crypt', 'temple'] },
+  wolf: { n: 'Grey wolf', w: 0.8, hp: 14, ac: 12, spd: 8, hit: 4, dmg: '1d6+2', type: 'pierce', pack: 1, st: { str: 1, dex: 2, con: 1, wis: 1 }, look: 'beast', col: '#7d7f86', size: 1, tags: ['wilds'] },
+  bandit: { n: 'Cutpurse', w: 0.8, hp: 13, ac: 13, spd: 6, hit: 4, dmg: '1d6+2', type: 'blade', nimble: 1, st: { str: 0, dex: 2, con: 1, wis: 0 }, look: 'robe', col: '#4b5a4a', gear: 'dagger', size: 0.97, tags: ['wilds', 'town'] },
+  twigling: { n: 'Twigling', w: 0.5, hp: 9, ac: 11, spd: 5, hit: 4, dmg: '1d6+1', type: 'blunt', st: { str: 1, dex: 0, con: 1, wis: 0 }, look: 'treant', col: '#6d5638', size: 0.62, tags: ['wilds'] },
+  mimic: { n: 'Mimic', w: 1.4, hp: 24, ac: 12, spd: 4, hit: 5, dmg: '1d8+3', type: 'acid', st: { str: 3, dex: 0, con: 2, wis: 1 }, look: 'mimic', col: '#7d4d29', size: 1, tags: [] },
   spiderling: { n: 'Spiderling', w: 0.4, hp: 6, ac: 12, spd: 6, hit: 4, dmg: '1d4+1', type: 'poison', st: { str: -2, dex: 3, con: 0, wis: 0 }, look: 'spider', col: '#6a4a5d', size: 0.55, tags: [] },
 };
 
@@ -140,24 +144,36 @@ export const BOSSES = {
   warchief: { n: 'Ogre warchief', theme: 'keep', ac: 14, spd: 6, hit: 6, dmg: '2d8+3', type: 'blunt', push: 2, st: { str: 5, dex: 0, con: 4, wis: 0 }, look: 'ogre', col: '#8f7a55', gear: 'club', size: 1.75, summon: 'goblin', tele: { n: 'Earthshaker', r: 2, dmg: '3d6', type: 'blunt', save: 'str', cond: { id: 'prone', n: 1 } } },
   cinderking: { n: 'Cinder king', theme: 'forge', ac: 16, spd: 5, hit: 6, dmg: '2d8+2', type: 'fire', st: { str: 4, dex: 1, con: 4, wis: 1 }, look: 'demon', col: '#b8371f', gear: 'sword', size: 1.7, summon: 'imp', tele: { n: 'Slag rain', r: 2, dmg: '3d8', type: 'fire', save: 'dex', cond: { id: 'burning', n: 2 } } },
   hierophant: { n: 'Hierophant', theme: 'temple', ac: 14, spd: 5, hit: 6, dmg: '2d8+2', rng: 8, type: 'psychic', st: { str: 0, dex: 1, con: 3, wis: 4 }, look: 'robe', col: '#a3273f', gear: 'staff', size: 1.55, summon: 'cultist', tele: { n: 'Unmaking word', r: 2, dmg: '3d6', type: 'psychic', save: 'wis', cond: { id: 'frightened', n: 2 } } },
+  oakheart: { n: 'Old Oakheart', theme: 'wilds', ac: 14, spd: 4, hit: 6, dmg: '2d8+3', type: 'blunt', push: 1, st: { str: 5, dex: -1, con: 4, wis: 2 }, look: 'treant', col: '#5d4a30', size: 1.6, summon: 'twigling', tele: { n: 'Root surge', r: 2, dmg: '3d6', type: 'blunt', save: 'str', cond: { id: 'restrained', n: 1 } } },
 };
 
 export const THEMES = {
   crypt: { n: 'Crypt', floor: ['#8b8577', '#7c776b', '#969080'], wall: '#5d594f', cap: '#a49d8b', accent: '#c9b98d', light: '#ffc27a' },
-  cavern: { n: 'Cavern', floor: ['#6f7a68', '#647060', '#7b8570'], wall: '#434d44', cap: '#7d8b76', accent: '#e08a5c', light: '#b9ffd0' },
+  cavern: { n: 'Fungal caves', floor: ['#6f6d62', '#66655c', '#7a776a'], wall: '#54605e', cap: '#72807a', accent: '#c4694f', light: '#ffc27a' },
   keep: { n: 'Ruined keep', floor: ['#94806a', '#87745f', '#a08c74'], wall: '#5b4a3e', cap: '#a68f76', accent: '#8a9f5a', light: '#ffca85' },
   forge: { n: 'Drowned forge', floor: ['#6e6262', '#625757', '#7a6c6a'], wall: '#3f3335', cap: '#7e6863', accent: '#e0562b', light: '#ff8a4a' },
   temple: { n: 'Buried temple', floor: ['#a39a94', '#968c89', '#aea59c'], wall: '#5c4a55', cap: '#a08f97', accent: '#b8405a', light: '#ffc0a8' },
+  wilds: { n: 'Thornwood', floor: ['#6f7a45', '#66713f', '#7b8450'], wall: '#5c5f50', cap: '#7d8068', accent: '#a86a3c', light: '#ffd48a' },
+};
+// Harrow is not a dungeon, so it is never drawn as one.
+export const TOWN = { n: 'Harrow', floor: ['#97897a', '#8b7e70', '#a39584'], wall: '#8a8074', cap: '#a89c8c', accent: '#a8412f', light: '#ffc274' };
+export const palette = (theme) => (theme === 'town' ? TOWN : THEMES[theme] || THEMES.crypt);
+// How each place is lit: sun, sky and what lies beyond the edge of the board.
+export const LIGHTS = {
+  crypt: { sun: '#ffe6c4', k: 2.5, sky: '#cdd6f2', ground: '#4a2f26', h: 0.5 }, cavern: { sun: '#d8f0e0', k: 2.1, sky: '#a8e0d8', ground: '#2a3a30', h: 0.6 },
+  keep: { sun: '#ffdcae', k: 2.7, sky: '#d6d2e6', ground: '#4a2f26', h: 0.52 }, forge: { sun: '#ffc9a0', k: 2.2, sky: '#d8b0a8', ground: '#5a2416', h: 0.5 },
+  temple: { sun: '#ffdcd0', k: 2.4, sky: '#d0c4f0', ground: '#4a2636', h: 0.55 }, wilds: { sun: '#ffe2a8', k: 3.5, sky: '#bcd8ee', ground: '#3f4a24', h: 0.85 },
+  town: { sun: '#ffcf94', k: 3.7, sky: '#b4c4f0', ground: '#5a4030', h: 0.8 },
 };
 
 export const LOOT = {
-  potion: { n: 'Healing potion', use: 1, w: 5 },
-  firebomb: { n: 'Fire flask', use: 1, w: 3 },
-  scrollice: { n: 'Scroll of frost', use: 1, w: 2 },
-  keenedge: { n: 'Keen edge', w: 2, text: '+1 to hit and damage' },
-  wardring: { n: 'Warding ring', w: 2, text: '+1 armor class' },
-  boots: { n: 'Quickstep boots', w: 1, text: '+1 tile of movement' },
-  heartstone: { n: 'Heartstone', w: 2, text: '+8 maximum hit points' },
+  potion: { n: 'Healing potion', use: 1, w: 5, cost: 15 },
+  firebomb: { n: 'Fire flask', use: 1, w: 3, cost: 20 },
+  scrollice: { n: 'Scroll of frost', use: 1, w: 2, cost: 25 },
+  keenedge: { n: 'Keen edge', w: 2, cost: 70, text: '+1 to hit and damage' },
+  wardring: { n: 'Warding ring', w: 2, cost: 70, text: '+1 armor class' },
+  boots: { n: 'Quickstep boots', w: 1, cost: 55, text: '+1 tile of movement' },
+  heartstone: { n: 'Heartstone', w: 2, cost: 60, text: '+8 maximum hit points' },
 };
 export const RELICS = ['keenedge', 'wardring', 'boots', 'heartstone'];
 
@@ -165,4 +181,4 @@ export const abilitiesOf = (u) => (CLASSES[u.cls]?.abs || []).map((id) => ABILIT
 
 // These tables are looked up with ids that come from players and from the AI, so they must not
 // inherit anything: TABLE['constructor'] has to be undefined.
-for (const t of [ABILITIES, CLASSES, ANCESTRIES, CONDITIONS, MONSTERS, BOSSES, THEMES, LOOT]) Object.setPrototypeOf(t, null);
+for (const t of [ABILITIES, CLASSES, ANCESTRIES, CONDITIONS, MONSTERS, BOSSES, THEMES, LOOT, LIGHTS]) Object.setPrototypeOf(t, null);

@@ -2,6 +2,8 @@
 // costs nothing. Falls back to casting here, a piece at a time, where workers are not available.
 import { geometry } from './paint.js';
 import { cleanFig } from './look.js';
+import { COARSE } from './scenery2.js';
+import { PROPS } from './scenery.js';
 
 const done = new Map(), wait = new Map(), queue = [];
 let pool, local;
@@ -50,4 +52,5 @@ export const ready = (spec) => done.get(JSON.stringify(spec));
 export function melt(spec) { const k = JSON.stringify(spec), g = done.get(k); if (g) { g.dispose(); done.delete(k); } }
 export const heroSpec = (h, voxel = PLAY) => ({ kind: 'hero', cls: h.cls, anc: h.anc, color: h.color, fig: cleanFig(h.fig, h.cls, h.anc), voxel });
 export const foeSpec = (kind, theme, voxel = PLAY) => ({ kind: 'foe', foe: kind, theme: theme || 'crypt', voxel });
-export const propSpec = (type, theme, v = 0, voxel = small ? 0.026 : 0.019) => ({ kind: 'prop', type, theme, v, voxel });
+export const propSpec = (type, theme, v = 0, voxel = Math.max(small ? 0.026 : 0.019, COARSE[type] || 0)) => ({ kind: 'prop', type, theme, v: PROPS[type]?.length > 2 ? v : 0, voxel }); // most things come in one variety
+export const busy = () => queue.length + (pool || []).filter((w) => w.job).length;

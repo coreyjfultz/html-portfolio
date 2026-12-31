@@ -57,8 +57,13 @@ test('improvising: the DM rules, the player rolls, the engine applies it', async
   h.handle('a', { c: 'join', name: 'Ana', host: true });
   h.handle('a', { c: 'hero', cls: 'fighter', anc: 'human', name: 'Bram' });
   assert.equal(h.handle('a', { c: 'start' }), null);
+  assert.ok(h.e.s.g.floor.town, 'an adventure begins in town');
+  await tick();
+  assert.equal(h.e.s.g.hook.title, 'Test Vault'); // pinned to the notice board while they shop
+  assert.equal(h.handle('a', { c: 'descend' }), null);
   await tick();
   assert.equal(h.e.s.g.floor.title, 'Test Vault');
+  assert.ok(!h.e.s.g.hook);
   for (let i = 0; i < 40 && !h.e.fighting; i++) explore(h.e);
   const u = h.e.heroes[0], hp = () => h.e.foes.reduce((s, f) => s + f.hp, 0) + h.e.s.g.kills * 1000, before = hp();
   assert.equal(h.handle('a', { c: 'try', u: u.id, text: 'I heave the table at it' }), null);
@@ -80,6 +85,7 @@ test('if Claude fails or is refused, the stock DM keeps the game going', async (
     h.handle('a', { c: 'join', name: 'Ana', host: true });
     h.handle('a', { c: 'hero', cls: 'bard', anc: 'elf', name: 'Lute' });
     h.handle('a', { c: 'start' });
+    h.handle('a', { c: 'descend' }); // before the floor is ready
     await tick();
     assert.equal(h.e.s.g.phase, 'play');
     assert.equal(h.dm === null, code === 'not_granted');
@@ -101,11 +107,16 @@ test('losing a floor can be replayed from its start, or restarted with the same 
   h.handle('a', { c: 'hero', cls: 'wizard', anc: 'elf', name: 'Zed' });
   h.handle('a', { c: 'start' });
   await tick();
+  h.handle('a', { c: 'descend' });
+  await tick();
   const title = h.e.s.g.floor.title;
   for (let i = 0; i < 40 && !h.e.fighting; i++) explore(h.e);
   for (let i = 0; i < 300 && h.e.s.g.phase === 'play'; i++) { const z = h.e.heroes[0]; if (h.e.fighting) h.handle('a', z.dsave ? { c: 'dsave', u: z.id } : { c: 'end', u: z.id }); else explore(h.e); }
   assert.equal(h.e.s.g.phase, 'over');
+  const { run, seed } = h.e.s.g.floor;
   assert.equal(h.handle('a', { c: 'again', same: 1 }), null);
+  assert.equal(h.e.s.g.floor.seed, seed);
+  assert.notEqual(h.e.s.g.floor.run, run); // the same dungeon, but every screen must lay it out afresh
   assert.equal(h.e.s.g.phase, 'play');
   assert.equal(h.e.s.g.floor.title, title);
   assert.equal(h.e.s.g.floor.n, 1);
@@ -122,4 +133,24 @@ test('stock DM always gives a usable ruling', () => {
     const r = checkRuling(dm.rule(e, e.up[0], t), e, e.up[0]);
     assert.ok(r.say);
   }
+});
+
+test('between floors the party is back in Harrow, and the last floor ends the story', async () => {
+  const h = new Host({ send() {}, rng: rngFrom(8) }), e = () => h.e;
+  h.handle('a', { c: 'join', name: 'Ana', host: true });
+  h.handle('a', { c: 'hero', cls: 'cleric', anc: 'dwarf', name: 'Oda' });
+  h.handle('a', { c: 'start' });
+  for (let n = 1; n <= 3; n++) {
+    assert.ok(e().s.g.floor.town);
+    await tick();
+    assert.equal(h.handle('a', { c: 'descend' }), null);
+    await tick();
+    assert.equal(e().s.g.floor.n, n);
+    assert.ok(!e().s.g.floor.town);
+    assert.ok(h.handle('a', { c: 'descend' }), 'no leaving before the boss is dead');
+    e().s.g.exit = 1;
+    assert.equal(h.handle('a', { c: 'descend' }), null);
+  }
+  assert.equal(e().s.g.phase, 'over');
+  assert.ok(e().s.g.won);
 });

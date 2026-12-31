@@ -1,10 +1,12 @@
 // The table as one player sees it: plays the host's items back in order, turns clicks into
 // commands, and puts the dice in the player's hand.
 import { ABILITIES, CLASSES, ANCESTRIES, CONDITIONS, MONSTERS, BOSSES, LOOT, STAT_NAMES, FLOORS, abilitiesOf } from './data.js';
-import { areaCells, pathTo, key } from './map.js';
+import { areaCells, pathTo, key, propDist, cellsOf } from './map.js';
 import { attackEdge, hitBonus } from './engine.js';
 import { parseDice, dist } from './util.js';
 import { TYPE_COLORS, wx, wz } from './board.js';
+import { Cards, MiniMap, bonus } from './cards.js';
+import { ENCOUNTERS } from './encounters.js';
 import { $, h, fill, icon, iconFor, play, settings } from './ui.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -27,6 +29,8 @@ export class Game {
     this.dice = null;     // dice in my hand, or thrown and waiting for the host's result
     this.hover = null;
     this.seen = 0;
+    this.cards = new Cards(this);
+    this.map = new MiniMap(this);
     this.#input();
     this.#hud();
   }
@@ -84,9 +88,9 @@ export class Game {
     }
   }
   #patch(docs) {
-    const phase = this.g?.phase, floor = this.g?.floor?.seed;
+    const phase = this.g?.phase, run = this.g?.floor?.run;
     this.#store(docs);
-    const newFloor = this.playing && this.g.floor?.seed !== floor;
+    const newFloor = this.playing && this.g.floor?.run !== run;
     if (newFloor) this.#build();
     if (this.board.f && !this.lobby) {
       for (const [k, v] of Object.entries(docs)) {
@@ -98,6 +102,7 @@ export class Game {
       }
       this.board.marks.tele.set(this.g.tele?.cells || []);
     }
+    if (docs.g?.hook?.theme && this.warm !== docs.g.hook.title) { this.warm = docs.g.hook.title; this.board.warm(docs.g.hook.theme, 2); } // sculpt the next place while they shop
     if (Object.keys(docs).some((k) => k[0] === 'l')) this.#chronicle();
     if (this.g.phase !== phase || this.g.phase === 'lobby') this.changed(false);
     this.refresh();
@@ -106,6 +111,7 @@ export class Game {
     if (!this.playing && this.g?.phase !== 'over') return;
     if (!this.g.floor) return;
     this.lobby = false;
+    this.cards.close();
     this.board.setFloor(this.g.floor.seed, this.g.floor.theme);
     for (const id of Object.keys(this.s.d)) this.board.grid.open(id);
     for (const id of Object.keys(this.s.r)) this.board.reveal(+id, false);
@@ -113,7 +119,7 @@ export class Game {
     for (const u of this.units) if (!u.dead) this.board.addUnit(u);
     this.board.marks.tele.set(this.g.tele?.cells || []);
     const h0 = this.mine[0] || this.heroes[0];
-    if (h0) this.board.snapView({ yaw: 0, pitch: 0.95, d: this.board.w < this.board.h ? 15 : 13 });
+    if (h0) this.board.snapView({ yaw: 0, pitch: 0.95, d: this.board.w < this.board.h ? 17 : 15.5 });
     this.frame(true);
   }
   // Too far behind to animate: jump to the result.
@@ -137,9 +143,10 @@ export class Game {
     if (!u || !foes.length || !b.f) return;
     const close = foes.filter((x) => dist(x, u) <= 11), all = [u, ...(close.length ? close : foes.slice(0, 1))];
     const xs = all.map((o) => o.x), ys = all.map((o) => o.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const view = Math.min((b.w - b.in.l - b.in.r) / (b.h - b.in.t - b.in.b), 2);
     b.focus((x0 + x1) / 2, (y0 + y1) / 2 + 0.6);
-    b.look({ d: Math.min(26, Math.max(b.goal.d, 5 + Math.max((x1 - x0) / view, y1 - y0) * 1.35)) });
+    // The camera sees 0.69 tiles across the whole height of the screen for each unit it steps back.
+    const need = Math.max((x1 - x0 + 2.6) / (b.w - b.in.l - b.in.r), ((y1 - y0 + 2.6) * 0.85) / (b.h - b.in.t - b.in.b)) * (b.h / 0.69);
+    b.look({ d: Math.min(28, Math.max(Math.min(b.goal.d, 17), need)) });
   }
   async #free(...ids) { for (const id of ids) if (id && this.locks.has(id)) await this.locks.get(id); }
   async #settle() { await Promise.all([...this.locks.values()]); }
@@ -220,13 +227,20 @@ export class Game {
       case 'trap': b.spray(wx(f.x), 0.2, wz(f.y), '#ffdf9a', 26, 3); play('crit'); this.float(f.u, 'Trap!', 'bad'); await wait(420); break;
       case 'smash': b.setProp(f.o, { gone: 1 }, true); play('hit'); await wait(260); break;
       case 'burst': play('boom'); await Promise.race([b.blast(this.#ring(f.x, f.y, f.r), f.ty), wait(260)]); break;
-      case 'proj': play('bow'); this.#keep(f.u); b.face(f.u, this.s.u[f.to]); await b.shoot(f.u, f.to, f.ty); break;
+      case 'proj': { const to = f.at || this.s.u[f.to]; play('bow'); this.#keep(f.u); if (to) b.face(f.u, to); await b.shoot(f.u, f.at || f.to, f.ty); break; }
+      case 'key': b.setProp(f.o, { gone: 1 }, true); play('loot'); this.float(f.u, 'Iron key', 'loot'); await wait(420 * pace); break;
+      case 'secret': { const d = b.f.doors.find((x) => x.id === f.d); b.setDoor(f.d, { seen: 1 }, true); play('door'); this.toast('A hidden door'); if (d && !this.fighting && b.doors.has(f.d)) b.focus(d.cells[0].x, d.cells[0].y); await wait(700 * pace); break; }
+      case 'lever': b.setProp(f.o, { used: 1 }, true); play('door'); this.toast('Somewhere, a gate comes loose'); await wait(600 * pace); break;
+      case 'card': play(f.ok ? 'loot' : 'miss'); this.cards.tell(f); await wait(350 * pace); break;
+      case 'mimic': b.setProp(f.o, { gone: 1 }, true); play('warn'); this.banner('It was not a chest', 'foes'); await wait(500); break;
+      case 'splash': play('boom'); b.spray(wx(f.x), 0.15, wz(f.y), TYPE_COLORS[f.ty] || '#9fe0ee', 34, 3.4); this.float(f.u, f.ty === 'fire' ? 'Into the lava!' : 'Splash!', 'bad'); await wait(420 * pace); break;
+      case 'spawn': break; // the figure itself arrives with the state that follows
       case 'warn': play('warn'); this.banner(f.n, 'foes'); this.#keep(f.u); await wait(700); break;
       case 'strike': this.#keep(f.u); this.banner(f.n, 'foes'); play('boom'); b.marks.tele.set([]); await Promise.race([b.blast(f.cells, f.ty), wait(480)]); break;
       case 'level': play('level'); this.float(f.u, `Level ${f.lvl}`, 'loot'); if (this.#isMine(f.u) && f.gained.length) this.toast(`${this.name(f.u)} learns ${f.gained.join(' and ')}.`); break;
       case 'rest': play('heal'); this.banner('The party rests', 'heroes'); await wait(500); break;
       case 'won': this.banner('The room falls quiet', 'heroes'); play('level'); await wait(500); break;
-      case 'exit': this.toast(this.g.floor.n >= FLOORS ? 'The way out is open.' : 'A stair down has opened.'); break;
+      case 'exit': this.toast(this.g.floor.n >= FLOORS ? 'The way out is open' : 'The way back to Harrow is open'); break;
       case 'ping': b.ping(f.x, f.y, this.heroes.find((x) => x.owner === f.pid)?.color || '#fff'); play('pick'); break;
       default:
     }
@@ -333,7 +347,7 @@ export class Game {
     this.sel = u.id;
     this.#keep(u.id);
     if (u.busy === 'roll') {
-      const saves = CLASSES[u.cls].saves.includes(u.ask.stat) || CLASSES[u.cls].main === u.ask.stat, m = (u.st[u.ask.stat] || 0) + (saves ? u.pb : 0) + (u.anc === 'human' ? 1 : 0);
+      const m = bonus(u, u.ask.stat);
       this.hold({ u: u.id, title: u.ask.why || 'Skill check', sub: `${STAT_NAMES[u.ask.stat]}: d20 ${signed(m)}, needs ${u.ask.dc}`, cmd: { c: 'roll', u: u.id } });
     } else this.hold({ u: u.id, title: `${u.name}'s death save`, sub: `10 or higher holds on. ${u.down.s} of 3 saved, ${u.down.f} of 3 lost`, cmd: { c: 'dsave', u: u.id } });
   }
@@ -410,7 +424,7 @@ export class Game {
     this.hold({ ...base, sides: d.d, count: n, title: ab.n + (t && t !== u && t.name ? ` on ${t.name}` : ''), sub: ab.kind === 'heal' ? 'Roll how much it heals' : ab.kind === 'auto' ? 'Never misses. Roll the damage' : `Roll the damage. Targets need ${dc} on ${STAT_NAMES[ab.save]} to ${ab.half ? 'halve it' : 'avoid it'}` });
   }
   // What a click on this tile or unit would do right now.
-  intent(tile, unitId) {
+  intent(tile, unitId, thing) {
     const u = this.hero, b = this.board;
     if (!u || !this.playing || !b.f) return null;
     const t = unitId ? this.s.u[unitId] : tile && this.at(tile.x, tile.y);
@@ -435,23 +449,53 @@ export class Game {
       }
       return { k: 'look', t };
     }
-    const act = (kind, id, x, y, r, label) => { const n = near(x, y, r); return n ? { k: n.d ? 'go' : 'act', n, label, path: n.d ? pathTo(n) : [], cmd: { c: 'act', u: u.id, k: kind, id }, then: () => this.send({ c: 'act', u: u.id, k: kind, id }) } : { k: 'no', why: "Can't get there" }; };
+    // Go up to something, and then do `then` there.
+    const visit = (n, label, then) => (n ? { k: n.d ? 'go' : 'act', n, label, path: n.d ? pathTo(n) : [], then } : { k: 'no', why: "Can't get there" });
+    const act = (kind, id, x, y, r, label) => visit(near(x, y, r), label, () => this.send({ c: 'act', u: u.id, k: kind, id }));
     if (t?.down && t !== u) return act('revive', t.id, t.x, t.y, 1, `Help ${t.name} up`);
-    if (t?.side === 'npc') return act('talk', t.id, t.x, t.y, 2, `Talk to ${t.name}`);
-    if (!tile) return null;
-    const door = b.f.doors.find((d) => !this.s.d[d.id] && b.doors.has(d.id) && d.cells.some((c) => c.x === tile.x && c.y === tile.y));
+    if (t?.side === 'npc') return this.fighting ? { k: 'look', t } : visit(near(t.x, t.y, 2), t.shop ? `Trade with ${t.name}` : `Talk to ${t.name}`, () => { if (!t.met) this.send({ c: 'act', u: u.id, k: 'talk', id: t.id }); this.cards.open(t.id); });
+    const on = (o) => cellsOf(o).some((c) => tile && c.x === tile.x && c.y === tile.y);
+    const door = b.f.doors.find((d) => (thing ? d.id === thing : tile && d.cells.some((c) => c.x === tile.x && c.y === tile.y)) && this.shut(d));
     if (door) {
       if (this.fighting) return { k: 'no', why: 'Finish this fight first' };
-      const c = door.cells.map((p) => ({ p, n: near(p.x, p.y, 1) })).filter((o) => o.n).sort((p, q) => p.n.d - q.n.d)[0];
-      return c ? act('door', door.id, c.p.x, c.p.y, 1, 'Open the door') : { k: 'no', why: "Can't reach that door" };
+      const st = this.s.o[door.id] || {}, stuck = ['locked', 'gate'].includes(door.kind) && !st.free, n = door.cells.map((p) => near(p.x, p.y, 1)).filter(Boolean).sort((p, q) => p.d - q.d)[0];
+      const label = stuck ? (door.kind === 'gate' ? 'A barred gate' : 'A locked door') : door.house !== undefined ? 'Go in' : door.kind === 'gate' ? 'Open the gate' : st.free ? 'Unlock the door' : 'Open the door';
+      return n ? visit(n, label, stuck ? () => this.cards.open(door.id) : () => this.send({ c: 'act', u: u.id, k: 'door', id: door.id })) : { k: 'no', why: "Can't reach that door" };
     }
-    const p = b.f.props.find((o) => o.x === tile.x && o.y === tile.y && this.s.r[o.room]), st = p && (this.s.o[p.id] || {});
-    if (p?.type === 'chest' && !st.open) return act('chest', p.id, p.x, p.y, 1, 'Open the chest');
-    if (p?.type === 'shrine' && !st.used && !this.fighting) return act('shrine', p.id, p.x, p.y, 1, 'Kneel at the shrine: heals everyone');
-    if (p?.type === 'trap' && st.seen && !st.gone) return act('disarm', p.id, p.x, p.y, 1, 'Disarm the trap: Dexterity, needs 12');
+    const p = b.f.props.find((o) => (thing ? o.id === thing : on(o)) && this.s.r[o.room] && !this.s.o[o.id]?.gone), w = p && this.#touch(p);
+    if (w) {
+      const beside = () => { if (propDist(p, u) <= 1) return { d: 0, x: u.x, y: u.y }; return [...reach.values()].filter((n) => n.d && propDist(p, n) <= 1 && !this.at(n.x, n.y)).sort((q, v) => q.d - v.d)[0]; };
+      if (w.no) return { k: 'no', why: w.no };
+      if (w.far) { const ok = (n) => dist(p, n) <= 8 && b.grid.los(n, p), n = ok(u) ? { d: 0, x: u.x, y: u.y } : [...reach.values()].filter((q) => q.d && ok(q) && !this.at(q.x, q.y)).sort((q, v) => q.d - v.d)[0]; return visit(n, w.label, w.then); }
+      return visit(beside(), w.label, w.then);
+    }
+    if (!tile) return null;
     const n = reach.get(key(tile.x, tile.y));
-    if (n?.d && (!t || (!this.fighting && t.side === 'hero'))) return { k: 'go', n, path: pathTo(n), label: this.fighting ? `${n.d} of ${u.mv} tiles` : '' };
+    if (n?.d && (!t || (!this.fighting && t.side === 'hero'))) return { k: 'go', n, path: pathTo(n), label: p?.type === 'key' ? 'Take the key' : this.fighting ? `${n.d} of ${u.mv} tiles` : '' };
     return null;
+  }
+  // A door this table can see and has not opened.
+  shut(d) { return !this.s.d[d.id] && this.board.doors.has(d.id) && (d.kind !== 'secret' || !!this.s.o[d.id]?.seen); }
+  // What a hero can do with a piece of furniture right now, if anything.
+  #touch(p) {
+    const u = this.hero, st = this.s.o[p.id] || {}, fight = this.fighting, act = (k, label, more) => ({ label, then: () => this.send({ c: 'act', u: u.id, k, id: p.id }), ...more });
+    switch (p.type) {
+      case 'chest': return st.open ? null : act('chest', st.seen ? 'That chest is breathing' : 'Open the chest');
+      case 'shrine': return st.used || fight ? null : act('shrine', 'Kneel at the shrine: heals everyone');
+      case 'trap': return st.seen ? act('disarm', 'Disarm the trap: Dexterity, needs 12') : null;
+      case 'lever': return st.used ? null : act('lever', 'Pull the lever');
+      case 'barrel': case 'crate': return act('break', 'Break it open');
+      case 'powder': return act('shoot', 'Set light to the powder: 3d6 to everything beside it', { far: 1, ...(u.act ? {} : { no: 'No action left this turn' }) });
+      case 'stairs': case 'exit': return this.g.exit || this.g.floor.town ? { label: this.#onward(), then: () => this.send({ c: 'descend' }) } : { no: 'Sealed, for as long as the master of this floor is standing' };
+      default: return !fight && ENCOUNTERS[p.type] && this.cards.look(p.id) ? { label: this.cards.look(p.id).n, then: () => this.cards.open(p.id) } : null;
+    }
+  }
+  #onward() { const { n, town } = this.g.floor; return town ? (this.g.hook ? `Set out: ${this.g.hook.title}` : 'Set out') : n >= FLOORS ? 'Leave the dungeon' : 'Back to Harrow'; }
+  // Everything in sight worth a click, for the glints on the board and for picking tall things.
+  things() {
+    const f = this.board.f;
+    if (!this.playing || !f || !this.hero) return [];
+    return [...f.props.filter((p) => this.s.r[p.room] && !this.s.o[p.id]?.gone && (p.type === 'key' || this.#touch(p))), ...f.doors.filter((d) => this.shut(d)).map((d) => ({ id: d.id, type: 'door', x: d.cells[0].x, y: d.cells[0].y, w: d.horiz ? 1 : d.cells.length, h: d.horiz ? d.cells.length : 1 }))];
   }
   // Do it. Walking somewhere to act carries on once the mini arrives.
   commit(i) {
@@ -462,7 +506,8 @@ export class Game {
     if (i.k === 'look') { if (this.fighting && this.ready(u) && i.t.side === 'foe') this.toast(u.act ? `${i.t.name} is out of reach this turn` : 'No action left this turn'); return; }
     if (this.dice) return;
     if (i.k === 'fire') return this.fire(i.ab, i.t);
-    if (i.k === 'act') return this.send(i.cmd);
+    if (this.cards.at) this.cards.close();
+    if (i.k === 'act') return i.then();
     if (i.k === 'go') {
       this.next = i.then ? { u: u.id, x: i.n.x, y: i.n.y, from: key(u.x, u.y), fn: i.then, till: Date.now() + 7000 } : null;
       this.send({ c: 'move', u: u.id, x: i.n.x, y: i.n.y });
@@ -523,7 +568,7 @@ export class Game {
       if (!s || s.moved || e.type === 'pointercancel') return;
       if (s.btn === 2) return this.cancel();
       if (!this.playing) return;
-      const k = b.pick(p.x, p.y);
+      const k = b.pick(p.x, p.y, this.things());
       if (s.alt) { if (k.tile) this.send({ c: 'ping', ...k.tile }); return; }
       this.#click(k, s.touch);
     };
@@ -534,15 +579,15 @@ export class Game {
     addEventListener('keydown', (e) => {
       if (!this.playing || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]')) return;
       const k = e.key.toLowerCase(), v = b.view, step = v.d * 0.09, move = (x, y) => b.pan(-x * step * 12, -y * step * 12);
-      if (k === ' ' || (k === 'enter' && this.dice && document.activeElement === document.body)) { if (this.dice) { e.preventDefault(); this.throwDice(); } } else if (k === 'escape') this.cancel();
+      if (k === ' ' || (k === 'enter' && this.dice && document.activeElement === document.body)) { if (this.dice) { e.preventDefault(); this.throwDice(); } } else if (k === 'escape') { if (this.cards.at && !this.dice) this.cards.close(); else this.cancel(); }
       else if (k === 'q') b.goal.yaw += 0.4; else if (k === 'e') b.goal.yaw -= 0.4; else if (k === 'f') this.frame();
       else if (k === 'w' || k === 'arrowup') move(0, -1); else if (k === 's' || k === 'arrowdown') move(0, 1); else if (k === 'a' || k === 'arrowleft') move(-1, 0); else if (k === 'd' || k === 'arrowright') move(1, 0);
       else if (k === 'x') $('endturn')?.click(); else if (k === 't') { e.preventDefault(); this.openTalk(); } else if (k === 'tab') { const m = this.mine.filter((u) => !u.dead); if (m.length > 1) { e.preventDefault(); this.select(m[(m.indexOf(this.hero) + 1) % m.length].id); } } else if (/^[1-9]$/.test(k)) { const list = this.hand(); if (list[k - 1]) this.pickAbility(list[k - 1]); }
     });
   }
-  #hoverAt(p) { this.hover = this.playing ? this.board.pick(p.x, p.y) : null; this.#marks(); }
+  #hoverAt(p) { this.hover = this.playing ? this.board.pick(p.x, p.y, this.things()) : null; this.#marks(); }
   #click(k, touch) {
-    const i = this.intent(k.tile, k.unit), sig = i && JSON.stringify([i.k, i.n?.x, i.n?.y, i.t?.id, i.t?.x, i.t?.y, i.ab?.id]);
+    const i = this.intent(k.tile, k.unit, k.thing), sig = i && JSON.stringify([i.k, i.n?.x, i.n?.y, i.t?.id, i.t?.x, i.t?.y, i.ab?.id]);
     // On a touch screen there is no hover, so the first tap shows what will happen and the second does it.
     const show = touch && i && ((i.k === 'fire' && i.cells) || (i.k === 'go' && this.fighting));
     if (show && this.armed !== sig) { this.armed = sig; this.hover = k; this.#marks(); $('hint').textContent = 'Tap again to confirm'; return; }
@@ -555,11 +600,11 @@ export class Game {
   // ---- what is drawn on the board -----------------------------------------------------------------------
   #marks() {
     const m = this.board.marks, u = this.hero, none = () => { for (const k of ['reach', 'range', 'area', 'path', 'end', 'foes', 'ally']) m[k].set([]); this.#tip(null); };
-    if (!this.playing || !u || !this.board.f) return none();
+    if (!this.playing || !u || !this.board.f) { this.board.glints([]); return none(); }
     this.board.sel = this.sel;
     const held = this.dice && !this.dice.local, ready = this.ready(u) && !held;
     let reach = [], range = [], foes = [], ally = [], area = [], path = [], end = [];
-    const i = !held && this.hover ? this.intent(this.hover.tile, this.hover.unit) : null;
+    const i = !held && this.hover ? this.intent(this.hover.tile, this.hover.unit, this.hover.thing) : null;
     if (this.aim && ready) {
       const ab = this.aim, g = this.board.grid;
       if (ab.at === 'foe') foes = this.units.filter((t) => t.side === 'foe' && this.inRange(u, ab, t));
@@ -568,13 +613,14 @@ export class Game {
       if (i?.cells) { area = i.cells; m.area.mat.opacity = m.area.o; }
     } else if (ready) {
       const all = this.reach(u);
-      reach = [...all.values()].filter((n) => n.d && (this.fighting || n.d <= 7) && !this.at(n.x, n.y));
+      reach = [...all.values()].filter((n) => this.fighting || n.d <= 7); // friends can be walked through, so one line goes round everything
       if (this.fighting && u.act) foes = this.units.filter((t) => t.side === 'foe' && abilitiesOf(u).some((a) => a.basic && !this.usable(u, a) && this.inRange(u, a, t)));
       if (i?.path?.length) { path = i.path.slice(0, -1); end = [i.path.at(-1)]; }
       if (i?.t?.side === 'foe' && i.ab) foes = [i.t];
     }
     if (held && this.dice.cmd.t) (this.s.u[this.dice.cmd.t]?.side === 'foe' ? foes : ally).push(this.s.u[this.dice.cmd.t]);
-    m.reach.mat.opacity = this.fighting ? 0.36 : 0.2;
+    m.reach.mat.opacity = this.fighting ? 1 : 0.38; m.reach.wash.opacity = this.fighting ? 0.09 : 0.03; m.reach.mat.color.set(this.fighting ? '#8fe4ff' : '#f6ecd8');
+    this.board.glints(this.fighting ? [] : this.things().filter((p) => !['barrel', 'crate', 'trap', 'powder', 'door'].includes(p.type)));
     m.reach.set(reach); m.range.set(range); m.foes.set(foes.filter(Boolean)); m.ally.set(ally.filter(Boolean)); m.path.set(path); m.end.set(end);
     if (!this.board.anims.size || area.length) m.area.set(area, this.aim ? TYPE_COLORS[this.aim.type] || TYPE_COLORS.heal : undefined);
     this.board.canvas.style.cursor = !i ? '' : i.k === 'no' ? 'not-allowed' : i.k === 'look' ? 'help' : 'pointer';
@@ -583,7 +629,7 @@ export class Game {
   // The card that follows the pointer: who this is and what a click does.
   #tip(i) {
     const el = $('tip'), k = this.hover, t = i?.t?.name ? i.t : k?.unit ? this.s.u[k.unit] : null;
-    if (!k || this.dice || (!t && !i?.label)) { el.hidden = true; return; }
+    if (!k || this.dice || this.cards.at || (!t && !i?.label)) { el.hidden = true; return; }
     const m = t && (BOSSES[t.kind] || MONSTERS[t.kind]), u = this.hero, lines = [];
     if (t) {
       lines.push(this.face(t), h('b', {}, t.name));
@@ -625,12 +671,27 @@ export class Game {
     }
   }
 
+  // In town every door has a name over it, until somebody goes in.
+  signs() {
+    const f = this.board.f, on = this.playing && f?.town ? f.houses.filter((o) => o.door) : [], box = $('labels');
+    this.boards ||= new Map();
+    if (this.boards.f !== f) { for (const e of this.boards.values()) e.remove(); this.boards.clear(); this.boards.f = f; }
+    for (const o of on) {
+      let e = this.boards.get(o.id);
+      if (!e) { e = h('div', { class: 'sign' }, o.n); box.prepend(e); this.boards.set(o.id, e); }
+      const p = this.board.project(o.door[0], o.door[1], this.s.r[o.room] ? 0.9 : 1.5), i = this.board.in;
+      e.hidden = p.x < i.l + 40 || p.x > this.board.w - i.r - 40 || p.y < i.t || p.y > this.board.h - i.b + 40;
+      e.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    if (!on.length && this.boards.size) { for (const e of this.boards.values()) e.remove(); this.boards.clear(); }
+  }
+
   // ---- the frame around the board --------------------------------------------------------------------------
   toast(text) { const e = h('div', { class: 'toast', role: 'status' }, text); $('toasts').append(e); setTimeout(() => e.remove(), 3200); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); }
   banner(text, kind) { const e = $('banner'); e.textContent = text; e.className = kind; void e.offsetWidth; e.classList.add('on'); }
   #titleCard() {
     const f = this.g.floor, el = $('titlecard');
-    fill(el, h('span', {}, `Floor ${f.n} of ${FLOORS}`), h('h2', {}, f.title), h('p', {}, f.intro), h('button', { id: 'enter', class: 'primary', onclick: () => { el.hidden = true; } }, 'Enter'));
+    fill(el, h('span', {}, f.town ? 'A walled town' : `Dungeon ${f.n} of ${FLOORS}`), h('h2', {}, f.title), h('p', {}, f.intro), h('button', { id: 'enter', class: 'primary', onclick: () => { el.hidden = true; } }, f.town ? 'Go in' : 'Enter'));
     el.hidden = false;
   }
   hand() {
@@ -656,6 +717,7 @@ export class Game {
       if (matchMedia('(max-width: 899px)').matches) this.showLog(false);
     });
     $('talkmode').addEventListener('change', () => this.#talkHint());
+    $('maptoggle').addEventListener('click', () => { const on = document.body.classList.toggle(innerWidth > 899 ? 'nomap' : 'bigmap'); $('maptoggle').setAttribute('aria-expanded', innerWidth > 899 ? !on : on); this.map.draw(); });
     $('logtoggle').addEventListener('click', () => this.showLog($('side').hidden || !$('side').classList.contains('open')));
   }
   showLog(on) { $('side').classList.toggle('open', on); $('logtoggle').setAttribute('aria-expanded', on); if (on) $('log').scrollTop = 1e9; }
@@ -703,7 +765,7 @@ export class Game {
     this.#offer();
     if (this.dirty) return;
     this.dirty = true;
-    requestAnimationFrame(() => { this.dirty = false; if (this.playing) { this.#party(); this.#top(); this.#panel(); } this.#marks(); });
+    requestAnimationFrame(() => { this.dirty = false; if (this.playing) { this.#party(); this.#top(); this.#panel(); this.map.draw(); } this.cards.draw(); this.#marks(); });
   }
   face(u, cls = 'face') { const src = this.board.portrait(u); return src ? h('img', { class: cls, src, alt: '', draggable: 'false' }) : h('span', { class: cls }); }
   #party() {
@@ -719,7 +781,7 @@ export class Game {
   #top() {
     const g = this.g, t = g.turn, who = t.order.length > 2 && this.s.u[(t.order[t.idx] || [])[0]];
     $('where').textContent = g.floor.title;
-    $('turn').textContent = !this.fighting ? 'Exploring' : `Round ${t.round}, ${who ? who.name : t.side === 'foes' ? 'the dungeon' : 'heroes'}`;
+    $('turn').textContent = !this.fighting ? (g.floor.town ? 'In town' : 'Exploring') : `Round ${t.round}, ${who ? who.name : t.side === 'foes' ? 'the dungeon' : 'heroes'}`;
     $('turn').className = !this.fighting ? '' : t.side;
     fill($('purse'), h('span', {}, `Level ${g.level}`), h('span', { class: 'gold' }, icon('coins'), String(g.gold), h('span', { class: 'vh' }, ' gold')));
     const boss = this.units.find((u) => u.boss);
@@ -746,12 +808,16 @@ export class Game {
       acts.push(act('endturn', 'check', 'End turn', { c: 'end', u: u.id }, 'primary', !ready));
       if (host && g.turn.side === 'heroes' && !this.mine.some((x) => this.ready(x)) && this.heroes.some((x) => this.active(x) && !x.done)) acts.push(act('force', 'flag', 'End the round', { c: 'force' }, 'quiet', false, 'Go on without the players who have not finished'));
     } else {
-      acts.push(act('rest', 'camp', `Rest (${g.rests} left)`, { c: 'rest' }, '', !g.rests, 'Everyone heals and gets abilities back'));
-      if (g.exit) acts.push(act('descend', 'stairs', g.floor.n >= FLOORS ? 'Leave the dungeon' : 'Descend', { c: 'descend' }, 'primary'));
+      const room = this.s.r[this.board.f?.tiles[key(u.x, u.y)]], looked = room?.looked?.includes(u.id);
+      if (!g.floor.town) {
+        acts.push(act('search', 'eye', looked ? 'Searched' : 'Search here', () => this.hold({ u: u.id, free: true, title: 'Search the room', sub: `Wisdom: d20 ${signed(bonus(u, 'wis'))}, needs 12`, cmd: { c: 'act', u: u.id, k: 'search' } }), '', !ready || !room || looked, 'Look for hidden doors, traps and loose stones. Once for each hero in each room'));
+        acts.push(act('rest', 'camp', `Rest (${g.rests} left)`, { c: 'rest' }, '', !g.rests, 'Everyone heals and gets abilities back'));
+      }
+      if (g.exit || g.floor.town) acts.push(act('descend', g.floor.town ? 'gate' : 'stairs', g.floor.town ? 'Set out' : this.#onward(), { c: 'descend' }, 'primary', false, this.#onward()));
     }
     acts.push(act('improv', 'chat', 'Try anything', () => this.openTalk(), '', false, 'Describe something the cards do not cover. The dungeon master decides.'));
     fill($('acts'), acts);
-    const busy = u.busy === 'think' ? 'The dungeon master is weighing it up' : u.down ? 'Down. Friends can help you up, or roll to hold on' : this.fighting && g.turn.side === 'foes' ? 'The dungeon is moving' : this.fighting && u.done ? 'Waiting for the others' : this.fighting && !this.active(u) ? 'Not your turn yet' : this.aim ? `${this.aim.text} ${this.aim.at === 'dir' ? 'Pick a direction.' : this.aim.at === 'tile' ? 'Pick a tile.' : 'Pick a target.'}` : this.fighting ? 'Click a lit tile to move, a ringed foe to attack, or play a card' : g.exit ? 'Loot what is left, then descend when everyone is ready' : 'Click a tile to walk there, or a door to open it';
+    const busy = u.busy === 'think' ? 'The dungeon master is weighing it up' : u.down ? 'Down. Friends can help you up, or roll to hold on' : this.fighting && g.turn.side === 'foes' ? 'The dungeon is moving' : this.fighting && u.done ? 'Waiting for the others' : this.fighting && !this.active(u) ? 'Not your turn yet' : this.aim ? `${this.aim.text} ${this.aim.at === 'dir' ? 'Pick a direction.' : this.aim.at === 'tile' ? 'Pick a tile.' : 'Pick a target.'}` : this.fighting ? 'Click a lit tile to move, a ringed foe to attack, or play a card' : g.floor.town ? 'Click people to talk, doors to go in, and Set out when everyone is ready' : g.exit ? 'Take what is left, then leave when everyone is ready' : 'Click a tile to walk there, or anything that glints';
     $('hint').textContent = busy;
   }
 }

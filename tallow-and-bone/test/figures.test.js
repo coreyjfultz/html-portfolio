@@ -29,7 +29,8 @@ test('heroes have a face for their portrait', () => {
   for (const cls of classes) { const m = build({ kind: 'hero', cls, anc: 'human', color: COLORS[0], fig: defaultFig(cls, 'human'), voxel: 0.04 }); assert.ok(m.face?.[1] > 0.5, cls); }
 });
 test('every monster and boss sculpts', () => { for (const foe of [...Object.keys(MONSTERS), ...Object.keys(BOSSES)]) sound(foe, build({ kind: 'foe', foe, theme: 'crypt', voxel: 0.034 }), 0.2); });
-test('every prop sculpts in every theme', () => { for (const theme of Object.keys(THEMES)) for (const type of SCENERY) sound(`${theme} ${type}`, build({ kind: 'prop', type, theme, v: 0, voxel: 0.034 })); });
+for (const theme of [...Object.keys(THEMES), 'town']) test(`every prop sculpts in the ${theme} palette`, () => { for (const type of SCENERY) sound(`${theme} ${type}`, build({ kind: 'prop', type, theme, v: 0, voxel: 0.034 })); });
+test('trees, stalls and the like sculpt in every variety', () => { for (const type of ['tree', 'bush', 'boulder', 'stall', 'grave', 'urn', 'cocoon', 'table']) for (const v of [0, 1 / 3, 2 / 3, 1]) sound(`${type} ${v}`, build({ kind: 'prop', type, theme: 'wilds', v, voxel: 0.034 })); });
 test('looks are checked before they are used', () => {
   for (const cls of classes) { assert.ok(HEADGEAR[cls]); for (const anc of kin) { assert.equal(SKINS[anc].length, FIG[0]); const d = defaultFig(cls, anc); assert.ok(d.every((v, i) => Number.isInteger(v) && v >= 0 && v < FIG[i])); for (const bad of [null, 'x', {}, [99, -1, 1.5, '2', NaN, null], []]) assert.deepEqual(cleanFig(bad, cls, anc), d); } }
   assert.deepEqual(cleanFig([1, 2, 3, 1, 1, 2, 9], 'bard', 'elf'), [1, 2, 3, 1, 1, 2]);

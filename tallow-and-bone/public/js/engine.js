@@ -9,11 +9,16 @@ import {
   ABILITIES, CLASSES, ANCESTRIES, CONDITIONS, MONSTERS, BOSSES, THEMES, LOOT, STAT_NAMES,
   COLORS, MAX_HEROES, MAX_LEVEL, FLOORS, SPEED, abilitiesOf,
 } from './data.js';
-import { genFloor, Grid, areaCells, pathTo, key } from './map.js';
+import { genFloor, Grid, areaCells, pathTo, key, propDist, POOL } from './map.js';
+import { PEOPLE, cardFor } from './encounters.js';
 import { cleanFig } from './look.js';
 
 const WEAPON = ['blade', 'pierce', 'blunt'];
 const LOG_KEEP = 60;
+const FIGHTS = ['fight', 'vault', 'boss', 'store', 'den'];
+// Falling into what fills a theme's pools.
+const HAZARD = { crypt: ['2d6', 'blunt', 'the drop'], forge: ['3d6', 'fire', 'lava'], temple: ['1d6', 'cold', 'black water'] };
+const DOOR_TRY = { pick: ['dex', 13, 'Pick the lock'], force: ['str', 15, 'Force the door'], lift: ['str', 18, 'Lift the gate'] };
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
 
 // Who has the upper hand. Shared with the screen, which shows the odds before a throw.
@@ -220,13 +225,56 @@ export class Engine {
     return null;
   }
 
+  // ---- town ---------------------------------------------------------------------------------
+  // Harrow is one place: what was opened, looted or bought out stays that way between visits.
+  enterTown() {
+    const s = this.s, g = s.g, n = g.floor?.n || 0, was = s.town, first = !was;
+    if (first) g.gold += 20 + 15 * this.heroes.length;
+    g.floor = { n, run: s.nlog, seed: was?.seed || int(this.rng, 1, 2 ** 31), theme: 'town', town: 1, title: 'Harrow', boss: '',
+      intro: first ? 'A walled town on a cold river, with a chapel nobody remembers building and a gate that is kept shut at night. The notice on the board is three days old, and nobody else has answered it.' : 'The gate opens before you knock. Lamps, woodsmoke, and a bed that does not move. Harrow has kept your place at the fire.' };
+    g.phase = 'play';
+    for (const u of this.units) if (u.side !== 'hero') delete s.units[u.id];
+    Object.assign(s, { rooms: was?.rooms || {}, doors: was?.doors || {}, props: was?.props || {}, secrets: {}, plan: null });
+    this.#build();
+    g.rests = 1;
+    delete g.exit; delete g.tele; delete g.found;
+    g.turn = { mode: 'explore', round: 0, side: 'heroes', idx: 0, order: [] };
+    for (const h of this.heroes) { h.dead = false; h.down = null; h.dsave = false; h.uses = {}; h.hp = h.max; }
+    this.#seat();
+    this.log('title', 'Harrow', { n: 0 });
+    this.log('dm', g.floor.intro);
+    this.flush();
+    this.fx('floor', { n });
+    this.#reveal(0);
+    if (!first) for (const id of Object.keys(s.rooms)) this.#people(this.floor.rooms[id]);
+    this.flush();
+  }
+  #seat() {
+    const start = this.floor.rooms[this.floor.start];
+    const spots = [...this.grid.reach({ x: start.cx, y: start.cy }, 6, () => true).values()].filter((p) => this.floor.tiles[key(p.x, p.y)] === start.id && !this.#trapAt(p.x, p.y));
+    for (const [i, h] of this.heroes.entries()) {
+      if (h.dead || h.down) { h.dead = false; h.down = null; h.hp = Math.ceil(h.max / 2); }
+      h.x = spots[i].x; h.y = spots[i].y; h.cond = h.cond.filter((c) => !CONDITIONS[c.id].bad);
+      this.#refresh(h);
+    }
+  }
+  #people(r) {
+    for (const [who, x, y] of r.npcs || []) {
+      const p = PEOPLE[who], id = 'n' + this.s.nid++, at = this.at(x, y) ? this.#spotNear({ x, y }, 3) || { x, y } : { x, y };
+      this.s.units[id] = { id, side: 'npc', kind: 'npc', who, name: p.n, about: p.about, body: p.body, color: p.body.color, x: at.x, y: at.y, hp: 10, max: 10, tmp: 0, ac: 10, cond: [], st: {}, met: false, ...(p.shop ? { shop: { ...p.shop } } : {}) };
+      this.fx('spawn', { u: id });
+    }
+  }
+
   // ---- floors -------------------------------------------------------------------------------
   // `plan` is the dungeon master's design, already checked by dm.js. Everything in it is optional.
   startFloor(plan = {}, seed = int(this.rng, 1, 2 ** 31)) {
     const s = this.s, g = s.g;
     const n = (g.floor?.n || 0) + 1;
+    if (g.floor?.town) s.town = { seed: g.floor.seed, rooms: s.rooms, doors: s.doors, props: s.props };
     const theme = THEMES[plan.theme] ? plan.theme : pick(this.rng, Object.keys(THEMES));
-    g.floor = { n, seed, theme, title: plan.title || THEMES[theme].n, intro: plan.intro || '', boss: plan.boss?.name || '' };
+    // run: a second try at the same dungeon is still a new board
+    g.floor = { n, run: s.nlog, seed, theme, title: plan.title || THEMES[theme].n, intro: plan.intro || '', boss: plan.boss?.name || '' };
     g.phase = 'play';
     for (const u of this.units) if (u.side !== 'hero') delete s.units[u.id];
     Object.assign(s, { rooms: {}, doors: {}, props: {}, secrets: {}, plan });
@@ -240,12 +288,7 @@ export class Engine {
     delete g.tele;
     g.turn = { mode: 'explore', round: 0, side: 'heroes', idx: 0, order: [] };
     const start = this.floor.rooms[this.floor.start];
-    const spots = [...this.grid.reach({ x: start.cx, y: start.cy }, 5, () => true).values()].filter((p) => this.floor.tiles[key(p.x, p.y)] === start.id && !this.#trapAt(p.x, p.y));
-    for (const [i, h] of this.heroes.entries()) {
-      if (h.dead || h.down) { h.dead = false; h.down = null; h.hp = Math.ceil(h.max / 2); }
-      h.x = spots[i].x; h.y = spots[i].y; h.cond = [];
-      this.#refresh(h);
-    }
+    this.#seat();
     this.log('title', g.floor.title, { n });
     if (g.floor.intro) this.log('dm', g.floor.intro);
     this.flush(); // the new map has to be known before anything happens on it
@@ -258,28 +301,30 @@ export class Engine {
     this.floor = genFloor(g.seed, g.theme);
     this.grid = new Grid(this.floor);
     for (const id of Object.keys(this.s.doors)) this.grid.open(id);
-    for (const p of this.floor.props) if (this.s.props[p.id]?.gone) this.grid.removeProp(p);
+    for (const p of this.floor.props) if (this.s.props[p.id]?.gone && !p.soft) this.grid.removeProp(p);
   }
   #reveal(rid) {
     const s = this.s, r = this.floor.rooms[rid];
     if (s.rooms[rid]) return;
     const p = s.plan?.rooms?.[rid] || {};
-    s.rooms[rid] = { name: p.name || { start: 'The way in', parley: 'A quiet chamber', vault: 'The strongroom', boss: 'The heart of it', fight: 'A guarded hall' }[r.role], role: r.role };
-    this.log('room', s.rooms[rid].name);
+    s.rooms[rid] = { name: r.name || p.name || { start: 'The way in', parley: 'A quiet chamber', vault: 'The strongroom', boss: 'The heart of it', fight: 'A guarded hall', cache: 'A forgotten closet', event: 'A strange chamber' }[r.role], role: r.role };
+    if (rid || !this.s.g.floor.town) this.log('room', s.rooms[rid].name);
     if (p.read) this.log('dm', p.read);
     this.fx('reveal', { r: rid });
-    if (['fight', 'vault', 'boss'].includes(r.role)) this.#populate(r, p);
+    if (FIGHTS.includes(r.role)) this.#populate(r, p);
+    if (r.npcs) this.#people(r);
     if (r.role === 'parley') {
       const npc = p.npc || {};
       const spot = this.#spotNear({ x: r.cx, y: r.cy }, 3) || { x: r.cx, y: r.cy };
       const id = 'n' + s.nid++;
-      s.units[id] = { id, side: 'npc', kind: 'npc', name: npc.name || 'Lost pilgrim', about: npc.about || '', look: 'robe', color: '#d9c48f', x: spot.x, y: spot.y, hp: 10, max: 10, tmp: 0, ac: 10, cond: [], st: {}, met: false };
+      const w = PEOPLE.wanderer;
+      s.units[id] = { id, side: 'npc', kind: 'npc', who: 'wanderer', name: npc.name || w.n, about: npc.about || 'You came down here on purpose? Take this, and look at what I have left.', body: w.body, color: w.body.color, shop: { ...w.shop }, gift: 1, x: spot.x, y: spot.y, hp: 10, max: 10, tmp: 0, ac: 10, cond: [], st: {}, met: false };
       this.fx('spawn', { u: id });
     }
   }
   #scale() { return { n: Math.max(1, this.heroes.length), f: this.s.g.floor.n }; }
   #spawn(kind, spot, o = {}) {
-    const boss = BOSSES[kind], m = boss || MONSTERS[kind], { n, f } = this.#scale();
+    const boss = BOSSES[kind], m = boss || MONSTERS[kind], n = this.#scale().n, f = Math.max(1, this.#scale().f);
     const id = 'm' + this.s.nid++;
     const hp = boss ? Math.round((12 + 21 * n) * (1 + 0.5 * (f - 1))) : Math.round(m.hp * 0.9 * (1 + 0.35 * (f - 1)));
     const u = {
@@ -292,18 +337,19 @@ export class Engine {
   }
   #populate(r, plan) {
     const { n } = this.#scale(), theme = this.s.g.floor.theme;
+    if (r.role !== 'store') this.s.g.big = 1; // rats teach nobody anything
     const spots = shuffle(this.rng, this.#freeIn(r)).sort((a, b) => this.#nearestHero(b) - this.#nearestHero(a));
     const pool = Object.keys(MONSTERS).filter((k) => MONSTERS[k].tags.includes(theme));
     // Small parties lose action economy fast, so they face a little less per head.
     const ease = [0, 0.36, 0.56, 0.63, 0.72, 0.83, 0.92, 1, 1.08][n];
-    let budget = n * ease * { fight: 0.78 + 0.1 * Math.min(3, r.depth), vault: 0.95, boss: 0.3 }[r.role];
+    let budget = n * ease * { fight: 0.78 + 0.1 * Math.min(3, r.depth), vault: 0.95, boss: 0.3, store: 0.7, den: 0.95 }[r.role];
     if (r.role === 'boss') {
       const kind = BOSSES[plan.bossKind] ? plan.bossKind : Object.keys(BOSSES).find((k) => BOSSES[k].theme === theme);
       const b = this.#spawn(kind, spots.shift(), { name: this.s.plan?.boss?.name });
       b.cd = 1;
       if (this.s.plan?.boss?.taunt) this.log('foe', this.s.plan.boss.taunt, { who: b.name });
     }
-    const wish = (plan.monsters || []).filter((k) => MONSTERS[k] && MONSTERS[k].tags.length);
+    const wish = (r.role === 'store' ? ['rat'] : r.role === 'den' ? ['bandit'] : plan.monsters || []).filter((k) => MONSTERS[k] && MONSTERS[k].tags.length);
     const kinds = wish.length ? wish : shuffle(this.rng, pool).slice(0, 3);
     let i = 0, guard = 0;
     while (budget > 0.2 && spots.length && guard++ < 40) {
@@ -414,7 +460,9 @@ export class Engine {
     if (!this.fighting || this.foes.length) return false;
     const g = this.s.g;
     g.turn = { mode: 'explore', round: 0, side: 'heroes', idx: 0, order: [] };
-    g.clears++;
+    const big = this.s.g.big || this.bossDown;
+    g.big = 0;
+    if (big) g.clears++;
     for (const h of this.heroes) {
       if (h.down) { h.down = null; h.hp = 1; h.dsave = false; this.fx('text', { u: h.id, s: 'Back up' }); }
       h.cond = h.cond.filter((c) => !CONDITIONS[c.id].bad && !['disengaged'].includes(c.id));
@@ -425,7 +473,7 @@ export class Engine {
     this.fx('won', {});
     this.log('sys', 'The room falls quiet.');
     this.beat = { k: 'won' };
-    if (g.clears % 2 === 0 && g.level < MAX_LEVEL) {
+    if (big && g.clears % 2 === 0 && g.level < MAX_LEVEL) {
       g.level++;
       for (const h of this.heroes) this.#levelUp(h);
       this.log('sys', `The party reaches level ${g.level}.`);
@@ -435,7 +483,7 @@ export class Engine {
       g.exit = 1;
       this.beat = { k: 'boss' };
       this.fx('exit', {});
-      this.log('sys', g.floor.n >= FLOORS ? 'The last of them is dead. The way out is open.' : 'A stair leads down. Descend when everyone is ready.');
+      this.log('sys', g.floor.n >= FLOORS ? 'The last of them is dead. The way out is open.' : 'Behind it a stair climbs back to daylight. Harrow is an hour away.');
     }
     this.flush();
     return true;
@@ -499,6 +547,7 @@ export class Engine {
       if (this.fighting) u.mv = Math.max(0, u.mv - 1);
       if (u.side === 'hero') {
         this.#spotTraps(u, show);
+        this.#pickUp(u, show);
         const t = this.#trapAt(u.x, u.y);
         if (t) { show(); this.#springTrap(t, u); this.#settle(u); return; }
       }
@@ -527,6 +576,21 @@ export class Engine {
       this.fx('text', { u: u.id, s: 'Trap spotted' });
       this.log('sys', `${u.name} spots a trap.`);
     }
+    if (sense >= 14) for (const d of this.floor.doors) if (d.kind === 'secret' && !this.s.props[d.id]?.seen && d.cells.some((c) => dist(c, u) <= 1)) { show(); this.#uncover(d, u); }
+  }
+  #uncover(d, u) {
+    this.s.props[d.id] = { ...this.s.props[d.id], seen: 1 };
+    this.fx('secret', { d: d.id, u: u?.id });
+    this.log('sys', `${u ? u.name + ' finds' : 'There is'} a door that did not want to be found.`);
+  }
+  #pickUp(u, show) {
+    const p = this.floor.props.find((o) => o.type === 'key' && o.x === u.x && o.y === u.y && !this.s.props[o.id]?.gone);
+    if (!p) return;
+    show();
+    this.s.props[p.id] = { gone: 1 };
+    this.s.props[p.door] = { ...this.s.props[p.door], free: 1 };
+    this.fx('key', { o: p.id, u: u.id });
+    this.log('loot', `${u.name} picks up an iron key. Somewhere there is a lock to match.`);
   }
   #springTrap(p, u) {
     this.s.props[p.id] = { seen: 1, gone: 1 };
@@ -602,6 +666,7 @@ export class Engine {
           if (ab.cond && !t.dead) this.#cond(t, ab.cond, u);
         }
       }
+      if (ab.type === 'fire' && ab.area) { const cs = areaCells(this.grid, ab, u, at || u); for (const p of this.floor.props) if (p.type === 'powder' && cs.some((c) => c.x === p.x && c.y === p.y)) this.#blow(p, u); }
       if (ab.drain && drained) this.#heal(u, Math.floor(drained / 2));
     } else if (ab.kind === 'heal') {
       const plus = (ab.stat ? this.mod(u, ab.stat) : 0) + (ab.addLevel ? u.lvl : 0);
@@ -770,6 +835,15 @@ export class Engine {
       x += dx; y += dy;
       path.push([x, y]);
     }
+    const over = this.floor.mat[key(x + dx, y + dy)] === POOL && (dx || dy) && path.length < n;
+    if (over) {
+      const [dice, type, why] = HAZARD[this.floor.theme] || ['1d6', 'cold', 'cold water'];
+      if (path.length) { t.x = x; t.y = y; this.fx('shove', { u: t.id, path }); }
+      this.fx('splash', { u: t.id, x: x + dx, y: y + dy, ty: type });
+      this.#hurt(t, rollDice(this.rng, dice).total, type, from.id ? from : null, { why });
+      if (!t.dead) this.#cond(t, { id: 'prone', n: 1 }, from);
+      return;
+    }
     if (!path.length) {
       // Slammed into something solid.
       if ((dx || dy) && !this.at(x + dx, y + dy)) this.#hurt(t, rollDice(this.rng, '1d4').total, 'blunt', null, { why: 'slammed into a wall' });
@@ -806,15 +880,26 @@ export class Engine {
     if (m.k === 'door') {
       const d = this.floor.doors.find((o) => o.id === m.id);
       if (!d || s.doors[d.id]) return 'Already open';
+      const st = s.props[d.id] || {};
+      if (d.kind === 'secret' && !st.seen) return 'Nothing there';
       if (!d.cells.some((c) => dist(c, u) <= 1)) return 'Stand beside the door to open it';
       if (this.fighting) return 'Finish this fight first';
+      if ((d.kind === 'locked' || d.kind === 'gate') && !st.free) {
+        const how = DOOR_TRY[m.o];
+        if (!how || (d.kind === 'gate') !== (m.o === 'lift')) return d.kind === 'gate' ? 'The gate is barred. There must be a lever' : 'It is locked';
+        if (st.tried?.[m.o]?.includes(u.id)) return `${u.name} has already tried that`;
+        const ok = this.check(u, ...how);
+        s.props[d.id] = { ...st, ...(ok ? { free: 1 } : {}), tried: { ...st.tried, [m.o]: [...(st.tried?.[m.o] || []), u.id] } };
+        if (!ok) { if (m.o === 'pick') this.log('sys', 'The lock does not budge.'); else this.#hurt(u, rollDice(this.rng, '1d4').total, 'blunt', null, { why: 'a stubborn door' }); return null; }
+      }
       s.doors[d.id] = 1;
       this.grid.open(d.id);
       this.fx('door', { d: d.id });
-      this.log('sys', `${u.name} opens the door.`);
+      this.log('sys', d.kind === 'gate' ? 'The gate sinks into the floor.' : `${u.name} opens the door.`);
       for (const r of [d.a, d.b]) this.#reveal(r);
       return null;
     }
+    if (m.k === 'search') return this.#search(u);
     if (m.k === 'revive') {
       const t = s.units[m.id];
       if (!t?.down) return "They don't need help";
@@ -828,18 +913,75 @@ export class Engine {
     if (m.k === 'talk') {
       const t = s.units[m.id];
       if (t?.side !== 'npc' || dist(u, t) > 2) return 'Get closer to talk';
-      if (t.met) return `${t.name} has nothing more to give. Try talking to them in your own words.`;
+      if (t.met) return null; // the screen shows what they offer
       t.met = true;
-      this.log('npc', t.about || 'Take this. It will do you more good than me.', { who: t.name });
-      this.#give(u, 'potion');
+      const lines = PEOPLE[t.who]?.lines || [];
+      this.log('npc', lines.length ? lines[Math.min(s.g.floor.n, lines.length - 1)] : t.about || 'Take this. It will do you more good than me.', { who: t.name });
+      if (t.gift) this.#give(u, 'potion');
       return null;
     }
+    if (m.k === 'buy') {
+      const t = s.units[m.id], it = Object.hasOwn(LOOT, String(m.item)) ? LOOT[m.item] : null;
+      if (t?.side !== 'npc' || !it || !(t.shop?.[m.item] > 0)) return 'That is sold out';
+      if (dist(u, t) > 2) return 'Get closer to trade';
+      if (this.fighting) return 'Finish this fight first';
+      if (s.g.gold < it.cost) return 'Not enough gold';
+      s.g.gold -= it.cost;
+      t.shop[m.item]--;
+      this.#give(u, m.item);
+      return null;
+    }
+    if (m.k === 'use' && s.units[m.id]?.side === 'npc') {
+      const t = s.units[m.id];
+      if (dist(u, t) > 2) return 'Get closer to talk';
+      return this.#encounter(u, t, t, m.o);
+    }
     const p = this.floor.props.find((o) => o.id === m.id);
-    if (!p || !s.rooms[p.room]) return 'Nothing there';
-    if (dist(p, u) > 1) return 'Get closer';
+    if (!p || !s.rooms[p.room] || s.props[p.id]?.gone) return 'Nothing there';
+    if (m.k === 'shoot' && p.type === 'powder') {
+      if (!u.act) return 'No action left this turn';
+      if (propDist(p, u) > 8 || !this.grid.los(u, p)) return 'Out of range or out of sight';
+      u.act--;
+      this.log('act', `${u.name} sets light to the powder keg.`);
+      this.fx('proj', { u: u.id, at: { x: p.x, y: p.y }, ty: 'fire' });
+      this.#blow(p, u);
+      return null;
+    }
+    if (propDist(p, u) > 1) return 'Get closer';
+    if (m.k === 'use') {
+      const st = (s.props[p.id] ||= {}), r = this.#encounter(u, p, st, m.o);
+      if (!Object.keys(st).length) delete s.props[p.id];
+      return r;
+    }
+    if (m.k === 'lever' && p.type === 'lever') {
+      if (s.props[p.id]?.used) return 'It is already down';
+      s.props[p.id] = { used: 1 };
+      s.props[p.door] = { ...s.props[p.door], free: 1 };
+      this.fx('lever', { o: p.id });
+      this.log('sys', `${u.name} hauls the lever down. Somewhere below, iron grinds against iron.`);
+      return null;
+    }
+    if (m.k === 'break' && ['barrel', 'crate'].includes(p.type)) {
+      if (this.fighting && !u.act) return 'No action left this turn';
+      if (this.fighting) u.act--;
+      s.props[p.id] = { gone: 1 };
+      this.grid.removeProp(p);
+      this.fx('smash', { o: p.id });
+      const v = this.rng();
+      if (v < 0.12) this.#give(u, 'potion'); else if (v < 0.5) this.#gold(int(this.rng, 2, 9)); else if (v < 0.58 && !this.fighting && !s.g.floor.town) { this.log('sys', 'Something was living in there.'); this.#spawn('rat', p); } else this.log('sys', 'Staves and dust.');
+      return null;
+    }
     const st = s.props[p.id] || {};
     if (m.k === 'chest' && p.type === 'chest') {
       if (st.open) return 'Already emptied';
+      if (p.mimic) {
+        s.props[p.id] = { gone: 1 };
+        this.grid.removeProp(p);
+        this.fx('mimic', { o: p.id });
+        this.log('sys', 'The chest opens itself. It has a great many teeth.');
+        this.#spawn('mimic', p).name = 'Mimic';
+        return null;
+      }
       s.props[p.id] = { ...st, open: 1 };
       this.fx('chest', { o: p.id });
       this.#loot(u);
@@ -862,6 +1004,68 @@ export class Engine {
     }
     return 'Nothing to do there';
   }
+  // One option on an encounter card. `st` is where its progress is kept.
+  #encounter(u, o, st, id) {
+    if (this.fighting) return 'Finish this fight first';
+    const s = this.s, card = cardFor(o, st, u, s.g.gold), x = card?.opts.find((q) => q.id === id);
+    if (!x) return 'Nothing to do there';
+    if (x.off) return x.off;
+    if (x.gold) s.g.gold -= x.gold;
+    if (x.once) ((st.tried ||= {})[id] ||= []).push(u.id);
+    const ok = !x.check || this.check(u, x.check[0], x.check[1], x.n), outs = ok ? x.ok : x.bad;
+    if (ok ? x.end : x.endbad) st.done = 1;
+    let v = this.rng() * outs.reduce((t, q) => t + q[0], 0);
+    const [, say, effects] = outs.find((q) => (v -= q[0]) < 0) || outs[0];
+    this.log(o.who ? 'npc' : 'dm', say, o.who ? { who: o.name } : {});
+    this.fx('card', { o: o.id, ok: ok ? 1 : 0, say });
+    for (const e of effects) this.#boon(u, o, ...e);
+    return null;
+  }
+  #boon(u, o, k, a, b, c) {
+    const all = (who) => (who === 'all' ? this.heroes.filter((h) => !h.dead) : [u]);
+    if (k === 'gold') this.#gold(int(this.rng, a, b));
+    else if (k === 'item') this.#give(u, a || pick(this.rng, ['potion', 'potion', 'firebomb', 'scrollice']));
+    else if (k === 'relic') this.#give(u, a || pick(this.rng, ['keenedge', 'wardring', 'heartstone', 'boots']));
+    else if (k === 'heal') for (const h of all(b)) this.#heal(h, Math.ceil(h.max * a));
+    else if (k === 'hurt') this.#hurt(u, Math.min(rollDice(this.rng, a).total, Math.max(1, u.hp - 1)), b, null, { why: 'a bad idea' }); // curiosity stings, but does not kill
+    else if (k === 'cond') for (const h of all(c)) this.#cond(h, { id: a, n: b }, null);
+    else if (k === 'shield') for (const h of all(b)) { h.tmp = Math.max(h.tmp, a); this.fx('text', { u: h.id, s: `+${a} shield` }); }
+    else if (k === 'rests') { this.s.g.rests++; this.log('sys', 'The party can rest here one more time.'); } else if (k === 'spawn') for (let i = 0; i < b; i++) { const at = this.#spotNear(o, 3); if (at) this.#spawn(a, at); } else if (k === 'secrets') {
+      const d = this.floor.doors.find((q) => q.kind === 'secret' && !this.s.props[q.id]?.seen);
+      if (d && this.s.rooms[d.a]) this.#uncover(d); else if (d) { this.s.props[d.id] = { ...this.s.props[d.id], seen: 1 }; this.log('sys', `There is a hidden door near ${this.s.plan?.rooms?.[d.a]?.name || 'another room'}. You will know it when you see it.`); }
+      for (const p of this.floor.props) if (p.type === 'trap' && !this.s.props[p.id]) this.s.props[p.id] = { seen: 1 };
+    }
+  }
+  #gold(n) { this.s.g.gold += n; this.log('loot', `The party gains ${n} gold.`); }
+  #search(u) {
+    const rid = this.roomOf(u), r = this.floor.rooms[rid], st = this.s.rooms[rid];
+    if (this.s.g.floor.town) return 'Harrow has nothing to hide. Officially';
+    if (st.looked?.includes(u.id)) return `${u.name} has already searched here`;
+    if (this.fighting) { if (!u.act) return 'No action left this turn'; u.act--; }
+    (st.looked ||= []).push(u.id);
+    if (!this.check(u, 'wis', 12, 'Search the room')) { this.log('dm', 'Dust, shadows, and a growing sense of being watched.'); return null; }
+    let any = false;
+    for (const d of this.floor.doors) if (d.kind === 'secret' && (d.a === rid || d.b === rid) && !this.s.props[d.id]?.seen) { this.#uncover(d, u); any = true; }
+    for (const p of this.floor.props) if (p.room === rid && !this.s.props[p.id] && (p.type === 'trap' || p.mimic)) { this.s.props[p.id] = { seen: 1 }; any = true; this.log('sys', p.mimic ? 'That chest is breathing.' : `${u.name} spots a trap.`); }
+    if (r.stash && !st.found) { st.found = 1; any = true; this.log('dm', 'A loose stone, and a hollow behind it.'); if (this.rng() < 0.35) this.#give(u, 'potion'); else this.#gold(int(this.rng, 6, 18)); }
+    if (!any) this.log('dm', 'Nothing is hidden here. You would swear to it.');
+    return null;
+  }
+  // A powder keg goes up, and takes its neighbours with it.
+  #blow(p, by) {
+    if (this.s.props[p.id]?.gone) return;
+    this.s.props[p.id] = { gone: 1 };
+    this.grid.removeProp(p);
+    this.fx('smash', { o: p.id });
+    this.fx('burst', { x: p.x, y: p.y, r: 1, ty: 'fire' });
+    const dmg = rollDice(this.rng, '3d6').total + 2 * (Math.max(1, this.s.g.floor.n) - 1);
+    for (const t of this.units.filter((o) => !o.dead && o.side !== 'npc' && dist(o, p) <= 1)) {
+      const ok = this.#save(t, 'dex', 13, 'Blast');
+      this.#hurt(t, ok ? Math.floor(dmg / 2) : dmg, 'fire', by, { why: 'the blast' });
+      if (!ok && !t.dead && !t.down) this.#cond(t, { id: 'burning', n: 2 }, by);
+    }
+    for (const q of this.floor.props) if (q.type === 'powder' && q !== p && dist(q, p) <= 1) this.#blow(q, by);
+  }
   #give(u, id) {
     const it = LOOT[id];
     if (it.use) u.items[id] = (u.items[id] || 0) + 1;
@@ -874,7 +1078,7 @@ export class Engine {
     this.log('loot', `${u.name} takes ${it.n.toLowerCase()}${it.text ? ` (${it.text})` : ''}.`);
   }
   #loot(u) {
-    const n = int(this.rng, 6, 20) * this.s.g.floor.n;
+    const n = int(this.rng, 6, 20) * Math.max(1, this.s.g.floor.n);
     this.s.g.gold += n;
     this.log('loot', `The chest holds ${n} gold.`);
     const bag = Object.entries(LOOT).flatMap(([k, v]) => Array(v.w).fill(k));
@@ -905,7 +1109,7 @@ export class Engine {
     return null;
   }
   // Called by the host once the next floor is designed.
-  get canDescend() { return this.s.g.phase === 'play' && !!this.s.g.exit && !this.fighting; }
+  get canDescend() { return this.s.g.phase === 'play' && !this.fighting && !!(this.s.g.exit || this.s.g.floor.town); }
   finish() {
     this.s.g.phase = 'over';
     this.s.g.won = true;
@@ -1100,10 +1304,11 @@ export class Engine {
       case 'flee': if (t?.side === 'foe' && !t.boss) { t.dead = true; this.fx('flee', { u: t.id }); this.log('sys', `${t.name} runs for it.`); delete this.s.units[t.id]; } break;
       case 'smash': {
         const p = this.floor.props.find((o) => o.id === e.prop);
-        if (p && this.s.rooms[p.room] && !['trap', 'chest', 'shrine'].includes(p.type)) { this.s.props[p.id] = { gone: 1 }; this.grid.removeProp(p); this.fx('smash', { o: p.id }); }
+        if (p && this.s.rooms[p.room] && !p.soft && !['chest', 'shrine', 'lever', 'stairs', 'exit', 'fountain', 'forge'].includes(p.type)) { this.s.props[p.id] = { gone: 1 }; this.grid.removeProp(p); this.fx('smash', { o: p.id }); }
         break;
       }
       case 'reveal':
+        for (const d of this.floor.doors) if (d.kind === 'secret' && this.s.rooms[d.a] && !this.s.props[d.id]?.seen && d.a === this.roomOf(u)) this.#uncover(d, u);
         for (const p of this.floor.props) if (p.type === 'trap' && this.s.rooms[p.room] && !this.s.props[p.id]) this.s.props[p.id] = { seen: 1 };
         this.fx('text', { u: u.id, s: 'Traps revealed' });
         break;

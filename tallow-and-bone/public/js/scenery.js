@@ -1,6 +1,7 @@
 // Dungeon furniture and the clutter on the game table, sculpted with the same tools as the figures.
 import { Sculpt } from './sculpt.js';
 import * as A from './anatomy.js';
+import { PROPS2 } from './scenery2.js';
 import { shade, glow, cloth, noise, rough, frame, WOOD, IRON, STEEL, GOLD, BRONZE, BONE, LEATHER, DARKLEATHER } from './anatomy.js';
 
 const stone = (c, o) => [c, { rough: 0.9, edge: 0.85, vary: 0.2, wash: 1.1, ...o }];
@@ -11,7 +12,7 @@ const grain = (x, y, z) => Math.sin(x * 90 + noise(x * 6 + 3, y * 3 + 3, z * 6 +
 const grainY = (x, y, z) => Math.sin((x + z) * 95 + noise(x * 5 + 3, y * 2 + 3, z * 5 + 3) * 12) * 0.003;
 const PI = Math.PI;
 
-const PROPS = {
+export const PROPS = {
   pillar(s, p) {
     s.skin(worn).paint(...stone(p.wall)).soft(0).box([0, 0.07, 0], [0.4, 0.075, 0.4], null, 0.03).paint(...stone(p.cap)).cone([0, 0.18, 0], 0.34, 0.3, 0.05, null, 0.02);
     s.group(() => { s.paint(...stone(p.cap)).soft(0.01).form([0, 0.6, 0], 0.55, (x, y, z) => { const a = Math.atan2(x, z), q = Math.hypot(x, z); return Math.max(q - 0.265 + 0.02 * Math.abs(Math.sin(a * 5)) ** 0.6 * -1 + 0.012, Math.abs(y) - 0.42 + 0.17 * noise(x * 5 + 9, 2, z * 5 + 4) + (x + z) * 0.12) * 0.85; }); s.cut(() => { s.ring([0, 0.5, 0], 0.29, 0.016); }); });
@@ -97,8 +98,9 @@ const PROPS = {
   screen(s) { for (const [x, z, r] of [[-1.85, 0.36, 0.5], [0, 0, 0], [1.85, 0.36, -0.5]]) s.at([x, 0.75, z], [0, r, 0], () => { s.paint(...plank('#5f3a22')).skin(grain).box([0, 0, 0], [1.0, 0.75, 0.05], null, 0.03).skin(null).paint(...GOLD); for (const X of [-1, 1]) for (const Y of [-1, 1]) s.box([X * 0.93, Y * 0.68, 0], [0.1, 0.1, 0.066], null, 0.02); s.at([0, 0, 0.06], [PI / 2, 0, 0], () => s.ring([0, 0, 0], 0.36, 0.028).ring([0, 0, 0], 0.27, 0.014)); s.at([0, 0.02, 0.07], null, () => A.skull(s, GOLD), 2.6); }); },
   coins(s) { s.paint(...GOLD); for (let i = 0; i < 26; i++) { const st = i % 3, n = Math.floor(i / 3); if (n < 6 - st * 1.5) s.cone([st * 0.4 - 0.4 + Math.sin(i * 9) * 0.02, 0.03 + n * 0.052, (st % 2) * 0.3 + Math.cos(i * 7) * 0.02], 0.17, 0.17, 0.024, null, 0.008); else s.cone([Math.sin(i * 2.4) * 0.75, 0.026, Math.cos(i * 2.4) * 0.6 + 0.1], 0.17, 0.17, 0.024, null, 0.008); } },
 };
+Object.assign(PROPS, PROPS2);
 export const SCENERY = Object.keys(PROPS);
-const MOSS = { crypt: '#76804a', cavern: '#5f9a78', keep: '#7f9440', forge: '#7a4a34', temple: '#8a7f58' };
+const MOSS = { wilds: '#7f9440', town: '#7d9148', crypt: '#76804a', cavern: '#5f9a78', keep: '#7f9440', forge: '#7a4a34', temple: '#8a7f58' };
 export function prop(type, theme, v = 0) {
   const s = new Sculpt();
   PROPS[type](s, { ...theme.pal, moss: MOSS[theme.id] || '#76804a' }, v);

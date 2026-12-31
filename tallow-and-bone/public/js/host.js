@@ -59,13 +59,32 @@ export class Host {
   #start() {
     if (this.e.s.g.phase !== 'lobby') return 'Already under way';
     if (!this.e.heroes.length) return 'Add at least one hero first';
-    this.#forge(1);
+    this.#town();
     return null;
+  }
+  // Between dungeons the party is in Harrow. The next floor is designed while they shop.
+  #town() {
+    const e = this.e;
+    delete e.s.g.hook;
+    this.check = { state: JSON.stringify(e.s), town: 1 };
+    e.enterTown();
+    this.#prepare(e.s.g.floor.n + 1);
+  }
+  #prepare(n) {
+    const e = this.e, seed = 1 + Math.floor(this.rng() * 2 ** 31), layout = genFloor(seed), next = (this.next = { e, n, seed, layout, raw: null, err: null, done: false });
+    const story = Object.values(e.s.logs).filter((l) => ['title', 'dm', 'foe'].includes(l.k)).slice(-14).map((l) => l.t).join('\n');
+    next.p = (this.dm ? within(this.floorMs, (sig) => this.dm.floor(e, n, layout, story, sig)).catch((x) => { next.err = x; return null; }) : Promise.resolve(null)).then((raw) => {
+      next.plan = checkPlan(raw || this.stock.floor(e, n, layout), layout);
+      next.done = true;
+      if (this.e === e && this.next === next && e.s.g.floor?.town && e.s.g.phase === 'play') { e.s.g.hook = { title: next.plan.title, intro: next.plan.intro, theme: next.plan.theme }; this.pump(); }
+    });
+    return next;
   }
   #descend(me) {
     if (!me) return 'Join the table first';
     if (!this.e.canDescend) return 'The way down is not open yet';
-    const n = this.e.s.g.floor.n;
+    const { n, town } = this.e.s.g.floor;
+    if (!town && n < FLOORS) { this.#town(); return null; }
     if (n >= FLOORS) { this.e.finish(); return null; }
     this.#forge(n + 1);
     return null;
@@ -82,7 +101,7 @@ export class Host {
       back.nid = Math.max(back.nid, this.e.s.nid);
       Object.assign(this.e.s, back);
       this.e.s.logs = {};
-      this.e.startFloor(this.check.plan, this.check.seed);
+      if (this.check.town) { this.e.enterTown(); this.#prepare(this.e.s.g.floor.n + 1); } else this.e.startFloor(this.check.plan, this.check.seed);
       return null;
     }
     const heroes = this.e.heroes.map((h) => ({ pid: h.owner, cls: h.cls, anc: h.anc, name: h.name, color: h.color, fig: h.fig }));
@@ -100,28 +119,21 @@ export class Host {
   }
 
   async #forge(n) {
-    const e = this.e, seed = 1 + Math.floor(this.rng() * 2 ** 31), layout = genFloor(seed);
-    const story = Object.values(e.s.logs).filter((l) => ['title', 'dm', 'foe'].includes(l.k)).slice(-14).map((l) => l.t).join('\n');
-    e.s.g.phase = 'forging';
-    e.s.g.next = n;
-    let raw = null;
-    if (this.dm) {
-      try {
-        raw = await within(this.floorMs, (sig) => new Promise((ok, no) => {
-          this.forging = { use: () => no(new Error('skipped')) };
-          Promise.resolve(this.dm.floor(e, n, layout, story, sig)).then(ok, no);
-          this.pump();
-        }));
-      } catch (x) {
-        if (x?.message !== 'skipped') e.log('sys', 'The dungeon master lost their notes, so this floor comes from the old book.');
-        this.#dmTrouble(x);
-      }
+    const e = this.e, next = this.next?.e === e && this.next.n === n ? this.next : this.#prepare(n);
+    this.next = null;
+    if (!next.done) {
+      e.s.g.phase = 'forging';
+      e.s.g.next = n;
+      await new Promise((go) => { this.forging = { use: () => { next.plan = checkPlan(this.stock.floor(e, n, next.layout), next.layout); go(); } }; next.p.then(go); this.pump(); });
       this.forging = null;
     }
     if (this.e !== e) return;
-    const plan = checkPlan(raw || this.stock.floor(e, n, layout), layout);
+    if (next.err) { e.log('sys', 'The dungeon master lost their notes, so this floor comes from the old book.'); this.#dmTrouble(next.err); }
+    const { plan, seed } = next;
     delete e.s.g.next;
     delete e.s.g.found;
+    delete e.s.g.hook;
+    e.s.g.phase = 'play';
     this.check = { state: JSON.stringify(e.s), plan, seed };
     (e.s.g.themes ||= []).push(plan.theme);
     e.startFloor(plan, seed);

@@ -40,6 +40,8 @@
       <button id="talksend" class="primary">Send</button>
     </form>
   </aside>
+  <canvas id="map" aria-label="Map of what you have found"></canvas>
+  <div id="card" role="group" aria-label="What you have found" hidden></div>
   <div id="caption" aria-hidden="true"></div>
   <div id="result" aria-hidden="true"></div>
   <div id="prompt" role="group" aria-label="Your roll" hidden></div>
@@ -56,6 +58,7 @@
 <div id="titlecard" hidden></div>
 <section id="over" class="screen" aria-label="The end"></section>
 <div id="tools">
+  <button id="maptoggle" aria-label="Map" title="Map" aria-expanded="false" aria-controls="map"></button>
   <button id="logtoggle" aria-label="Chronicle" title="Chronicle" aria-expanded="false" aria-controls="side"></button>
   <button id="soundtoggle" aria-label="Sound" title="Sound"></button>
   <button id="menu" aria-label="Menu" title="Menu"></button>

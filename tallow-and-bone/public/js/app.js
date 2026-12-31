@@ -11,7 +11,7 @@ import { $, h, fill, icon, iconFor, store, settings, setSetting, play, wakeAudio
 
 let board, game, conn = null, roomHost = null, table = null;
 const app = { spin: 0.35, close: false, held: false,  mode: 'local', room: null, sample: null, looking: false, tables: [], screen: 'home', build: null, busy: false };
-const NAMES = ['Wick', 'Bramwell', 'Ysolde', 'Orrin', 'Tamsin', 'Garrick', 'Nettle', 'Corvin', 'Maud', 'Hollis', 'Isolde', 'Fenn', 'Odalys', 'Bracken', 'Sable', 'Rook', 'Juniper', 'Aldous', 'Pell', 'Marrow'];
+const NAMES = ['Wick', 'Bramwell', 'Ysolde', 'Orrin', 'Tamsin', 'Garrick', 'Nettle', 'Corvin', 'Maud', 'Hollis', 'Isolde', 'Fenn', 'Odalys', 'Bracken', 'Sable', 'Rook', 'Juniper', 'Aldous', 'Marrow'];
 const rand = (l) => l[Math.floor(Math.random() * l.length)];
 const myKey = store.get('key') || newKey();
 store.set('key', myKey);
@@ -19,7 +19,7 @@ store.set('key', myKey);
 function boot() {
   game = new Game({ board, send: (m) => conn?.send(m), changed });
   window.tallow = { board, game, app, get table() { return table; } }; // handy in the console
-  for (const [id, ic] of [['logtoggle', 'book'], ['menu', 'menu']]) $(id).append(icon(ic));
+  for (const [id, ic] of [['logtoggle', 'book'], ['menu', 'menu'], ['maptoggle', 'map']]) $(id).append(icon(ic));
   drawSound();
   $('soundtoggle').onclick = () => { setSetting('sound', !settings.sound); drawSound(); play('pick'); };
   $('menu').onclick = menu;
@@ -33,7 +33,7 @@ function boot() {
     const star = app.close && board.units.get('new');
     if (star) { if (!app.held && !board.still) app.spin += Math.min(0.1, (t - last) / 1000) * 0.32; star.mini.rotation.y = app.spin; }
     board.frame((t - last) / 1000); last = t;
-    game.labels();
+    game.labels(); game.signs();
     requestAnimationFrame(tick);
   };
   attract();
@@ -86,7 +86,7 @@ function frameStage() {
 function insets() {
   const w = innerWidth, hh = innerHeight, wide = w > 899, make = !!$('lobby').querySelector('.make');
   const at = { home: wide ? { l: Math.min(560, w * 0.45), r: 0, t: 0, b: 0 } : { l: 0, r: 0, t: hh * 0.45, b: 0 }, lobby: wide ? { l: make ? 790 : 360, r: 0, t: 0, b: 0 } : { l: 0, r: 0, t: 0, b: hh * 0.62 } };
-  board.inset(at[app.screen] || (w >= 1200 ? { l: 226, r: 310, t: 60, b: 190 } : wide ? { l: 226, r: 0, t: 60, b: 190 } : { l: 0, r: 0, t: 110, b: 240 }));
+  board.inset(at[app.screen] || (w >= 1200 ? { l: 226, r: 310, t: 60, b: 245 } : wide ? { l: 226, r: 0, t: 60, b: 245 } : { l: 0, r: 0, t: 110, b: 240 }));
 }
 
 // ---- which kind of table can this page offer? -------------------------------------------------------
@@ -226,8 +226,8 @@ function changed(what) {
 }
 function forging() {
   const host = game.me?.host, el = $('over');
-  const slow = () => { if (game.g?.phase === 'forging' && game.me?.host && game.g.dm === 'claude') fill(el, words(), h('button', { id: 'stockfloor', onclick: () => conn.send({ c: 'stockfloor' }) }, 'Use a ready-made floor instead')); };
-  const words = () => h('div', { class: 'forge' }, h('h2', {}, game.g.next > 1 ? 'The stair goes down' : 'The dungeon master unrolls the map'), h('p', {}, game.g.dm === 'claude' ? 'Claude is drawing this floor for your party: the rooms, who lives in them, and what they want. It can take a minute.' : 'One moment.'));
+  const slow = () => { if (game.g?.phase === 'forging' && game.me?.host && game.g.dm === 'claude') fill(el, words(), h('button', { id: 'stockfloor', onclick: () => conn.send({ c: 'stockfloor' }) }, 'Use a ready-made dungeon instead')); };
+  const words = () => h('div', { class: 'forge' }, h('h2', {}, 'The road goes down'), h('p', {}, game.g.dm === 'claude' ? 'Claude is still drawing this dungeon for your party: the rooms, who lives in them, and what they want. It can take a minute.' : 'One moment.'));
   fill(el, words());
   if (host) setTimeout(slow, 8000);
 }
@@ -236,8 +236,8 @@ function over() {
   if (g?.phase !== 'over') return;
   const host = game.me?.host;
   play(g.won ? 'level' : 'down');
-  fill($('over'), h('div', { class: 'forge' }, h('h2', {}, g.won ? 'Out, alive' : 'The party has fallen'), h('p', {}, g.won ? `Three floors, ${g.kills} foes and ${g.gold} gold later, the party walks out into the cold morning.` : `${g.floor.title} keeps what it takes. ${g.kills} foes went first.`),
-    host ? h('div', { class: 'row wrap' }, g.won ? null : h('button', { id: 'again', class: 'primary big', onclick: () => conn.send({ c: 'again', same: 1 }) }, 'Try this floor again'), h('button', { id: 'fresh', class: g.won ? 'primary big' : 'big', onclick: () => conn.send({ c: 'again' }) }, 'New adventure, same heroes')) : h('p', { class: 'fine' }, 'Waiting for the host to choose what comes next.')));
+  fill($('over'), h('div', { class: 'forge' }, h('h2', {}, g.won ? 'Out, alive' : 'The party has fallen'), h('p', {}, g.won ? `Three dungeons, ${g.kills} foes and ${g.gold} gold later, the party walks out into the cold morning.` : `${g.floor.title} keeps what it takes. ${g.kills} foes went first.`),
+    host ? h('div', { class: 'row wrap' }, g.won ? null : h('button', { id: 'again', class: 'primary big', onclick: () => conn.send({ c: 'again', same: 1 }) }, 'Try again from here'), h('button', { id: 'fresh', class: g.won ? 'primary big' : 'big', onclick: () => conn.send({ c: 'again' }) }, 'New adventure, same heroes')) : h('p', { class: 'fine' }, 'Waiting for the host to choose what comes next.')));
 }
 
 // ---- lobby -------------------------------------------------------------------------------------------------
@@ -296,10 +296,10 @@ function lobby() {
         h('h2', {}, 'The adventure'),
         h('label', { class: 'field' }, h('span', {}, g.dm === 'claude' ? 'Tell the dungeon master what you are in the mood for (optional)' : 'Adventure request, for when Claude is the dungeon master'), h('textarea', { id: 'prompt-text', rows: 2, maxlength: 400, value: g.opts.prompt || '', disabled: g.dm !== 'claude', placeholder: 'A sunken abbey, a missing bell, and something singing in the drains' })),
         h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Turn order' }, [['party', 'Heroes act together'], ['classic', 'Roll initiative']].map(([k, n]) => h('button', { type: 'button', id: 'init-' + k, role: 'radio', 'aria-checked': String(g.opts.init === k), onclick: () => conn.send({ c: 'opts', init: k }) }, n))),
-        h('p', { class: 'fine' }, g.dm === 'claude' ? 'Claude is the dungeon master. It designs each floor and rules on anything you try, using the host’s Claude account.' : app.mode === 'artifact' && !app.sample ? 'Claude is not available on this page yet, so the stock dungeon master is in the chair.' : 'The stock dungeon master is in the chair: ready-made floors and simple rulings.'),
+        h('p', { class: 'fine' }, g.dm === 'claude' ? 'Claude is the dungeon master. It designs each dungeon and rules on anything you try, using the host’s Claude account.' : app.mode === 'artifact' && !app.sample ? 'Claude is not available on this page yet, so the stock dungeon master is in the chair.' : 'The stock dungeon master is in the chair: ready-made dungeons and simple rulings.'),
         game.heroes.length === 1 && Object.values(game.s.p).filter((p) => p.on).length === 1 ? h('p', { class: 'fine' }, 'One hero alone is a hard road. Two to four is a good party, and you can play them all.') : null,
-        h('button', { id: 'start', class: 'primary big', disabled: !game.heroes.length, onclick: () => { const p = $('prompt-text'); if (p.value !== g.opts.prompt && g.dm === 'claude') conn.send({ c: 'opts', prompt: p.value }); conn.send({ c: 'start' }); } }, 'Open the first door'))
-        : h('p', { class: 'fine' }, game.heroes.length ? 'The host opens the first door when everyone is ready.' : 'Make a hero to take a seat.')),
+        h('button', { id: 'start', class: 'primary big', disabled: !game.heroes.length, onclick: () => { const p = $('prompt-text'); if (p.value !== g.opts.prompt && g.dm === 'claude') conn.send({ c: 'opts', prompt: p.value }); conn.send({ c: 'start' }); } }, 'Ride for Harrow'))
+        : h('p', { class: 'fine' }, game.heroes.length ? 'The host sets out when everyone is ready.' : 'Make a hero to take a seat.')),
     open ? h('div', { class: 'col make' }, builder({ draw: lobby, added: () => { app.more = false; } })) : null);
   const n = $('hname'); if (n && document.activeElement !== n) n.value = draft().name;
   if (table?.host && app.sample && !table.host.dm && g.dm === 'stock' && !table.tried) { table.tried = true; table.host.setDM(new ClaudeDM(askClaude(app.sample))); }
@@ -351,10 +351,12 @@ function menu() {
     h('h2', {}, 'How to play'),
     h('p', {}, 'Click a tile to walk your mini there. In a fight, lit tiles are the ones you can reach this turn. Each turn gives you movement, one action and one bonus action, in any order.'),
     h('p', {}, 'Click a foe to attack with your weapon, or play a card first. The dice drop into your hand: click them, flick them or press Space to throw.'),
+    h('p', {}, 'In town and between fights, click anything that glints. Locked doors want a key, a pick or a shoulder; gates want a lever. Search a room for the doors nobody mentions. Gold is spent in Harrow.'),
     h('p', {}, 'Leaving a foe’s side lets it swing at you unless you disengage. Tiles that pulse red are about to be hit. Stand beside a downed friend to help them up.'),
     h('p', {}, 'For anything else, use “Try anything” and say what your hero does. The dungeon master picks a check and you roll it.'),
     h('dl', {}, row('Move the view', 'Drag, or W A S D'), row('Turn the view', 'Right-drag, Q and E, or two fingers'), row('Zoom', 'Wheel or pinch'), row('Play a card', '1 to 9'), row('Throw the dice', 'Space'), row('End turn', 'X'), row('Next hero', 'Tab'), row('Point at a tile', 'Shift-click, or press and hold')),
     h('label', { class: 'tick' }, h('input', { type: 'checkbox', id: 'auto', checked: settings.auto, onchange: (e) => setSetting('auto', e.target.checked) }), 'Throw my dice for me'),
+    h('label', { class: 'tick' }, h('input', { type: 'checkbox', id: 'sound', checked: settings.sound, onchange: (e) => { setSetting('sound', e.target.checked); drawSound(); } }), 'Sound'),
     h('p', { class: 'credit' }, 'Class and ability icons by Lorc, Delapouite and contributors, ', h('a', { href: 'https://game-icons.net', target: '_blank', rel: 'noopener' }, 'game-icons.net'), ', CC BY 3.0.'),
     h('div', { class: 'row' }, closeBtn(), at ? h('button', { id: 'leave', onclick: () => { d.close(); leave(''); } }, table?.host ? 'Save and leave' : 'Leave the table') : null));
   draw();
