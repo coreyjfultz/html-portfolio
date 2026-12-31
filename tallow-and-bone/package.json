@@ -1,0 +1,21 @@
+{
+  "name": "tallow-and-bone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A candlelit tabletop dungeon crawler for up to eight players, run by an AI dungeon master",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test --test-force-exit test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "three": "0.170.0"
+  }
+}

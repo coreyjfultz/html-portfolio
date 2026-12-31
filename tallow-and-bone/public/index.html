@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tallow &amp; Bone</title>
+<meta name="claude:search" content="Tabletop dungeon crawler for one to eight players with an AI dungeon master. Pick a class, move your mini on a 3D board, throw the dice, and describe anything the rules do not cover.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#150a0e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c2362b' d='M12 1l10 5.500v11L12 23 2 17.500v-11z'/%3E%3Cpath fill='%23eadfc8' d='M12 7l5 8.500H7z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Alegreya:ital,wght@0,400;0,600;1,400&family=Grenze+Gotisch:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-screen="home">
+<canvas id="board" aria-label="The dungeon board"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="floats" aria-hidden="true"></div>
+
+<main id="home" class="screen">
+  <h1>Tallow <span>&amp;</span> Bone</h1>
+  <p class="lede">A dungeon crawl played on one table: your minis, your dice, and a dungeon master who answers whatever you try.</p>
+  <div id="homebody"></div>
+</main>
+
+<section id="lobby" class="screen" aria-label="Before the adventure"></section>
+
+<section id="play" aria-label="The table">
+  <header id="topbar">
+    <div id="where"></div><div id="turn"></div><div id="purse"></div>
+  </header>
+  <div id="boss" hidden><span id="bossname"></span><span class="bar"><i id="bosshp"></i></span></div>
+  <nav id="party" aria-label="The party"></nav>
+  <aside id="side">
+    <div id="log" aria-live="polite" aria-label="Chronicle" tabindex="0"></div>
+    <form id="talk">
+      <select id="talkmode" aria-label="What to do with your words"><option value="try">Try</option><option value="say">Say</option></select>
+      <input id="talktext" maxlength="280" autocomplete="off" aria-label="Your words" placeholder="Kick the brazier over, bribe the goblin…">
+      <button id="talksend" class="primary">Send</button>
+    </form>
+  </aside>
+  <div id="caption" aria-hidden="true"></div>
+  <div id="result" aria-hidden="true"></div>
+  <div id="prompt" role="group" aria-label="Your roll" hidden></div>
+  <footer id="hand">
+    <div id="hint"></div>
+    <div id="stats"></div>
+    <div id="cards" role="group" aria-label="Abilities"></div>
+    <div id="acts"></div>
+  </footer>
+</section>
+
+<div id="banner" aria-live="polite"></div>
+<div id="tip" hidden></div>
+<div id="titlecard" hidden></div>
+<section id="over" class="screen" aria-label="The end"></section>
+<div id="tools">
+  <button id="logtoggle" aria-label="Chronicle" title="Chronicle" aria-expanded="false" aria-controls="side"></button>
+  <button id="soundtoggle" aria-label="Sound" title="Sound"></button>
+  <button id="menu" aria-label="Menu" title="Menu"></button>
+</div>
+<div id="link" role="status" hidden></div>
+<div id="toasts"></div>
+<dialog id="dialog" aria-label="Menu"></dialog>
+<noscript>Tallow &amp; Bone needs JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

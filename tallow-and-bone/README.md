@@ -1,0 +1,79 @@
+# Tallow & Bone
+
+A tabletop dungeon crawler for one to eight players. You pick a class, move your mini across a 3D
+board, and throw the dice yourself. Claude is the dungeon master: it designs each floor, voices the
+people you meet, and rules on anything you try that the cards don't cover.
+
+![A fight in the crypt, with a d20 waiting to be thrown](docs/fight.jpg)
+
+## Play
+
+```sh
+npm install
+npm start          # http://localhost:3000
+```
+
+Set up a table, then send friends the page address (it carries the table code). Everyone plays on
+their own screen. One player can also run several heroes.
+
+To bring in Claude as the dungeon master, set `ANTHROPIC_API_KEY` before `npm start`
+(`node --env-file=.env server/server.js` reads it from a `.env` file; see `.env.example`).
+Without a key, a stock dungeon master uses ready-made floors and simple rulings.
+
+The `public/` folder also works on its own on any static host: heroes share one screen, with the
+stock dungeon master. Published as a claude.ai artifact with the `room` and `sample` capabilities,
+the same files offer live multiplayer and Claude as dungeon master with no server.
+
+## How a turn works
+
+- **Move**: lit tiles are in reach. Click one and your mini walks there. Leaving a foe's side lets it
+  swing at you unless you disengage.
+- **Act**: click a foe, or play a card. One action and one bonus action each turn.
+- **Throw**: the dice drop into your hand. Click, flick or press Space. d20 plus your bonus against
+  armor class; advantage and disadvantage throw two.
+- **Try anything**: type what your hero does. The dungeon master sets a check, you roll it, and the
+  outcome goes through the same rules as everything else.
+- **Bosses** mark tiles in red a turn before they strike.
+
+Three floors, five themes, eight classes, five ancestries, levels up to 7. A floor is over when its
+boss falls. Heroes act together by default; the host can choose rolled initiative instead.
+
+## How it is built
+
+| Path | What it does |
+| --- | --- |
+| `public/js/engine.js` | All the rules. No DOM, network or clock, so browser, server and tests run the same game |
+| `public/js/data.js` | Classes, abilities, monsters, loot and themes: the file to edit for new content |
+| `public/js/map.js` | Dungeon generation from a seed, movement and line of sight |
+| `public/js/dm.js` | What Claude is told, the checks on what it answers, and the stock dungeon master |
+| `public/js/host.js` | Runs one table: commands in, results out, dungeon master when needed |
+| `public/js/net.js` | Same-page, live-room and WebSocket connections |
+| `public/js/board.js`, `minis.js`, `dice.js` | The 3D table |
+| `public/js/game.js`, `app.js`, `ui.js` | Playing, lobby and title screen, shared helpers |
+| `server/` | Static files, tables over WebSocket, and the Claude API call |
+
+The dungeon master never changes the game directly. It answers in a fixed JSON shape, `dm.js` checks
+every value against the current table, and the engine applies it.
+
+## Hosting it
+
+The server keeps tables in memory, so run a single instance. It needs WebSocket support, and TLS in
+front of it for anything public. Anyone who can open the page can start a table and spend from your
+API key: `MAX_TABLES` and `RULINGS_PER_MIN` (per table) set the limits. A spend limit in the Claude
+Console is a good idea too.
+
+The default model, set in `server/claude.js`, needs 30-day data retention on the API organization.
+`CLAUDE_MODEL` changes it. If a safety check declines a scene, the request falls back to another
+Claude model.
+
+## Tests
+
+```sh
+npm test
+```
+
+Bots play full campaigns with one to eight heroes, and the network tests run eight players over a
+lossy room and over real WebSockets.
+
+three.js is bundled under the MIT licence (`public/vendor/THREE-LICENSE.txt`). The rules are an
+original d20 design, not affiliated with any published game.
