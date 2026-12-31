@@ -6,10 +6,11 @@ import { ClaudeDM } from './dm.js';
 import { LocalConn, RoomHost, RoomConn, WsConn, newKey, newCode } from './net.js';
 import { CLASSES, ANCESTRIES, COLORS, STATS, MAX_HEROES, abilitiesOf } from './data.js';
 import { key as tileKey } from './map.js';
-import { $, h, fill, icon, store, settings, setSetting, play, wakeAudio } from './ui.js';
+import { SKINS, HAIRS, HAIR_NAMES, METALS, STYLES, HEADGEAR, FIG, cleanFig } from './look.js';
+import { $, h, fill, icon, iconFor, store, settings, setSetting, play, wakeAudio } from './ui.js';
 
 let board, game, conn = null, roomHost = null, table = null;
-const app = { mode: 'local', room: null, sample: null, looking: false, tables: [], screen: 'home', build: null, busy: false };
+const app = { spin: 0.35, close: false, held: false,  mode: 'local', room: null, sample: null, looking: false, tables: [], screen: 'home', build: null, busy: false };
 const NAMES = ['Wick', 'Bramwell', 'Ysolde', 'Orrin', 'Tamsin', 'Garrick', 'Nettle', 'Corvin', 'Maud', 'Hollis', 'Isolde', 'Fenn', 'Odalys', 'Bracken', 'Sable', 'Rook', 'Juniper', 'Aldous', 'Pell', 'Marrow'];
 const rand = (l) => l[Math.floor(Math.random() * l.length)];
 const myKey = store.get('key') || newKey();
@@ -24,9 +25,13 @@ function boot() {
   $('menu').onclick = menu;
   addEventListener('pointerdown', wakeAudio, { passive: true });
   new ResizeObserver(() => { board.resize(); insets(); }).observe($('board'));
+  board.onportrait = () => { game.refresh(); if (app.screen === 'lobby') lobby(); if (app.latejoin && $('dialog').open) app.latejoin(); };
+  spinner();
   let last = performance.now();
   const tick = (t) => {
-    if (app.screen !== 'play' && !board.still) board.goal.yaw = Math.sin(t / 9000) * 0.22;
+    if (app.screen !== 'play' && !board.still) board.goal.yaw = Math.sin(t / 9000) * (app.close ? 0.05 : 0.2);
+    const star = app.close && board.units.get('new');
+    if (star) { if (!app.held && !board.still) app.spin += Math.min(0.1, (t - last) / 1000) * 0.32; star.mini.rotation.y = app.spin; }
     board.frame((t - last) / 1000); last = t;
     game.labels();
     requestAnimationFrame(tick);
@@ -39,6 +44,14 @@ function boot() {
 }
 function drawSound() { fill($('soundtoggle'), icon(settings.sound ? 'sound' : 'mute')); $('soundtoggle').setAttribute('aria-pressed', settings.sound); }
 
+// Drag the figure being made to turn it round.
+function spinner() {
+  const c = $('board'); let x = 0;
+  c.addEventListener('pointerdown', (e) => { if (!app.close) return; app.held = true; x = e.clientX; try { c.setPointerCapture(e.pointerId); } catch { /* already gone */ } });
+  c.addEventListener('pointermove', (e) => { if (app.held) { app.spin += (e.clientX - x) * 0.011; x = e.clientX; } });
+  for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { app.held = false; });
+}
+
 // ---- the scene behind the title and the lobby -----------------------------------------------------
 let stage = null;
 function attract(withParty = true) {
@@ -49,9 +62,11 @@ function attract(withParty = true) {
   game.lobby = true;
   frameStage();
   if (!withParty) return;
-  const show = [['fighter', 'human'], ['wizard', 'elf'], ['cleric', 'dwarf'], ['rogue', 'halfling'], ['barbarian', 'orc']];
-  const spots = seats(show.length);
-  show.forEach(([cls, anc], i) => { const o = board.addUnit({ id: 'a' + i, side: 'hero', cls, anc, name: '', color: COLORS[i], hp: 1, max: 1, cond: [], ...spots[i] }, { live: true }); o.mini.rotation.y = 0; });
+  const show = [['rogue', 'halfling'], ['fighter', 'human'], ['cleric', 'dwarf'], ['wizard', 'elf'], ['barbarian', 'orc']];
+  // A wedge with the smallest in front, so that every face shows.
+  const free = seats(99), at = (x, y) => free.find((p) => p.x === Math.round(stage.cx) + x && p.y === Math.round(stage.cy) + y);
+  const wedge = [at(0, 1), at(-1, 0), at(1, 0), at(0, -1), at(2, -1)], spots = wedge.every(Boolean) ? wedge : free;
+  show.forEach(([cls, anc], i) => { const o = board.addUnit({ id: 'a' + i, side: 'hero', cls, anc, name: '', color: COLORS[[3, 0, 2, 1, 4][i]], hp: 1, max: 1, cond: [], ...spots[i] }, { live: true }); o.mini.rotation.y = (stage.cx - spots[i].x) * 0.13 + 0.1; });
 }
 // Standing room in the start chamber, front row first.
 function seats(n) {
@@ -62,15 +77,16 @@ function seats(n) {
 }
 function frameStage() {
   insets();
-  board.snapView({ yaw: 0, pitch: 0.55, d: innerWidth > 899 ? 9.5 : 12 });
+  app.close = false;
+  board.snapView({ yaw: 0, pitch: 0.4, d: innerWidth > 899 ? 7 : 10.5, h: 0.5 });
   board.focus(stage.cx, stage.cy);
   board.snapView({ x: board.goal.x, z: board.goal.z });
 }
 // How much of the screen the panels cover, per screen.
 function insets() {
   const w = innerWidth, hh = innerHeight, wide = w > 899, make = !!$('lobby').querySelector('.make');
-  const at = { home: wide ? { l: Math.min(560, w * 0.45), r: 0, t: 0, b: 0 } : { l: 0, r: 0, t: hh * 0.45, b: 0 }, lobby: wide ? { l: make ? 750 : 350, r: 0, t: 0, b: 0 } : { l: 0, r: 0, t: 0, b: hh * 0.62 } };
-  board.inset(at[app.screen] || (w >= 1200 ? { l: 200, r: 310, t: 60, b: 190 } : wide ? { l: 200, r: 0, t: 60, b: 190 } : { l: 0, r: 0, t: 110, b: 240 }));
+  const at = { home: wide ? { l: Math.min(560, w * 0.45), r: 0, t: 0, b: 0 } : { l: 0, r: 0, t: hh * 0.45, b: 0 }, lobby: wide ? { l: make ? 790 : 360, r: 0, t: 0, b: 0 } : { l: 0, r: 0, t: 0, b: hh * 0.62 } };
+  board.inset(at[app.screen] || (w >= 1200 ? { l: 226, r: 310, t: 60, b: 190 } : wide ? { l: 226, r: 0, t: 60, b: 190 } : { l: 0, r: 0, t: 110, b: 240 }));
 }
 
 // ---- which kind of table can this page offer? -------------------------------------------------------
@@ -194,6 +210,7 @@ function screen(name) {
   app.screen = name;
   document.body.dataset.screen = name;
   game.locked = name !== 'play';
+  if (name === 'play') { app.close = false; board.lamp(null); board.look({ h: 0.2, pitch: 0.92 }); }
   if (stage && game.lobby) frameStage(); else insets();
 }
 function changed(what) {
@@ -235,19 +252,32 @@ const freeColor = (b) => { const t = game.heroes.filter((u) => u.id !== b.u).map
 function builder(done) {
   const b = draft(), c = CLASSES[b.cls], full = !b.u && game.heroes.length >= MAX_HEROES, taken = game.heroes.filter((u) => u.id !== b.u).map((u) => u.color), color = freeColor(b);
   const set = (o) => { Object.assign(b, o); play('pick'); done.draw(); };
+  const fig = cleanFig(b.fig, b.cls, b.anc), pick = (i, v) => set({ fig: fig.map((x, q) => (q === i ? v : x)) });
+  const line = (label, ...kids) => h('div', { class: 'line' }, h('span', { 'aria-hidden': 'true' }, label), kids);
+  const dots = (id, label, list, names, on, go, off = () => false) => line(label, h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': label }, list.map((x, i) => h('button', { type: 'button', id: `${id}-${i}`, role: 'radio', 'aria-checked': String(i === on), 'aria-label': names[i], title: names[i], disabled: off(x), style: { '--c': x }, onclick: () => go(i) }))));
+  const words = (id, label, list, on, go) => line(label, h('div', { class: 'chips', role: 'radiogroup', 'aria-label': label }, list.map((x, i) => h('button', { type: 'button', id: `${id}-${i}`, role: 'radio', 'aria-checked': String(i === on), onclick: () => go(i) }, x[0].toUpperCase() + x.slice(1)))));
   const st = (k) => h('span', { class: k === c.main ? 'main' : '' }, h('b', {}, (c.st[k] >= 0 ? '+' : '−') + Math.abs(c.st[k])), k);
   if (full) return h('p', { class: 'fine' }, 'All eight seats are taken.');
-  return h('form', { id: 'builder', onsubmit: (e) => { e.preventDefault(); const m = { c: 'hero', ...(b.u ? { u: b.u } : {}), cls: b.cls, anc: b.anc, name: b.name, color: freeColor(b) }; app.build = null; done.added?.(); play('loot'); conn.send(m); } },
+  return h('form', { id: 'builder', onsubmit: (e) => { e.preventDefault(); const m = { c: 'hero', ...(b.u ? { u: b.u } : {}), cls: b.cls, anc: b.anc, name: b.name, color: freeColor(b), fig: b.fig || cleanFig(null, b.cls, b.anc) }; app.build = null; done.added?.(); play('loot'); conn.send(m); } },
     h('h2', {}, b.u ? 'Change this hero' : 'Make a hero'),
-    h('div', { class: 'classes', role: 'radiogroup', 'aria-label': 'Class' }, Object.entries(CLASSES).map(([k, x]) => h('button', { type: 'button', id: 'cls-' + k, role: 'radio', 'aria-checked': String(k === b.cls), onclick: () => set({ cls: k }) }, x.n))),
+    done.pic ? h('div', { class: 'pose' }, game.face({ side: 'hero', cls: b.cls, anc: b.anc, color, fig })) : null,
+    h('div', { class: 'classes', role: 'radiogroup', 'aria-label': 'Class' }, Object.entries(CLASSES).map(([k, x]) => h('button', { type: 'button', id: 'cls-' + k, role: 'radio', 'aria-checked': String(k === b.cls), onclick: () => set({ cls: k }) }, icon(k), x.n))),
     h('p', { class: 'blurb' }, c.blurb),
-    h('div', { class: 'sheet' }, h('div', { class: 'nums' }, STATS.map(st)), h('p', {}, `${c.hd + c.st.con + 4 + (b.anc === 'dwarf' ? 5 : 0)} hit points, armor class ${c.ac}`),
-      h('ul', {}, abilitiesOf({ cls: b.cls, lvl: 1 }).map((a) => h('li', {}, h('b', {}, a.n), a.dmg || a.heal ? ` ${a.dmg || a.heal}. ` : '. ', a.text)))),
     h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Ancestry' }, Object.entries(ANCESTRIES).map(([k, x]) => h('button', { type: 'button', id: 'anc-' + k, role: 'radio', 'aria-checked': String(k === b.anc), onclick: () => set({ anc: k }) }, x.n))),
     h('p', { class: 'blurb' }, ANCESTRIES[b.anc].perk),
-    h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', {}, 'Name'), h('input', { id: 'hname', maxlength: 18, autocomplete: 'off', oninput: (e) => { b.name = e.target.value; } })),
-      h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Color' }, COLORS.map((x, i) => h('button', { type: 'button', id: 'col-' + i, role: 'radio', 'aria-checked': String(x === color), 'aria-label': ['Red', 'Blue', 'Yellow', 'Green', 'Violet', 'Orange', 'Teal', 'Pink'][i], disabled: taken.includes(x), style: { '--c': x }, onclick: () => set({ color: x }) })))),
-    h('div', { class: 'row' }, h('button', { id: 'addhero', class: 'primary big' }, b.u ? 'Save changes' : 'Put them on the table'), b.u ? h('button', { type: 'button', id: 'stopedit', onclick: () => { app.build = null; done.draw(); } }, 'Cancel') : null));
+    h('div', { class: 'row' }, h('label', { class: 'field' }, h('span', {}, 'Name'), h('input', { id: 'hname', maxlength: 18, autocomplete: 'off', oninput: (e) => { b.name = e.target.value; } }))),
+    h('fieldset', { class: 'looks' }, h('legend', {}, 'The figure'),
+      dots('col', 'Color', COLORS, ['Red', 'Blue', 'Yellow', 'Green', 'Violet', 'Orange', 'Teal', 'Pink'], COLORS.indexOf(color), (i) => set({ color: COLORS[i] }), (x) => taken.includes(x)),
+      dots('skin', 'Skin', SKINS[b.anc], SKINS[b.anc].map((_, i) => `Skin tone ${i + 1}`), fig[0], (i) => pick(0, i)),
+      dots('hair', 'Hair', HAIRS, HAIR_NAMES, fig[1], (i) => pick(1, i)),
+      words('style', 'Style', STYLES.hair, fig[2], (i) => pick(2, i)),
+      words('beard', 'Beard', STYLES.beard, fig[3], (i) => pick(3, i)),
+      words('head', 'Head', [HEADGEAR[b.cls], 'Bare'], fig[4], (i) => pick(4, i)),
+      dots('metal', 'Metal', METALS.map((m) => m[1]), METALS.map((m) => m[0]), fig[5], (i) => pick(5, i)),
+      h('button', { type: 'button', id: 'shuffle', onclick: () => set({ fig: FIG.map((n) => Math.floor(Math.random() * n)) }) }, icon('die'), 'Surprise me')),
+    h('div', { class: 'sheet' }, h('div', { class: 'nums' }, STATS.map(st)), h('p', {}, `${c.hd + c.st.con + 4 + (b.anc === 'dwarf' ? 5 : 0)} hit points, armor class ${c.ac}`),
+      h('ul', {}, abilitiesOf({ cls: b.cls, lvl: 1 }).map((a) => h('li', {}, icon(iconFor(a)), h('span', {}, h('b', {}, a.n), a.dmg || a.heal ? ` ${a.dmg || a.heal}. ` : '. ', a.text))))),
+    h('div', { class: 'row place' }, h('button', { id: 'addhero', class: 'primary big' }, b.u ? 'Save changes' : 'Put them on the table'), b.u ? h('button', { type: 'button', id: 'stopedit', onclick: () => { app.build = null; done.draw(); } }, 'Cancel') : null));
 }
 function lobby() {
   if (app.screen !== 'lobby' || !game.g || game.g.phase !== 'lobby') return;
@@ -257,8 +287,8 @@ function lobby() {
     h('div', { class: 'col' },
       code ? h('div', { class: 'code' }, h('span', {}, 'Table code'), h('b', {}, code), h('p', {}, app.mode === 'server' ? 'Send friends this page’s address, or have them type the code.' : 'Friends open this same page and pick your table.')) : null,
       h('h2', {}, `The party, ${game.heroes.length} of ${MAX_HEROES}`),
-      h('ul', { class: 'roster' }, game.heroes.map((u) => h('li', { style: { '--c': u.color } }, h('span', { class: 'nm' }, u.name), h('span', { class: 'sub' }, `${ANCESTRIES[u.anc].n} ${CLASSES[u.cls].n.toLowerCase()}${u.owner === game.pid ? '' : `, ${game.s.p[u.owner]?.name || 'away'}`}`),
-        u.owner === game.pid ? h('button', { id: 'ed-' + u.id, onclick: () => { app.build = { u: u.id, cls: u.cls, anc: u.anc, name: u.name, color: u.color }; lobby(); } }, 'Change') : null,
+      h('ul', { class: 'roster' }, game.heroes.map((u) => h('li', { style: { '--c': u.color } }, game.face(u), h('span', { class: 'nm' }, u.name), h('span', { class: 'sub' }, `${ANCESTRIES[u.anc].n} ${CLASSES[u.cls].n.toLowerCase()}${u.owner === game.pid ? '' : `, ${game.s.p[u.owner]?.name || 'away'}`}`),
+        u.owner === game.pid ? h('button', { id: 'ed-' + u.id, onclick: () => { app.build = { u: u.id, cls: u.cls, anc: u.anc, name: u.name, color: u.color, fig: [...cleanFig(u.fig, u.cls, u.anc)] }; lobby(); } }, 'Change') : null,
         u.owner === game.pid || host ? h('button', { id: 'rm-' + u.id, class: 'quiet', 'aria-label': `Remove ${u.name}`, onclick: () => conn.send({ c: 'unhero', u: u.id }) }, icon('x')) : null)),
         Object.values(game.s.p).filter((p) => p.on && !game.heroes.some((u) => u.owner === p.id) && p.id !== game.pid).map((p) => h('li', { class: 'wait' }, h('span', { class: 'nm' }, p.name), h('span', { class: 'sub' }, 'choosing a hero')))),
       open ? null : h('button', { id: 'more', disabled: game.heroes.length >= MAX_HEROES, onclick: () => { app.more = true; lobby(); } }, 'Add another hero of mine'),
@@ -277,23 +307,36 @@ function lobby() {
 }
 // The heroes chosen so far stand in the first room, with the one being made in front.
 function lineup(open) {
-  const list = game.heroes.filter((u) => u.id !== app.build?.u).map((u) => ({ ...u }));
-  if (open && list.length < MAX_HEROES) { const b = draft(); list.unshift({ id: 'new', side: 'hero', cls: b.cls, anc: b.anc, name: '', color: freeColor(b), hp: 1, max: 1, cond: [] }); }
-  const spots = seats(list.length), ids = new Set(list.map((u) => u.id));
+  const list = game.heroes.filter((u) => u.id !== app.build?.u).map((u) => ({ ...u })), b = open && list.length < MAX_HEROES ? draft() : null;
+  if (b) list.unshift({ id: 'new', side: 'hero', cls: b.cls, anc: b.anc, name: '', color: freeColor(b), fig: cleanFig(b.fig, b.cls, b.anc), hp: 1, max: 1, cond: [] });
+  // The one being made has the front of the stage to itself and everybody else looks on from behind.
+  // With nobody being made the party stands in one or two rows, staggered so that every face shows.
+  const n = list.length, front = n > 4 ? Math.ceil(n / 2) : n, X = Math.round(stage.cx), Y = Math.round(stage.cy);
+  const rows = list.map((_, i) => (i < front ? { x: X + (i - (front - 1) / 2) * 1.2, y: Y + 0.9 } : { x: X + (i - front - (n - front - 1) / 2) * 1.2 + (n % 2 ? 0 : 0.6), y: Y - 0.5 }));
+  const all = b ? seats(99) : rows, lead = b && all.shift(), spots = b ? [lead, ...all.filter((p) => p.y < lead.y - 1 && Math.abs(p.x - lead.x) > 0)] : all, ids = new Set(list.map((u) => u.id));
   for (const id of [...board.units.keys()]) if (!ids.has(id)) board.removeUnit(id);
   list.forEach((u, i) => {
-    const at = spots[i], sig = [u.cls, u.anc, u.color].join(), old = board.units.get(u.id);
-    if (old && old.sig === sig) { old.u.name = u.name; if (old.x !== at.x || old.y !== at.y) board.walk(u.id, [[at.x, at.y]], 260).then(() => { const o = board.units.get(u.id); if (o) { o.mini.rotation.y = 0; } }); return; }
+    const at = spots[i] || all[i], sig = [u.cls, u.anc, u.color, u.fig].join(), old = board.units.get(u.id);
+    if (u.id === 'new') {
+      if (!old) board.addUnit({ ...u, x: at.x, y: at.y }, { hollow: true });
+      board.resculpt('new', u);
+      return;
+    }
+    if (old && old.sig === sig) { old.u.name = u.name; if (old.x !== at.x || old.y !== at.y) board.walk(u.id, [[at.x, at.y]], 260).then(() => { const o = board.units.get(u.id); if (o) o.mini.rotation.y = 0.1; }); return; }
     if (old) board.removeUnit(u.id);
     const o = board.addUnit({ ...u, x: at.x, y: at.y }, { live: !old });
-    o.sig = sig; o.mini.rotation.y = 0;
+    o.sig = sig; o.mini.rotation.y = 0.1;
   });
-  board.sel = open ? 'new' : null;
+  const was = app.close;
+  app.close = !!b;
+  board.lamp(lead);
+  if (b) { const tall = innerWidth <= 899; board.focus(lead.x, lead.y); board.look({ pitch: 0.17, d: tall ? 5.6 : 3.1, h: 0.62 }); if (!was) board.snapView({ x: board.goal.x, z: board.goal.z }); } else if (was) frameStage();
   insets();
 }
 function lateJoin() {
   const d = $('dialog');
-  const draw = () => { fill(d, h('div', { class: 'late' }, builder({ draw, added: () => d.close() })), closeBtn()); const n = $('hname'); if (n) n.value = draft().name; };
+  const draw = () => { fill(d, h('div', { class: 'late' }, builder({ draw, pic: true, added: () => d.close() })), closeBtn()); const n = $('hname'); if (n) n.value = draft().name; };
+  app.latejoin = draw;
   draw();
   if (!d.open) d.showModal();
 }
@@ -302,6 +345,7 @@ function lateJoin() {
 const closeBtn = () => h('button', { id: 'closemenu', class: 'quiet', onclick: () => $('dialog').close() }, 'Close');
 function menu() {
   const d = $('dialog'), at = app.screen !== 'home';
+  app.latejoin = null;
   const row = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
   const draw = () => fill(d,
     h('h2', {}, 'How to play'),
@@ -311,6 +355,7 @@ function menu() {
     h('p', {}, 'For anything else, use “Try anything” and say what your hero does. The dungeon master picks a check and you roll it.'),
     h('dl', {}, row('Move the view', 'Drag, or W A S D'), row('Turn the view', 'Right-drag, Q and E, or two fingers'), row('Zoom', 'Wheel or pinch'), row('Play a card', '1 to 9'), row('Throw the dice', 'Space'), row('End turn', 'X'), row('Next hero', 'Tab'), row('Point at a tile', 'Shift-click, or press and hold')),
     h('label', { class: 'tick' }, h('input', { type: 'checkbox', id: 'auto', checked: settings.auto, onchange: (e) => setSetting('auto', e.target.checked) }), 'Throw my dice for me'),
+    h('p', { class: 'credit' }, 'Class and ability icons by Lorc, Delapouite and contributors, ', h('a', { href: 'https://game-icons.net', target: '_blank', rel: 'noopener' }, 'game-icons.net'), ', CC BY 3.0.'),
     h('div', { class: 'row' }, closeBtn(), at ? h('button', { id: 'leave', onclick: () => { d.close(); leave(''); } }, table?.host ? 'Save and leave' : 'Leave the table') : null));
   draw();
   d.showModal();

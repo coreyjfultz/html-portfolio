@@ -1,10 +1,10 @@
 # Tallow & Bone
 
-A tabletop dungeon crawler for one to eight players. You pick a class, move your mini across a 3D
-board, and throw the dice yourself. Claude is the dungeon master: it designs each floor, voices the
+A tabletop dungeon crawler for one to eight players. You design a painted figurine, move it across a
+3D board of carved stone, and throw the dice yourself. Claude is the dungeon master: it designs each floor, voices the
 people you meet, and rules on anything you try that the cards don't cover.
 
-![A fight in the crypt, with a d20 waiting to be thrown](docs/fight.jpg)
+![A boss fight, with the dice for a fireball waiting to be thrown](docs/fight.jpg)
 
 ## Play
 
@@ -48,7 +48,10 @@ boss falls. Heroes act together by default; the host can choose rolled initiativ
 | `public/js/dm.js` | What Claude is told, the checks on what it answers, and the stock dungeon master |
 | `public/js/host.js` | Runs one table: commands in, results out, dungeon master when needed |
 | `public/js/net.js` | Same-page, live-room and WebSocket connections |
-| `public/js/board.js`, `minis.js`, `dice.js` | The 3D table |
+| `public/js/look.js` | The choices in the figurine creator |
+| `public/js/sculpt.js`, `anatomy.js`, `figures.js`, `scenery.js` | Sculpting: every hero, monster and prop is modelled and painted in code, with no model files to download |
+| `public/js/forge.js`, `sculpt-worker.js` | Casts those sculpts into meshes in background workers |
+| `public/js/board.js`, `terrain.js`, `paint.js`, `post.js`, `dice.js` | The 3D table: stone, light, finish and dice |
 | `public/js/game.js`, `app.js`, `ui.js` | Playing, lobby and title screen, shared helpers |
 | `server/` | Static files, tables over WebSocket, and the Claude API call |
 
@@ -73,7 +76,10 @@ npm test
 ```
 
 Bots play full campaigns with one to eight heroes, and the network tests run eight players over a
-lossy room and over real WebSockets.
+lossy room and over real WebSockets. Every figure and prop is sculpted once and checked for a sound
+mesh.
 
-three.js is bundled under the MIT licence (`public/vendor/THREE-LICENSE.txt`). The rules are an
+three.js is bundled under the MIT licence (`public/vendor/THREE-LICENSE.txt`). Class and ability icons
+(`public/js/icons.js`) are by Lorc, Delapouite and contributors, from
+[game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The rules are an
 original d20 design, not affiliated with any published game.

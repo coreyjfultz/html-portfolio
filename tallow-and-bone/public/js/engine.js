@@ -10,6 +10,7 @@ import {
   COLORS, MAX_HEROES, MAX_LEVEL, FLOORS, SPEED, abilitiesOf,
 } from './data.js';
 import { genFloor, Grid, areaCells, pathTo, key } from './map.js';
+import { cleanFig } from './look.js';
 
 const WEAPON = ['blade', 'pierce', 'blunt'];
 const LOG_KEEP = 60;
@@ -173,7 +174,7 @@ export class Engine {
     const color = COLORS.includes(m.color) && !taken.includes(m.color) ? m.color : COLORS.find((c) => !taken.includes(c)) || COLORS[0];
     const id = old ? old.id : 'h' + this.s.nid++;
     const u = {
-      id, side: 'hero', kind: 'hero', owner: pid, name: clean(m.name, 18) || cls.n, cls: m.cls, anc: m.anc, color,
+      id, side: 'hero', kind: 'hero', owner: pid, name: clean(m.name, 18) || cls.n, cls: m.cls, anc: m.anc, color, fig: cleanFig(m.fig, m.cls, m.anc),
       lvl: 1, st: { ...cls.st }, pb: 2, x: -1, y: -1, tmp: 0, cond: [], uses: {}, items: { potion: 1 }, relics: [],
       mv: 0, act: 0, bon: 0, react: 1, done: false, busy: false, down: null, dead: false, spd: SPEED + (m.anc === 'elf' ? 1 : 0), ac: cls.ac,
     };

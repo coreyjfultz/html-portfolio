@@ -85,7 +85,7 @@ export class Host {
       this.e.startFloor(this.check.plan, this.check.seed);
       return null;
     }
-    const heroes = this.e.heroes.map((h) => ({ pid: h.owner, cls: h.cls, anc: h.anc, name: h.name, color: h.color }));
+    const heroes = this.e.heroes.map((h) => ({ pid: h.owner, cls: h.cls, anc: h.anc, name: h.name, color: h.color, fig: h.fig }));
     const { init, prompt } = this.e.s.g.opts;
     const fresh = new Engine(null, { rng: this.rng });
     fresh.s.players = players;

@@ -1,4 +1,6 @@
 // Small DOM helpers, the icon set and saved settings. Text always goes in as text, never as HTML.
+import { ART } from './icons.js';
+
 export const $ = (id) => document.getElementById(id);
 export function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -55,12 +57,13 @@ const PATHS = {
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
-  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.classList.add('ic');
-  p.setAttribute('d', PATHS[name] || PATHS.die);
+  const art = ART[name];
+  s.setAttribute('viewBox', art ? '0 0 512 512' : '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.classList.add('ic'); if (art) s.classList.add('art');
+  p.setAttribute('d', art || PATHS[name] || PATHS.x);
   s.append(p);
   return s;
 }
-export const iconFor = (ab) => (ab.item ? 'item' : ab.area ? 'burst' : ab.kind === 'heal' ? 'heal' : ab.kind === 'step' ? 'step' : ab.kind === 'buff' ? 'shield' : ab.kind === 'attack' && ab.rng > 1 && ab.type === 'pierce' ? 'arrow' : ab.kind === 'attack' && ab.rng <= 1 ? 'blade' : 'spell');
+export const iconFor = (ab) => (ART[ab.id] ? ab.id : ab.item ? 'item' : ab.area ? 'burst' : ab.kind === 'heal' ? 'heal' : ab.kind === 'step' ? 'step' : ab.kind === 'buff' ? 'shield' : ab.kind === 'attack' && ab.rng > 1 && ab.type === 'pierce' ? 'arrow' : ab.kind === 'attack' && ab.rng <= 1 ? 'blade' : 'spell');
 
 export const store = {
   get(k, d) { try { const v = localStorage.getItem('tallow-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },

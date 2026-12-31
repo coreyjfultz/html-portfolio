@@ -139,7 +139,7 @@ export class Game {
     const xs = all.map((o) => o.x), ys = all.map((o) => o.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const view = Math.min((b.w - b.in.l - b.in.r) / (b.h - b.in.t - b.in.b), 2);
     b.focus((x0 + x1) / 2, (y0 + y1) / 2 + 0.6);
-    b.look({ d: Math.min(26, Math.max(b.goal.d, 6 + Math.max((x1 - x0) / view, y1 - y0) * 1.55)) });
+    b.look({ d: Math.min(26, Math.max(b.goal.d, 5 + Math.max((x1 - x0) / view, y1 - y0) * 1.35)) });
   }
   async #free(...ids) { for (const id of ids) if (id && this.locks.has(id)) await this.locks.get(id); }
   async #settle() { await Promise.all([...this.locks.values()]); }
@@ -586,7 +586,7 @@ export class Game {
     if (!k || this.dice || (!t && !i?.label)) { el.hidden = true; return; }
     const m = t && (BOSSES[t.kind] || MONSTERS[t.kind]), u = this.hero, lines = [];
     if (t) {
-      lines.push(h('b', {}, t.name));
+      lines.push(this.face(t), h('b', {}, t.name));
       if (t.side !== 'npc') lines.push(h('span', {}, `${t.hp} of ${t.max} hit points, armor class ${t.ac}`));
       if (m?.resist?.length) lines.push(h('span', { class: 'dim' }, `Resists ${m.resist.join(', ')}`));
       for (const c of t.cond || []) lines.push(h('span', { class: CONDITIONS[c.id].bad ? 'bad' : 'good' }, `${CONDITIONS[c.id].n}: ${CONDITIONS[c.id].text}`));
@@ -705,12 +705,13 @@ export class Game {
     this.dirty = true;
     requestAnimationFrame(() => { this.dirty = false; if (this.playing) { this.#party(); this.#top(); this.#panel(); } this.#marks(); });
   }
+  face(u, cls = 'face') { const src = this.board.portrait(u); return src ? h('img', { class: cls, src, alt: '', draggable: 'false' }) : h('span', { class: cls }); }
   #party() {
     fill($('party'), this.heroes.map((u) => {
       const k = Math.max(0, u.hp / u.max), mine = this.mine.includes(u), on = this.s.p[u.owner]?.on;
       const state = u.dead ? 'Fallen' : u.down ? 'Down' : u.busy === 'think' ? 'Improvising' : u.busy ? 'Rolling' : this.fighting && u.done ? 'Done' : this.fighting && this.active(u) ? 'Ready' : '';
       return h('button', { id: 'pc-' + u.id, class: `pc${u.id === this.sel ? ' sel' : ''}${u.dead || u.down ? ' out' : ''}${this.fighting && u.done ? ' done' : ''}`, style: { '--c': u.color }, 'aria-label': `${u.name}, ${CLASSES[u.cls].n}, ${u.hp} of ${u.max} hit points. ${state}`, onclick: () => { const v = this.s.u[u.id]; if (v) this.mine.includes(v) && !v.dead ? this.select(v.id) : this.board.focus(v.x, v.y); } },
-        h('span', { class: 'nm' }, u.name), h('span', { class: 'own' }, mine ? CLASSES[u.cls].n : on === false ? 'Away' : this.s.p[u.owner]?.name),
+        this.face(u), h('span', { class: 'nm' }, u.name), h('span', { class: 'own' }, mine ? CLASSES[u.cls].n : on === false ? 'Away' : this.s.p[u.owner]?.name),
         h('span', { class: 'bar' }, h('i', { class: k <= 0.25 ? 'low' : k <= 0.5 ? 'mid' : '', style: { width: k * 100 + '%' } })), h('span', { class: 'hp' }, `${u.hp}${u.tmp ? '+' + u.tmp : ''}/${u.max}`),
         state || u.cond.length ? h('span', { class: 'st' }, [state, ...u.cond.map((c) => CONDITIONS[c.id].n)].filter(Boolean).join(', ')) : null);
     }));
@@ -720,22 +721,22 @@ export class Game {
     $('where').textContent = g.floor.title;
     $('turn').textContent = !this.fighting ? 'Exploring' : `Round ${t.round}, ${who ? who.name : t.side === 'foes' ? 'the dungeon' : 'heroes'}`;
     $('turn').className = !this.fighting ? '' : t.side;
-    $('purse').textContent = `Level ${g.level} · ${g.gold} gold`;
+    fill($('purse'), h('span', {}, `Level ${g.level}`), h('span', { class: 'gold' }, icon('coins'), String(g.gold), h('span', { class: 'vh' }, ' gold')));
     const boss = this.units.find((u) => u.boss);
     $('boss').hidden = !boss;
-    if (boss) { $('bossname').textContent = boss.name; $('bosshp').style.width = (100 * boss.hp) / boss.max + '%'; }
+    if (boss) { $('bossname').textContent = boss.name; fill($('bossface'), this.face(boss)); $('bosshp').style.width = (100 * boss.hp) / boss.max + '%'; }
   }
   #panel() {
     const u = this.hero, g = this.g, host = this.me?.host;
     if (!u) { fill($('stats'), h('span', { class: 'nm' }, this.heroes.length ? 'You are watching this table' : '')); fill($('cards')); fill($('acts'), this.heroes.length < 8 ? h('button', { id: 'late', class: 'primary', onclick: () => this.changed('join') }, 'Join with a hero') : null); return; }
     const pip = (n, on, label) => h('span', { class: 'pip' + (on ? ' on' : '') }, label);
     const ready = this.ready(u);
-    fill($('stats'), h('span', { class: 'nm', style: { '--c': u.color } }, u.name), h('span', { class: 'sub' }, `${ANCESTRIES[u.anc].n} ${CLASSES[u.cls].n.toLowerCase()} ${u.lvl}`), h('span', { class: 'sub' }, `${u.hp}/${u.max} hit points, armor class ${u.ac + u.relics.filter((r) => r === 'wardring').length}`),
+    fill($('stats'), this.face(u), h('span', { class: 'nm', style: { '--c': u.color } }, u.name), h('span', { class: 'sub' }, `${ANCESTRIES[u.anc].n} ${CLASSES[u.cls].n.toLowerCase()} ${u.lvl}`), h('span', { class: 'sub' }, `${u.hp}/${u.max} hit points, armor class ${u.ac + u.relics.filter((r) => r === 'wardring').length}`),
       this.fighting ? h('span', { class: 'pips' }, pip(1, ready && u.act, u.act > 1 ? `${u.act} actions` : 'Action'), pip(1, ready && u.bon, 'Bonus'), pip(1, ready && u.mv, u.mv === 1 ? '1 tile' : `${u.mv} tiles`)) : null);
     const cards = this.hand().map((ab, n) => {
       const no = this.usable(u, ab), left = ab.item ? u.items[ab.id] : ab.uses ? ab.uses - (u.uses[ab.id] || 0) : 0, dice = ab.dmg || ab.heal;
       return h('button', { id: 'ab-' + ab.id, class: `card${this.aim === ab ? ' aim' : ''}${no ? ' off' : ''} c-${ab.cost}`, title: `${ab.text}${no ? ` (${no})` : ''}`, 'aria-pressed': this.aim === ab, onclick: () => this.pickAbility(ab) },
-        h('span', { class: 'cost' }, COST[ab.cost], n < 9 ? h('kbd', {}, n + 1) : null), icon(iconFor(ab)), h('span', { class: 'nm' }, ab.n), h('span', { class: 'meta' }, [dice, ab.rng > 1 ? `${ab.rng} tiles` : ab.at === 'foe' ? 'melee' : ab.at === 'self' ? (ab.area ? 'around you' : 'self') : ''].filter(Boolean).join(', ')), left || ab.uses || ab.item ? h('span', { class: 'uses' }, `${left} left`) : null);
+        h('span', { class: 'cost' }, COST[ab.cost], n < 9 ? h('kbd', {}, n + 1) : null), h('span', { class: 'pic', style: { '--t': TYPE_COLORS[ab.kind === 'heal' ? 'heal' : ab.type] || '#e8c987' } }, icon(iconFor(ab))), h('span', { class: 'nm' }, ab.n), h('span', { class: 'meta' }, [dice, ab.rng > 1 ? `${ab.rng} tiles` : ab.at === 'foe' ? 'melee' : ab.at === 'self' ? (ab.area ? 'around you' : 'self') : ''].filter(Boolean).join(', ')), left || ab.uses || ab.item ? h('span', { class: 'uses' }, `${left} left`) : null);
     });
     fill($('cards'), cards);
     const act = (id, ic, label, cmd, cls = '', off = false, title) => h('button', { id, 'data-u': u.id, class: cls, disabled: off, title, onclick: () => { if (this.dice && !this.dice.thrown && this.dice.free) this.dropDice(); this.aim = null; if (typeof cmd === 'function') cmd(); else this.send(cmd); } }, icon(ic), label);

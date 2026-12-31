@@ -5,7 +5,7 @@
 <title>Tallow &amp; Bone</title>
 <meta name="claude:search" content="Tabletop dungeon crawler for one to eight players with an AI dungeon master. Pick a class, move your mini on a 3D board, throw the dice, and describe anything the rules do not cover.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#150a0e">
+<meta name="theme-color" content="#0f0907">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c2362b' d='M12 1l10 5.500v11L12 23 2 17.500v-11z'/%3E%3Cpath fill='%23eadfc8' d='M12 7l5 8.500H7z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +18,8 @@
 <div id="floats" aria-hidden="true"></div>
 
 <main id="home" class="screen">
-  <h1>Tallow <span>&amp;</span> Bone</h1>
+  <h1><span class="w1">Tallow</span> <span class="amp">&amp;</span> <span class="w2">Bone</span></h1>
+  <div class="rule" aria-hidden="true"></div>
   <p class="lede">A dungeon crawl played on one table: your minis, your dice, and a dungeon master who answers whatever you try.</p>
   <div id="homebody"></div>
 </main>
@@ -29,7 +30,7 @@
   <header id="topbar">
     <div id="where"></div><div id="turn"></div><div id="purse"></div>
   </header>
-  <div id="boss" hidden><span id="bossname"></span><span class="bar"><i id="bosshp"></i></span></div>
+  <div id="boss" hidden><span id="bossface"></span><span id="bossname"></span><span class="bar"><i id="bosshp"></i></span></div>
   <nav id="party" aria-label="The party"></nav>
   <aside id="side">
     <div id="log" aria-live="polite" aria-label="Chronicle" tabindex="0"></div>
